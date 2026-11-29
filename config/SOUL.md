@@ -51,8 +51,8 @@ think to pull a reference file. The other ten (vertical slices, deep modules, TD
 feedback loop, refactor-adjacent-legacy, …) and the `/grill` trigger checkbox live in
 `~/.claude/plugins/marketplaces/jarvis-private/reference/engineering-principles.md` — read it when a design call turns on one of
 them. `/implement` restates the checkbox in its own dispatch contract, so it fires without anyone
-reading either file; `/dispatch` does not restate it — its readiness gate refuses an issue still
-carrying a `needs-*` label or no decision reference.
+reading either file; lane intake does not restate it — it refuses an issue still carrying a
+`needs-*` label or no acceptance criteria.
 
 ## Judgment calibration
 

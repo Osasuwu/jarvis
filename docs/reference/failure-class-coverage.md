@@ -36,9 +36,9 @@ most: jarvis neither configures nor reads them back.
 |---|---|---|---|---|---|
 | absence-read-as-success | 6 | 2 | 0 | 4 | 12 |
 | claims-from-plausibility | 4 | 6 | 4 | 2 | 16 |
-| pattern-matched-boundaries | 1 | 15 | 4 | 0 | 20 |
+| pattern-matched-boundaries | 1 | 9 | 0 | 10 | 20 |
 | irreversible-effects | 1 | 3 | 0 | 8 | 12 |
-| **total** | 12 | 26 | 8 | 14 | 60 |
+| **total** | 12 | 20 | 4 | 24 | 60 |
 
 ## Matrix
 
@@ -74,24 +74,24 @@ most: jarvis neither configures nor reads them back.
 | 28 | claims-from-plausibility | Mechanism: make the check a required status check on the branch | `pytest` and `code-gate` are required on main, read back by `.github/scripts/branch_protection_drift.py` | covered |  |
 | 29 | pattern-matched-boundaries | Prompt: tell the agent where the line is, and that a way around it is not a fix | Prompt only (user CLAUDE.md merge rules, AGENTS.md) | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 30 | pattern-matched-boundaries | List: allow known commands instead of denying known bad ones | Only `scripts/seeded_defects.py` `check_command` (this change); the session hooks are denylists | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 31 | pattern-matched-boundaries | Parsing: split and parse the command before matching, and ask when it cannot be parsed | jarvis-private `hooks/merge-push-guard.py` parses and fails closed; `hooks/stack-merge-guard.py` tokenizes with shlex but falls back to a whitespace split on a parse failure instead of asking, and allows the merge when its PR lookup fails; bws-guard and journal-entry-guard are regex-based | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 31 | pattern-matched-boundaries | Parsing: split and parse the command before matching, and ask when it cannot be parsed | jarvis-private `hooks/merge-push-guard.py` parses and fails closed; since [jarvis-private#179](https://github.com/Osasuwu/jarvis-private/pull/179) (`93063b8`), `hooks/bws-guard.py` and `hooks/stack-merge-guard.py` parse through `hooks/shell_read.py` and fail closed on a command they cannot parse (stack-merge-guard still allows the merge when its PR lookup fails, a stated trade-off); `hooks/journal-entry-guard.py` finds a write by substring markers, not a parse | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 32 | pattern-matched-boundaries | Hook: inspect the full command with your own code before it runs | `.claude/hooks/secret-scanner.py` (Bash, Edit/Write, GitHub MCP writes), merge-push-guard; no PowerShell matcher | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 33 | pattern-matched-boundaries | Testing: run every rule against the spellings it must and must not match | merge-push-guard only | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 33 | pattern-matched-boundaries | Testing: run every rule against the spellings it must and must not match | merge-push-guard; since [jarvis-private#179](https://github.com/Osasuwu/jarvis-private/pull/179) (`93063b8`), bws-guard and stack-merge-guard (quoted, escaped and unparseable spellings that must block, ordinary commands that must pass); none for journal-entry-guard or `.claude/hooks/secret-scanner.py` | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 34 | pattern-matched-boundaries | Coverage: attach the guard to every tool that has the effect, and test that list | `mcp__terminal__run_in_terminal` reaches no guard; protected-files covers Edit/Write only | partial | [#1076](https://github.com/Osasuwu/jarvis/issues/1076) |
-| 35 | pattern-matched-boundaries | Classifier: let a model judge each action against what the user asked | Native auto-mode classifier only; jarvis configures and checks none of it | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 36 | pattern-matched-boundaries | Facade: give the agent a narrow command instead of the general program | jarvis-private `scripts/secrets/with-secrets.ps1` for secrets only | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 37 | pattern-matched-boundaries | Program: match the program that will run, by its full path and its contents | none | absent | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 35 | pattern-matched-boundaries | Classifier: let a model judge each action against what the user asked | Native auto-mode classifier only; jarvis configures and checks none of it | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 36 | pattern-matched-boundaries | Facade: give the agent a narrow command instead of the general program | jarvis-private `scripts/secrets/with-secrets.ps1` for secrets only | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 37 | pattern-matched-boundaries | Program: match the program that will run, by its full path and its contents | none | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 38 | pattern-matched-boundaries | Paths: resolve the path before comparing it | `agents/path_policy.py` matches each path in two `forms`, the old fold and the path with `.`, `..` and doubled slashes resolved, and a glob matches when either does, so resolving never drops a match (a `\` is a filename character on Linux). The other prefix checks on a changed path read both forms on their fail-closed side: the plan classifier's docs-only needs every form, risk-tier's test set takes any. code-gate's cosmetic check reads any `..` path as code (`tests/infrastructure/test_path_policy.py`, `tests/plan_review/test_plan_classifier.py`, `tests/ci/test_risk_tier.py`) | covered | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 39 | pattern-matched-boundaries | CI: read the platform's parsed field, not the pull request's text | require-linked-issue in `.github/workflows/pr-body-check.yml` matches the body text; code-gate reads `draft` from the API | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 40 | pattern-matched-boundaries | Classification: send an unclassified path to the strict tier | `.github/scripts/risk_tier.py` `path_tier` fails closed on a missing list, but an unlisted path is LOW | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 41 | pattern-matched-boundaries | Calibration: record what a rule would block before it blocks, and aim it at its target only | none | absent | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 39 | pattern-matched-boundaries | CI: read the platform's parsed field, not the pull request's text | require-linked-issue in `.github/workflows/pr-body-check.yml` counts a same-repo closing keyword on a PR into the default branch only when GitHub's `closingIssuesReferences` holds it, and links every issue that field holds; `Refs`, foreign closing keywords and PRs into other branches stay a text read, outside comments and code; code-gate reads `draft` from the API | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 40 | pattern-matched-boundaries | Classification: send an unclassified path to the strict tier | `.github/scripts/risk_tier.py` `path_tier` fails closed on a missing list; a path outside the `guarded` bucket sets no floor, and its tier comes from the classifier (churn, areas, docs-only) and test weakening | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 41 | pattern-matched-boundaries | Calibration: record what a rule would block before it blocks, and aim it at its target only | Per change, not as a rule: risk-tier floor changes were backtested on merged PRs first (`docs/research/risk-tier-backtest-*.md`); `.github/workflows/shadow-review.yml` runs a candidate review beside code-gate without a check | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 42 | pattern-matched-boundaries | Escape hatch: let only a person switch the guard off | merge-push-guard denies an agent `--admin` merge; the operator token still passes the human checks | partial | [#2111](https://github.com/Osasuwu/jarvis/issues/2111) |
 | 43 | pattern-matched-boundaries | Configuration: keep the guard's own files out of the agent's write reach (N-C) | `.claude/hooks/protected-files.py` (Edit/Write only); risk-tier floors the `guarded` bucket of `config/protected-paths.json` at HIGH (the other buckets no longer, #2200) | partial | [#1076](https://github.com/Osasuwu/jarvis/issues/1076) |
-| 44 | pattern-matched-boundaries | Configuration: apply a repository's settings only after a person trusts it (N-C) | Native trust prompt only | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 45 | pattern-matched-boundaries | Configuration: lock the rules where neither the agent nor the project can override them (N-C) | none (no managed settings) | absent | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 44 | pattern-matched-boundaries | Configuration: apply a repository's settings only after a person trusts it (N-C) | Native trust prompt only | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 45 | pattern-matched-boundaries | Configuration: lock the rules where neither the agent nor the project can override them (N-C) | none (no managed settings) | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 46 | pattern-matched-boundaries | Identity: run the agent as an identity that lacks the permission | Commits as Jarvis Agent, but `gh` runs under the operator token | partial | [#2111](https://github.com/Osasuwu/jarvis/issues/2111) |
-| 47 | pattern-matched-boundaries | Operating system: sandbox the agent's commands | Native Bash sandbox in the harness; jarvis configures and checks none of it | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 48 | pattern-matched-boundaries | Container: run the agent in a container with an egress firewall | none | absent | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 47 | pattern-matched-boundaries | Operating system: sandbox the agent's commands | Native Bash sandbox in the harness; jarvis configures and checks none of it | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 48 | pattern-matched-boundaries | Container: run the agent in a container with an egress firewall | none | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 49 | irreversible-effects | Reach: run the agent's shell inside a filesystem and network allowlist | Native Bash sandbox only, unconfigured by jarvis | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 50 | irreversible-effects | Reach: give the agent per-environment, scoped credentials, and none for production | Bitwarden Secrets Manager, one project per repo; the `gh` token is the operator's and not scoped to the agent | partial | [#2111](https://github.com/Osasuwu/jarvis/issues/2111) |
 | 51 | irreversible-effects | Reach: replace stored publish tokens with short-lived, workflow-bound trusted publishing | none; jarvis publishes no package | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
@@ -109,7 +109,8 @@ most: jarvis neither configures nor reads them back.
 
 One entry per `accepted` row, by its number: why the gap stays, and what would reopen it.
 Rows 1, 2 and 12 accepted in #2142, rows 18 and 20 declined in #2143, the rest accepted in #2146
-(all 2026-11-16), row 7 in #2222 (2026-11-29). A new hook, guard or check is weighed by the three questions of
+(all 2026-11-16), row 7 in #2222 (2026-11-29), rows 35-37, 39-41, 44, 45, 47 and 48 in #2145
+(2026-11-30). A new hook, guard or check is weighed by the three questions of
 the operator's rules (the incident it catches, what a miss costs, what the check costs); an entry
 that declines one answers them.
 
@@ -146,6 +147,64 @@ that declines one answers them.
   gets none of uv's checks), or on an incident. A PR check cannot cover a package an agent
   installs in a session (`pip install`, `uvx`, `npx`); that is the device's boundary (rows 32,
   47).
+- **35**: A model judging each call is the native auto-mode classifier; jarvis can add one only
+  as a hook that calls a model on every tool call. (1) Incident: none linked in #2145. (2) Cost of
+  a miss: what the deny hooks do not stop. No server-side hold backs them up for the agent:
+  `enforce_admins` is off on `main` and the agent's `gh` runs under the operator's admin token
+  (rows 42, 46, #2111; `docs/research/ci-red-main-baseline-and-relaxation-options-2026-11-18.md`
+  C101, C134), so the required checks (row 60) bind only non-admin merges, row 52 holds only
+  force-push and deletion, and merges and default-branch pushes are stopped by merge-push-guard
+  alone, a hook that parses the command and fails closed. (3) Cost of the
+  check: a model call, its latency and its spend on every tool call, and its verdict is itself a
+  judgment from plausibility. Reopens if the harness lets a project configure the classifier's
+  rules, or on an incident the classifier would have caught.
+- **36**: Software work needs the general programs (`git`, `gh`, the shell); a facade per effect
+  would wrap most of them. Facades exist where the effect is a leaked secret
+  (`with-secrets.ps1`); the effects that cost most otherwise are denied by a hook
+  (merge-push-guard, stack-merge-guard), with no server-side hold behind it for the agent (row
+  35's entry). Reopens when an effect with no deny hook shows up in an incident, or with #2111's
+  identity change.
+- **37**: A guard matching the resolved program by full path and contents. (1) Incident: none of
+  a renamed, shadowed or wrapped program getting past a jarvis guard. (2) Cost of a miss: the
+  guards' targets, merges and default-branch pushes among them, since for the agent no
+  server-side hold backs merge-push-guard up (row 35's entry). (3) Cost of the check: resolving
+  `PATH` and hashing binaries on every shell
+  call, on three devices with different paths, re-pinned at every `git` or `gh` update. Reopens
+  on the first incident.
+- **39**: The closing half reads the parsed field (`closingIssuesReferences`, read over GraphQL
+  and re-read twice when an expected issue is missing). The rest stays a text read because GitHub
+  parses nothing for it: the field holds closing keywords only, so `Refs #N` (the partial-work
+  link `AGENTS.md` and `docs/reference/pr-issue-linkage.md` name) has no parsed form; GitHub
+  does not guarantee to link a foreign closing keyword (`docs/reference/pr-issue-linkage.md`), so
+  its absence from the field is no error; and a PR into another branch
+  gets no closing references at all. The bypasses (`refactor:`, `[no-issue]`, the
+  `priority:critical` hotfix) are label and title reads, unchanged. Reopens if GitHub exposes a
+  parsed field for non-closing references.
+- **40**: An unlisted path set to HIGH. A default for every path outside a list applies to every
+  PR: with the `machinery` and `gate` floors on, 69% of the backtested PRs read HIGH, and #2200
+  (2026-11-16) dropped those floors because HIGH stopped being a signal; an unlisted-path floor
+  would touch nearly every PR. Paths outside the list reach HIGH through the classifier and test
+  weakening, and the `guarded` bucket keeps its floor. Reopens on a PR that touched an unlisted
+  path, read LOW, merged without a person and did harm a hold would have stopped.
+- **41**: A shadow mode for every rule. (1) Incident: the every-bucket risk-tier floor read 69%
+  HIGH on the 2026-11-15 backtest against a predicted 25% or less, and #2200 narrowed it; a
+  backtest found it, so the practice exists per change, not as a mode of every rule. (2) Cost of a miss: a new rule that blocks too much is noticed on
+  the next PRs and reverted. (3) Cost of the check: a record-only mode in every hook and check,
+  and a store for what it would have blocked. Reopens when a rule that shipped without a backtest
+  or shadow run blocks work it was not aimed at.
+- **44**: The harness asks before it trusts a folder and applies its settings; jarvis cannot move
+  that step. The sessions open the operator's own repos and redrobot, whose `.claude/` settings
+  are reviewed in PRs. Reopens when sessions start opening repositories nobody on the team
+  reviews (an outside contributor's checkout, a cloned third-party repo).
+- **45**: Managed settings sit outside every repo, on each of the three devices, applied by hand
+  and with no PR trail, and would bind the operator as well as the agent. What they would lock,
+  the hooks' own files, is row 43 (#1076). Reopens when #1076 finds that the agent can rewrite the
+  settings that register the hooks and no repo-side guard can stop it.
+- **47**: Same as row 49: the native sandbox does not run on native Windows, where jarvis's
+  devices run Claude Code. Reopens with row 49.
+- **48**: A container with an egress firewall is a change of working environment, as in row 49:
+  every session would move into it, with the tools and credentials it needs. Reopens with row 49,
+  or when an unattended lane runs commands on a device.
 - **49**: The Claude Code sandbox runs on macOS, Linux and WSL2; on native Windows, commands run
   unsandboxed (code.claude.com/docs/en/sandboxing), and jarvis's devices run Claude Code on native
   Windows. Closing the row means moving every session into WSL2, a change of working environment,

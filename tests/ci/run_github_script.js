@@ -7,7 +7,12 @@
 //          "outages": [...],                 — optional: issues.get throws a 502 for these
 //          "commits": [str, ...],             — optional: the PR's commit messages
 //          "events": [{...}, ...],            — optional: the PR's issue events, oldest first
-//          "events_outage": bool}             — optional: issues.listEvents throws a 502
+//          "events_outage": bool,             — optional: issues.listEvents throws a 502
+//          "closing_reads": [["owner/repo#N", ...], ...],
+//                                             — optional: the PR's closingIssuesReferences as
+//                                               each successive GraphQL read serves it (the
+//                                               last one repeats; absent → always empty)
+//          "graphql_outage": bool}            — optional: github.graphql throws a 502
 // List endpoints serve `per_page`-sized pages and `paginate` walks them until a short page,
 // so a script that reads one page instead of paginating sees only the first `per_page` items.
 // stdout: {"failed": [str], "notices": [str], "lookups": ["owner/repo#N"]}
@@ -40,7 +45,25 @@ async function main() {
     info: () => {},
     warning: (m) => warnings.push(String(m)),
   };
+  const closingReads = input.closing_reads && input.closing_reads.length ? input.closing_reads : [[]];
+  let graphqlReads = 0;
   const github = {
+    // Serves only the closingIssuesReferences query require-linked-issue sends.
+    graphql: async (query, vars) => {
+      if (input.graphql_outage) {
+        throw Object.assign(new Error("Bad Gateway"), { status: 502 });
+      }
+      if (!/closingIssuesReferences/.test(query) || !vars || !vars.number) {
+        throw new Error(`stub serves only closingIssuesReferences, got ${query}`);
+      }
+      const refs = closingReads[Math.min(graphqlReads, closingReads.length - 1)];
+      graphqlReads += 1;
+      const nodes = refs.map((key) => {
+        const [nameWithOwner, number] = key.split("#");
+        return { number: parseInt(number, 10), repository: { nameWithOwner } };
+      });
+      return { repository: { pullRequest: { closingIssuesReferences: { nodes } } } };
+    },
     rest: {
       issues: {
         get: async ({ owner, repo, issue_number }) => {
