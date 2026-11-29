@@ -256,12 +256,14 @@ def test_gitleaks_job_checks_the_pr_range_before_the_scan():
     assert guard == [scan - 1]
     step = steps[guard[0]]
     assert step["if"] == "github.event_name == 'pull_request'"
-    assert step["env"] == {
-        "BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+    # The guard counts the range the scan reads: same env, same base (the fetched base tip).
+    assert step["env"] == steps[scan]["env"] == {
+        "BASE_REF": "${{ github.event.pull_request.base.ref }}",
         "HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
     }
     # The job sets up no Python of its own: the runner image's python3 runs the stdlib script.
     assert _lines(step) == [
         "set -euo pipefail",
-        'python3 -I .github/scripts/nonempty_input.py git-range "$BASE_SHA" "$HEAD_SHA"',
+        "python3 -I .github/scripts/nonempty_input.py git-range"
+        ' "refs/remotes/origin/$BASE_REF" "$HEAD_SHA"',
     ]

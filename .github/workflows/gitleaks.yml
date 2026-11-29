@@ -41,9 +41,13 @@ jobs:
       # A PR is scanned by gitleaks itself, not gitleaks-action (#2253). The action takes a
       # PR's range from page 1 of the PR commits API, so past 30 commits its head is the 30th,
       # and scans `--no-merges --first-parent`, so a commit reached only through a merge's
-      # second parent is never read. The PR scan reads `--no-merges BASE..HEAD` of the event's
-      # SHAs: every commit the PR brings in. A merge commit has no patch in `git log -p`, so
-      # `--no-merges` drops nothing gitleaks reads. Same gitleaks version the action ran.
+      # second parent is never read. The PR scan reads `--no-merges BASE..HEAD`: every commit
+      # the PR brings in. A merge commit has no patch in `git log -p`, so `--no-merges` drops
+      # nothing gitleaks reads. Same gitleaks version the action ran.
+      # BASE is the base branch's tip as the checkout fetched it, not the event's `base.sha`,
+      # which can be older than a base merged into the PR: jarvis squash-merges, so a
+      # `.gitleaksignore` fingerprint names a PR-branch commit, and re-reading the base's own
+      # commits would turn allowlisted findings red. A missing ref fails the guard (closed).
       - name: Install gitleaks
         if: github.event_name == 'pull_request'
         env:
@@ -63,20 +67,20 @@ jobs:
       - name: Check there are commits to scan
         if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          python3 -I .github/scripts/nonempty_input.py git-range "$BASE_SHA" "$HEAD_SHA"
+          python3 -I .github/scripts/nonempty_input.py git-range "refs/remotes/origin/$BASE_REF" "$HEAD_SHA"
 
       - name: Scan the PR's commits with gitleaks
         if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/gitleaks" git --no-banner --redact -v --config .gitleaks.toml --log-opts="--no-merges $BASE_SHA..$HEAD_SHA" .
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact -v --config .gitleaks.toml --log-opts="--no-merges refs/remotes/origin/$BASE_REF..$HEAD_SHA" .
 
       - name: Run gitleaks
         if: github.event_name == 'push'

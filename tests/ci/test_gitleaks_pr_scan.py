@@ -81,18 +81,20 @@ def _scan_step():
 
 
 def _run_scan(repo, tmp_path, base, head):
-    """Run the workflow's scan step in `repo` for a PR from `base` to `head`; its exit code."""
+    """Run the workflow's scan step in `repo` for a PR into `main`, whose tip as fetched by the
+    checkout (`refs/remotes/origin/main`) is `base`, with head `head`; its exit code."""
     step = _scan_step()
     assert step["env"] == {
-        "BASE_SHA": "${{ github.event.pull_request.base.sha }}",
+        "BASE_REF": "${{ github.event.pull_request.base.ref }}",
         "HEAD_SHA": "${{ github.event.pull_request.head.sha }}",
     }
+    _git(repo, "update-ref", "refs/remotes/origin/main", base)
     runner_temp = tmp_path / "runner-temp"
     runner_temp.mkdir(exist_ok=True)
     stand_in = runner_temp / "gitleaks"
     stand_in.write_text(_STAND_IN, "utf-8", newline="\n")
     stand_in.chmod(0o755)
-    env = {**os.environ, "RUNNER_TEMP": str(runner_temp), "BASE_SHA": base, "HEAD_SHA": head}
+    env = {**os.environ, "RUNNER_TEMP": str(runner_temp), "BASE_REF": "main", "HEAD_SHA": head}
     result = subprocess.run(
         ["bash", "-eo", "pipefail", "-c", step["run"]],
         cwd=repo,
@@ -136,3 +138,21 @@ def test_pr_scan_reads_a_secret_behind_a_merge_second_parent(repo, tmp_path):
     assert _git(repo, "rev-parse", "HEAD^1") == before_merge
     assert _run_scan(repo, tmp_path, base, before_merge) == 0
     assert _run_scan(repo, tmp_path, base, head) == 1
+
+
+def test_pr_scan_skips_commits_the_base_branch_already_has(repo, tmp_path):
+    """A PR that merges in a newer `main` does not rescan `main`'s commits. jarvis squash-merges,
+    so a `.gitleaksignore` fingerprint names the PR-branch commit, never the squash commit on
+    `main`: reading `main`'s commits would turn allowlisted findings red. The event's
+    `base.sha` can be older than the `main` merged in, so the range excludes the fetched tip."""
+    old_base = _commit(repo, "base")
+    _git(repo, "switch", "-q", "-c", "pr")
+    _commit(repo, "pr-change")
+    _git(repo, "switch", "-q", "main")
+    main_tip = _commit(repo, "squashed-on-main", MARKER)
+    _git(repo, "switch", "-q", "pr")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge main", "main")
+    head = _git(repo, "rev-parse", "HEAD")
+    assert _run_scan(repo, tmp_path, main_tip, head) == 0
+    # The same PR against the older tip reads main's commit: the stand-in sees the marker.
+    assert _run_scan(repo, tmp_path, old_base, head) == 1
