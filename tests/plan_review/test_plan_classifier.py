@@ -9,6 +9,8 @@ label_for()'s ordinal-to-board-label mapping.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from agents.plan_classifier import (
@@ -24,15 +26,20 @@ from agents.plan_review_config import (
     ExemptCriteria,
     ModelFloors,
     PlanReviewConfig,
+    load_plan_review_config,
 )
+
+_REPO_CONFIG = Path(__file__).resolve().parents[2] / "config" / "plan_review.yaml"
 
 _CFG = PlanReviewConfig(
     class_2=Class2Thresholds(
         shared_surface_globs=("mcp-memory/**", ".mcp.json"),
         churn_threshold=400,
         min_prod_areas=2,
+        shared_surface_repo="owner/repo",
+        prod_areas={"owner/repo": {"agents": ("agents/**",), "scripts": ("scripts/**",)}},
     ),
-    exempt=ExemptCriteria(mechanical_criteria=("docs-only", "typo-fix")),
+    exempt=ExemptCriteria(mechanical_criteria=("docs-only",)),
     class_3=Class3Criteria(mechanical_criteria=("admin-rights-required", "physical-device-bound")),
     models=ModelFloors(planner="claude-opus-5", critic="claude-sonnet-5"),
 )
@@ -58,7 +65,6 @@ _CFG = PlanReviewConfig(
         (("agents/foo.py",), 10, 3, (), 2),
         # exempt mechanical short-circuits even a shared-surface hit
         (("mcp-memory/server.py",), 500, 3, ("docs-only",), 1),
-        (("agents/foo.py",), 5, 1, ("typo-fix",), 1),
         # true-HITL class_3 criterion wins even over an exempt-eligible path
         (("agents/foo.py",), 5, 1, ("admin-rights-required",), 3),
         # class_3 outranks class_2 even when a class_2 threshold also matches
@@ -72,6 +78,16 @@ def test_classify_table(paths, churn, prod_areas, mechanical, expected) -> None:
         paths=paths, churn_lines=churn, prod_areas=prod_areas, mechanical_criteria=mechanical
     )
     assert classify(_CFG, change) == expected
+
+
+@pytest.mark.parametrize("criterion", ["typo-fix", "lint-fix", "dependency-bump"])
+def test_a_dropped_criterion_no_longer_exempts_in_the_real_config(criterion) -> None:
+    """#2200: a 500-line change naming one of the three criteria without a producer
+    classifies on its churn like any other change."""
+    change = ChangeSet(
+        paths=("agents/foo.py",), churn_lines=500, prod_areas=1, mechanical_criteria=(criterion,)
+    )
+    assert classify(load_plan_review_config(_REPO_CONFIG), change) == 2
 
 
 def test_exempt_takes_precedence_over_class_3_on_criterion_overlap() -> None:
@@ -107,6 +123,8 @@ def test_classifier_reads_thresholds_from_config_no_code_edit() -> None:
             shared_surface_globs=_CFG.class_2.shared_surface_globs,
             churn_threshold=10,
             min_prod_areas=_CFG.class_2.min_prod_areas,
+            shared_surface_repo=_CFG.class_2.shared_surface_repo,
+            prod_areas=_CFG.class_2.prod_areas,
         ),
         exempt=_CFG.exempt,
         class_3=_CFG.class_3,
@@ -203,7 +221,7 @@ def test_derivation_has_no_authority_of_its_own() -> None:
     on thresholds like anything else."""
     no_docs_exempt = PlanReviewConfig(
         class_2=_CFG.class_2,
-        exempt=ExemptCriteria(mechanical_criteria=("typo-fix",)),
+        exempt=ExemptCriteria(mechanical_criteria=()),
         class_3=_CFG.class_3,
         models=_CFG.models,
     )
@@ -221,21 +239,31 @@ def test_empty_path_set_derives_nothing() -> None:
 # --- prod_areas_from_paths ---------------------------------------------------
 
 
-def test_prod_areas_counts_distinct_top_level_dirs() -> None:
-    assert prod_areas_from_paths(("agents/foo.py", "scripts/bar.py")) == 2
+_JARVIS = "Osasuwu/jarvis"
 
 
-def test_prod_areas_excludes_tests() -> None:
-    assert prod_areas_from_paths(("agents/foo.py", "tests/test_foo.py")) == 1
+def _jarvis_areas():
+    return load_plan_review_config(_REPO_CONFIG).class_2.prod_areas[_JARVIS]
 
 
-def test_prod_areas_dedupes_same_top_level_dir() -> None:
-    assert prod_areas_from_paths(("agents/a.py", "agents/b.py")) == 1
+@pytest.mark.parametrize(
+    "paths,expected",
+    [
+        (("agents/a.py", "scripts/b.py"), 2),
+        # tests, docs and non-rules root markdown are not production areas
+        (("agents/a.py", "tests/test_a.py", "docs/x.md", "README.md"), 1),
+        # the dependency manifests are one area, not two top-level files
+        (("pyproject.toml", "uv.lock"), 1),
+        ((".out-of-scope/x.md",), 0),
+        (("agents/x/a.py", "agents/y/b.py"), 1),
+        ((".github/workflows/ci.yml", ".claude/skills/x/SKILL.md", "AGENTS.md"), 3),
+    ],
+)
+def test_prod_areas_count_the_repos_configured_areas(paths, expected) -> None:
+    """#2200: areas come from `class_2.prod_areas`, not from the top-level directory."""
+    assert prod_areas_from_paths(paths, _jarvis_areas()) == expected
 
 
-def test_prod_areas_groups_nested_paths_by_their_top_level_dir() -> None:
-    assert prod_areas_from_paths(("agents/x/a.py", "agents/y/b.py")) == 1
-
-
-def test_prod_areas_top_level_file_counts_as_its_own_area() -> None:
-    assert prod_areas_from_paths((".mcp.json",)) == 1
+def test_a_path_in_two_overlapping_areas_counts_once() -> None:
+    areas = {"code": ("src/**",), "core": ("src/core/**",)}
+    assert prod_areas_from_paths(("src/core/a.py",), areas) == 1

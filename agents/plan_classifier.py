@@ -45,23 +45,24 @@ def _touches_shared_surface(paths: tuple[str, ...], globs: tuple[str, ...]) -> b
     return bool(path_policy.matched_paths(paths, globs))
 
 
-def prod_areas_from_paths(paths: tuple[str, ...]) -> int:
-    """Distinct production areas touched, excluding `tests/` (AC per #1685).
+def prod_areas_from_paths(paths: tuple[str, ...], areas: dict[str, tuple[str, ...]]) -> int:
+    """Distinct production areas touched (#2200).
 
-    Area = the top-level path component (directory, or the bare filename
-    for a top-level file like `.mcp.json`) — the same unit
-    `config/plan_review.yaml` documents for `min_prod_areas`. Shared by
-    every caller that needs to derive `prod_areas` from a path list (a real
-    diff, or the interactive lane's estimate) — one implementation, not a
-    copy per caller.
+    ``areas`` is one repo's entry of ``class_2.prod_areas`` in
+    `config/plan_review.yaml`: area name -> globs in the dialect of
+    :mod:`agents.path_policy`. Each path counts toward the first area, in
+    config order, whose globs match it; a path matching no area (tests, docs,
+    root markdown that is not a rules file) adds none. Shared by every caller
+    that derives `prod_areas` from a path list (a real diff, or the
+    interactive lane's estimate) — one implementation, not a copy per caller.
     """
-    areas = set()
+    hit = set()
     for path in paths:
-        top = path.split("/", 1)[0]
-        if top == "tests":
-            continue
-        areas.add(top)
-    return len(areas)
+        for name, globs in areas.items():
+            if path_policy.matched_paths((path,), globs):
+                hit.add(name)
+                break
+    return len(hit)
 
 
 _DOCS_ONLY_CRITERION = "docs-only"
@@ -114,7 +115,7 @@ def classify(config: PlanReviewConfig, change: ChangeSet) -> int:
     criterion is never downgraded by documentation-shaped paths.
 
     Precedence (#1707): an exempt mechanical criterion short-circuits to 1
-    — a docs-only/typo-fix/etc. change never escalates even if it happens
+    — a docs-only change never escalates even if it happens
     to touch a shared-surface path (e.g. a doc file living under a
     shared-surface glob). Failing that, a true-HITL class_3 criterion wins
     at 3, even when a class_2 threshold also matches — a change that

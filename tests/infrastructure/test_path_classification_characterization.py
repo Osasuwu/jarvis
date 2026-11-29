@@ -126,7 +126,12 @@ def _row(path, protected, plan_config):
         (redrobot.cls, redrobot.bucket),
         risk_tier.path_tier([path], JARVIS, ROOT)[0],
         risk_tier.path_tier([path], REDROBOT, ROOT)[0],
-        classify(plan_config, ChangeSet((path,), 0, prod_areas_from_paths((path,)))),
+        classify(
+            plan_config,
+            ChangeSet(
+                (path,), 0, prod_areas_from_paths((path,), plan_config.class_2.prod_areas[JARVIS])
+            ),
+        ),
         gate.is_gate_machinery([path], JARVIS),
     )
 

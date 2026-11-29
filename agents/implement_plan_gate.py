@@ -8,7 +8,8 @@ ex-post half is the `risk-tier` check on the real diff.
 Reuses `agents.plan_classifier.classify_task_row` — the one named policy
 entry point every consumer (interactive lane, drain, container pick) calls
 per its own docstring — and `prod_areas_from_paths` for
-deriving `prod_areas` from an estimated file list. No second
+deriving `prod_areas` from an estimated file list, with the areas the
+config's `class_2.prod_areas` defines for the repo (#2200). No second
 implementation of thresholds or classification logic here (AC1).
 """
 
@@ -28,15 +29,17 @@ class TriggerResult:
 
 def build_task_row(
     paths: tuple[str, ...],
+    areas: dict[str, tuple[str, ...]],
     churn_lines: int = 0,
     mechanical_criteria: tuple[str, ...] = (),
 ) -> dict:
     """Build a task_queue-shaped row from an estimated file list — the
-    input shape `classify_task_row` already expects (AC1)."""
+    input shape `classify_task_row` already expects (AC1). ``areas`` is one
+    repo's ``class_2.prod_areas`` entry (#2200)."""
     return {
         "scope_files": tuple(paths),
         "churn_lines": churn_lines,
-        "prod_areas": prod_areas_from_paths(tuple(paths)),
+        "prod_areas": prod_areas_from_paths(tuple(paths), areas),
         "mechanical_criteria": tuple(mechanical_criteria),
     }
 
@@ -47,6 +50,8 @@ def evaluate_trigger(
     labels: tuple[str, ...] = (),
     churn_lines: int = 0,
     mechanical_criteria: tuple[str, ...] = (),
+    *,
+    repo: str | None = None,
 ) -> TriggerResult:
     """Classify the estimated change and decide whether the plan stage runs.
 
@@ -58,8 +63,14 @@ def evaluate_trigger(
     `/implement` step 2a one-liner) keep working; it is not consulted.
     Ordinal 3 (true-HITL, #1707) never requires the class-2 plan gate
     either — it routes to a human, not the planner.
+
+    Production areas are counted with ``repo``'s ``class_2.prod_areas``
+    entry; ``repo`` defaults to ``class_2.shared_surface_repo``, the repo
+    that carries this config and whose `guarded` bucket already feeds the
+    shared-surface input (#2200).
     """
     del labels  # accepted for caller compatibility, never a waiver (#2110)
-    row = build_task_row(paths, churn_lines, mechanical_criteria)
+    areas = config.class_2.prod_areas[repo or config.class_2.shared_surface_repo]
+    row = build_task_row(paths, areas, churn_lines, mechanical_criteria)
     classification = classify_task_row(config, row)
     return TriggerResult(classification=classification, requires_plan=classification == 2)
