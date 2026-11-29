@@ -56,7 +56,10 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-LIVE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "code-review.yml"
+# The review steps live in the composite action; code-review.yml is its thin caller and
+# keeps the job's permissions (#2205).
+LIVE_WORKFLOW = REPO_ROOT / ".github" / "actions" / "code-review" / "action.yml"
+CALLER = REPO_ROOT / ".github" / "workflows" / "code-review.yml"
 
 # The tools whose absence caused the #1042 permission_denials. These are the
 # git/structural tools the reviewer invokes; if any is dropped from the
@@ -236,7 +239,7 @@ def _reviewer_steps() -> list[dict]:
     spec = yaml.safe_load(LIVE_WORKFLOW.read_text(encoding="utf-8"))
     steps = [
         s
-        for s in spec["jobs"]["review"]["steps"]
+        for s in spec["runs"]["steps"]
         if str(s.get("uses", "")).startswith("anthropics/claude-code-action@")
     ]
     assert steps, "no claude-code-action step found"
@@ -245,20 +248,32 @@ def _reviewer_steps() -> list[dict]:
 
 def test_reviewer_runs_gh_on_the_read_only_job_token() -> None:
     """Without `github_token` the action mints a write-scoped Claude App token
-    over OIDC and hands it to the reviewer's `gh` (#2024)."""
+    over OIDC and hands it to the reviewer's `gh` (#2024). A composite action cannot
+    read `secrets`, so it names the job token as `github.token` (#2205)."""
     for step in _reviewer_steps():
-        assert step["with"].get("github_token") == "${{ secrets.GITHUB_TOKEN }}", step["name"]
+        assert step["with"].get("github_token") == "${{ github.token }}", step["name"]
 
 
 def test_review_job_token_is_read_only_and_has_no_oidc() -> None:
-    spec = yaml.safe_load(LIVE_WORKFLOW.read_text(encoding="utf-8"))
+    spec = yaml.safe_load(CALLER.read_text(encoding="utf-8"))
     perms = spec["jobs"]["review"]["permissions"]
     assert perms == {"contents": "read", "pull-requests": "read"}
 
 
-def test_reviewer_subprocess_env_is_scrubbed() -> None:
+def _exported_env() -> dict[str, str]:
+    """What the action appends to `$GITHUB_ENV` for its later steps: a composite action
+    has no job-level `env` (#2205)."""
     spec = yaml.safe_load(LIVE_WORKFLOW.read_text(encoding="utf-8"))
-    assert spec["jobs"]["review"]["env"]["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
+    pairs = {}
+    for step in spec["runs"]["steps"]:
+        body = step.get("run", "")
+        if "GITHUB_ENV" in body:
+            pairs.update(re.findall(r'echo "(\w+)=([^"]*)"', body))
+    return pairs
+
+
+def test_reviewer_subprocess_env_is_scrubbed() -> None:
+    assert _exported_env()["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
 
 
 @pytest.mark.parametrize("path", [LIVE_WORKFLOW], ids=["live"])
@@ -286,7 +301,7 @@ def test_plugin_skill_grant_retired() -> None:
 def test_plugin_marketplace_inputs_retired() -> None:
     """#1816: `plugins:`/`plugin_marketplaces:` inputs to the review action
     must not reappear — the reviewer is a direct prompt now, not a plugin."""
-    text = LIVE_WORKFLOW.read_text(encoding="utf-8")
+    text = LIVE_WORKFLOW.read_text(encoding="utf-8") + CALLER.read_text(encoding="utf-8")
     assert "plugins: code-review@jarvis-fork-plugins" not in text
     assert "plugin_marketplaces:" not in text
 
@@ -388,5 +403,4 @@ def test_findings_grant_still_names_the_seeded_file_after_a_cd(cwd: str) -> None
 def test_findings_path_in_job_env_matches_the_edit_grant() -> None:
     """The job seeds, validates and uploads $FINDINGS; the reviewer may edit only
     the granted path. Two artifacts that must agree (#1964)."""
-    spec = yaml.safe_load(LIVE_WORKFLOW.read_text(encoding="utf-8"))
-    assert spec["jobs"]["review"]["env"]["FINDINGS"] == FINDINGS_PATH
+    assert _exported_env()["FINDINGS"] == FINDINGS_PATH

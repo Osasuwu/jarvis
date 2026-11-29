@@ -1,7 +1,7 @@
 """Advisory: report when jarvis's lane pin is behind main (#2087).
 
-jarvis's lane callers and the `risk-tier` job run the shared lane code at one pinned jarvis
-commit. A fix to that code merges green (the tests load the in-tree files) but does not run
+jarvis's lane callers, the `risk-tier` job and the code-review action (#2205) run the shared
+code at one pinned jarvis commit. A fix to that code merges green (the tests load the in-tree files) but does not run
 until someone bumps the pin. This lists the commits between the pin and HEAD that touch the
 pinned code and emits one `::warning::` naming the pin and those commits, plus a step summary
 that says "stale" or "current". It never fails: a pin it cannot resolve is a warning too, since
@@ -25,15 +25,16 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # (tests/ci/test_lane_distribution_guard.py holds them equal).
 PIN_SOURCE = ".github/workflows/pr-body-check.yml"
 
-# The code the pin runs: the shared lane workflows, the risk-tier action, the scripts they run,
-# and what those import or read. Named file by file, so this script and its workflow (which the
-# lane never runs) are not in it. lane-pin-drift.yml's `paths:` trigger holds these plus the
+# The code the pin runs: the shared lane workflows, the risk-tier and code-review actions, the
+# scripts they run, and what those import or read. Named file by file, so this script and its
+# workflow (which the lane never runs) are not in it. lane-pin-drift.yml's `paths:` trigger holds these plus the
 # pin-carrying caller files; tests/ci/test_lane_pin_drift.py holds both lists.
 PINNED_PATHS = (
     ".github/workflows/lane.yml",
     ".github/workflows/lane-watch.yml",
     ".github/workflows/lane-close.yml",
     ".github/actions/risk-tier/**",
+    ".github/actions/code-review/**",
     ".github/scripts/lane_intake.py",
     ".github/scripts/lane_publish.py",
     ".github/scripts/lane_escalation.py",

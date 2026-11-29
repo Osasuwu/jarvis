@@ -106,7 +106,9 @@ auto-merge to evaluate at all.
 Two workflows, split so a PR can never change the rule that judges it:
 
 - **`code-review.yml` produces evidence, decides nothing.** The review job checks out the *base*
-  SHA only; PR head content is fetched through the API into `.pr-head/`. The reviewer's sole
+  SHA only, then runs the review steps of the composite action `.github/actions/code-review`
+  (#2205; team repos call the same action, `docs/reference/lane-host-setup.md`). PR head content
+  is fetched through the API into `.pr-head/`. The reviewer's sole
   write grant is `Edit(/${{ github.workspace }}/.review/findings.json)` — absolute once expanded,
   so a reviewer that `cd`s still writes the seeded file (#2179). Deterministic base steps then validate the
   findings, enforce `blocking ⇔ findings non-empty`, check the tree is clean, stamp `sha` /

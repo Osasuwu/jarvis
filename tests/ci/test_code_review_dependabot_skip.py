@@ -23,6 +23,8 @@ import yaml
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 REVIEW = WORKFLOWS / "code-review.yml"
 VERDICT = WORKFLOWS / "code-gate-verdict.yml"
+# The reviewer steps live in the composite action code-review.yml calls (#2205).
+ACTION = WORKFLOWS.parent / "actions" / "code-review" / "action.yml"
 
 
 def _spec(path: Path) -> dict:
@@ -63,7 +65,7 @@ def test_untrusted_review_runs_only_via_the_untrusted_environment():
 def test_allowed_bots_is_narrowed_to_dependabot_on_every_reviewer_step():
     reviewer_steps = [
         step
-        for step in _spec(REVIEW)["jobs"]["review"]["steps"]
+        for step in _spec(ACTION)["runs"]["steps"]
         if str(step.get("uses", "")).startswith("anthropics/claude-code-action@")
     ]
     assert len(reviewer_steps) == 2  # attempt 1 and the retry
