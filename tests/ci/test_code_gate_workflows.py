@@ -215,7 +215,7 @@ def test_evidence_upload_is_the_review_jobs_last_step():
     assert "if" not in last
     (job,) = REVIEW["jobs"].values()
     call = job["steps"][-1]
-    assert call["uses"] == "./.github/actions/code-review"
+    assert re.fullmatch(r"Osasuwu/jarvis/\.github/actions/code-review@[0-9a-f]{40}", call["uses"])
     assert "if" not in call and "continue-on-error" not in call
 
 
