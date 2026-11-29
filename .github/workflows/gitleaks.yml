@@ -38,9 +38,28 @@ jobs:
         with:
           fetch-depth: 0
 
-      # gitleaks-action scans a PR's commits with `--no-merges --first-parent` and reports
-      # no leaks when that leaves none, as for a PR made only of a merge commit. This step
-      # fails the job on an empty range before the scan (#2222, failure-class row 5).
+      # A PR is scanned by gitleaks itself, not gitleaks-action (#2253). The action takes a
+      # PR's range from page 1 of the PR commits API, so past 30 commits its head is the 30th,
+      # and scans `--no-merges --first-parent`, so a commit reached only through a merge's
+      # second parent is never read. The PR scan reads `--no-merges BASE..HEAD` of the event's
+      # SHAs: every commit the PR brings in. A merge commit has no patch in `git log -p`, so
+      # `--no-merges` drops nothing gitleaks reads. Same gitleaks version the action ran.
+      - name: Install gitleaks
+        if: github.event_name == 'pull_request'
+        env:
+          GITLEAKS_VERSION: 8.24.3
+          GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+        run: |
+          set -euo pipefail
+          tarball="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -sSfL -o "$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${tarball}" | sha256sum -c -
+          tar -xzf "$tarball" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+
+      # An empty range reads as no leaks, as for a PR made only of a merge of commits the base
+      # already has. This step fails the job on one before the scan (#2222, failure-class
+      # row 5); it counts the same `--no-merges BASE..HEAD` the scan reads.
       - name: Check there are commits to scan
         if: github.event_name == 'pull_request'
         env:
@@ -50,7 +69,17 @@ jobs:
           set -euo pipefail
           python3 -I .github/scripts/nonempty_input.py git-range "$BASE_SHA" "$HEAD_SHA"
 
+      - name: Scan the PR's commits with gitleaks
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact -v --config .gitleaks.toml --log-opts="--no-merges $BASE_SHA..$HEAD_SHA" .
+
       - name: Run gitleaks
+        if: github.event_name == 'push'
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

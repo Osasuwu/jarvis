@@ -160,9 +160,9 @@ def test_git_range_fails_when_head_is_base(repo, monkeypatch, capsys):
     )
 
 
-def test_git_range_fails_a_pr_made_only_of_a_merge(repo, monkeypatch):
-    """gitleaks-action scans `--no-merges --first-parent`: a PR whose only commit is a
-    merge gives it nothing, and the merged side's commits are never read."""
+def test_git_range_counts_the_commits_behind_a_merge(repo, monkeypatch, capsys):
+    """The PR scan reads `--no-merges BASE..HEAD` (#2253): a PR whose only commit is a
+    merge brings in the merged side's commits, and the guard counts them."""
     base = _commit(repo, "base")
     _git(repo, "switch", "-q", "-c", "side")
     _commit(repo, "side-change")
@@ -183,6 +183,29 @@ def test_git_range_fails_a_pr_made_only_of_a_merge(repo, monkeypatch):
         "side",
     )
     head = _git(repo, "rev-parse", "HEAD")
+    assert _run(monkeypatch, ["git-range", base, head]) == 0
+    assert capsys.readouterr().out == "gitleaks: 1 commit to scan\n"
+
+
+def test_git_range_fails_a_pr_made_only_of_a_merge_of_base_commits(repo, monkeypatch):
+    """A merge whose parents are both already in the base brings no commit to scan."""
+    _commit(repo, "first")
+    base = _commit(repo, "base")
+    head = _git(
+        repo,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "commit-tree",
+        f"{base}^{{tree}}",
+        "-p",
+        base,
+        "-p",
+        f"{base}~1",
+        "-m",
+        "merge",
+    )
     assert _run(monkeypatch, ["git-range", base, head]) == 1
 
 
@@ -219,9 +242,16 @@ def test_ruff_job_guards_both_runs_on_their_file_sets():
 
 
 def test_gitleaks_job_checks_the_pr_range_before_the_scan():
+    """On a PR the job scans with its own gitleaks run, after the guard, and gitleaks-action
+    (whose PR range stops at the 30th commit and skips second parents, #2253) scans pushes
+    only."""
     steps = _steps("gitleaks.yml", "gitleaks")
-    uses = [s.get("uses", "").split("@")[0] for s in steps]
-    scan = uses.index("gitleaks/gitleaks-action")
+    names = [s.get("name") for s in steps]
+    scan = names.index("Scan the PR's commits with gitleaks")
+    assert steps[scan]["if"] == "github.event_name == 'pull_request'"
+    action = [i for i, s in enumerate(steps) if s.get("uses", "").startswith("gitleaks/")]
+    assert len(action) == 1
+    assert steps[action[0]]["if"] == "github.event_name == 'push'"
     guard = [i for i, s in enumerate(steps) if "nonempty_input.py" in s.get("run", "")]
     assert guard == [scan - 1]
     step = steps[guard[0]]

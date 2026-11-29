@@ -1,16 +1,16 @@
 """Fail a required check whose tool had nothing to check (#2222, failure-class row 5).
 
 ruff exits 0, with a warning, on a tree where it finds no Python files (an `exclude` that
-matches everything, a checkout that brought nothing), and gitleaks-action reports no leaks on
-a commit range that holds no commit it scans. Both read as a clean result. Each subcommand
+matches everything, a checkout that brought nothing), and gitleaks reports no leaks on a
+commit range that holds no commit it scans. Both read as a clean result. Each subcommand
 reads the input set its tool is about to check and exits 1 when that set is empty.
 
   ruff-files            stdin: `ruff check --show-files` output, one path per line.
   ruff-format           stdin: `ruff format --check` output. Echoed to stdout, then its
                         summary line is read for the number of files ruff looked at; a
                         summary this script cannot read counts as none (fail closed).
-  git-range BASE HEAD   the commits gitleaks-action scans on a pull_request: non-merge,
-                        first-parent, in BASE..HEAD.
+  git-range BASE HEAD   the commits the gitleaks job scans on a pull_request: the non-merge
+                        commits in BASE..HEAD, second parents' included (#2253).
 
 In the workflows the tool's output is piped in under `set -o pipefail`, so the tool's own
 failure still fails the step. Stdlib only.
@@ -52,9 +52,9 @@ def count_format_files(text):
 
 
 def count_scanned_commits(base, head):
-    """Commits in `base..head` that `--no-merges --first-parent` keeps."""
+    """Commits in `base..head` that `--no-merges` keeps: the range the PR scan reads."""
     out = subprocess.run(
-        ["git", "rev-list", "--count", "--no-merges", "--first-parent", f"{base}..{head}"],
+        ["git", "rev-list", "--count", "--no-merges", f"{base}..{head}"],
         check=True,
         capture_output=True,
         text=True,
