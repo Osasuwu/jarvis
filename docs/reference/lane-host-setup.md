@@ -13,11 +13,12 @@ prerequisites), D7 (`risk-tier` from a pinned checkout), D16 (enablement order) 
 | `.github/workflows/lane-watch.yml` | escalates a lane PR with a red watched check | a `workflow_run` workflow |
 | `.github/workflows/lane-close.yml` | finalises the ledger row when a lane PR closes | a `pull_request_target: closed` workflow |
 | `.github/actions/risk-tier/` | the `risk-tier` required check | one job in a `pull_request` workflow |
+| `.github/actions/code-review/` | the review steps behind `code-gate`: stage the PR, run the reviewer, upload the evidence (#2205) | the last step of the host's `code-review.yml` ([Code review caller](#code-review-caller)) |
 
 The shared files carry no operator or host literal: no repo list, login, model or issue number.
-Everything host-specific is a caller input; the two secrets are passed by name. The jarvis
+Everything host-specific is a caller input; the secrets are passed by name. The jarvis
 callers (`agent-dispatch.yml`, `lane-red-check-watcher.yml`, `lane-ledger-close.yml`, the
-`risk-tier` job of `pr-body-check.yml`) are the reference copies.
+`risk-tier` job of `pr-body-check.yml`, `code-review.yml`) are the reference copies.
 
 ### Inputs and secrets
 
@@ -35,7 +36,9 @@ callers (`agent-dispatch.yml`, `lane-red-check-watcher.yml`, `lane-ledger-close.
 
 `lane-watch.yml` takes `bot-login`, `operator`, `watched-checks` (comma-separated check names,
 required) and `AGENT_DISPATCH_PAT`. `lane-close.yml` takes `bot-login`, `ledger-issue` and
-`AGENT_DISPATCH_PAT`. The `risk-tier` action takes `bot-login`.
+`AGENT_DISPATCH_PAT`. The `risk-tier` action takes `bot-login`. The `code-review` action takes
+`claude-code-oauth-token` (the caller's `CLAUDE_CODE_OAUTH_TOKEN` secret: an action cannot read
+secrets), `pr-number` and `head-sha`, all required.
 
 Never `secrets: inherit`: it hands the host's whole secret store to the pinned callee. A guard
 test in jarvis (`tests/ci/test_lane_distribution_guard.py`) fails on it in jarvis's own callers.
@@ -227,19 +230,72 @@ Declare no `concurrency` in a lane caller, at workflow or job level: the group b
 equal to the callee's deadlocks the run. A `risk-tier` workflow may keep its own per-PR group;
 it is a different workflow.
 
+### Code review caller
+
+`.github/workflows/code-review.yml` (keep the file name: `risk-tier` reads the reviewer's raise
+from this workflow's evidence):
+
+```yaml
+name: Code Review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # BASE, never the head or the merge ref.
+      - uses: actions/checkout@<checkout sha>
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+      - uses: Osasuwu/jarvis/.github/actions/code-review@<sha>
+        with:
+          claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          pr-number: ${{ github.event.pull_request.number }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+```
+
+The action's precondition is the caller's job: the workspace is the PR's base commit, so nothing
+the PR carries lands on disk as code or config; the job token is `contents: read` and
+`pull-requests: read` with no `id-token`, since the reviewer's `gh` runs on it. The host needs a
+root `REVIEW.md`: its base copy is the rules the reviewer judges by. The action produces evidence
+only; the `code-gate` check is posted by the host's verdict workflow, copied from jarvis's
+`code-gate-verdict.yml`. jarvis's own `code-review.yml` adds the maintainer dispatch path, the
+`edited`-event concurrency and the `untrusted-review` environment.
+
+**Team-repo copies (#2205).** A repo that copies the review instead of calling the action starts
+each copied file with `# copied-from: <owner>/jarvis@<40-hex sha>`. The stable reference for that
+copy is three files at that one default-branch commit: `.github/actions/code-review/action.yml`,
+`.github/scripts/code_gate_verdict.py` and `.github/scripts/github_client.py`. The weekly retro
+diffs the copy against them; a difference is either a local fix to upstream or drift to undo.
+
 ## Bumping the pin
 
-1. Pick the jarvis commit (on its default branch) with the lane change you want.
-2. Replace `<sha>` in every caller file in one PR, in the host.
+1. Pick the jarvis commit (on its default branch) with the change you want.
+2. Replace `<sha>` in every caller file in one PR, in the host: the lane callers, the `risk-tier`
+   job and the `code-review` step name one SHA.
 3. That PR is a `.github/**` change, so it is HIGH and waits for a human approval on its head SHA
    (below).
+
+Bump monthly: no pin older than 31 days, and sooner when `lane-pin-drift` reports it stale with a
+fix you need. The pinned `code_gate_verdict.py` stamps the review evidence and the host's
+base-branch verdict workflow reads it, so between a merge and the next bump they are different
+commits: an evidence-format change must stay readable by both until the pin moves past it.
 
 In jarvis itself the pin must be a commit already on `main` (an earlier merge commit):
 `tests/ci/test_lane_distribution_guard.py` goes red on a pin that is not an ancestor of
 `origin/main`, so a fork-only commit cannot be pinned (#2087). On every `main` push that touches
 the pinned code or moves the pin, the advisory `lane-pin-drift.yml` run reports the pin as
 current or stale; when stale it emits a warning naming the pin and the commits it is missing. It
-is not a required check and never fails: a pin it cannot resolve is a warning as well.
+is not a required check and never fails: a pin it cannot resolve is a warning as well. Until
+#2205's second PR, jarvis's `code-review.yml` calls the action by local ref, under a one-entry
+exemption in that guard test; that PR pins it to the same SHA as the rest and drops the exemption.
+The local ref resolves in the checked-out base, so in that window a PR whose event still carries a
+`base.sha` from before the action landed (an older PR made ready or reopened) fails at the action
+step and leaves `code-gate` red: update its branch from `main`, or dispatch the review.
 
 Changing the `model` input or the action version resets the N-run gate count (D13). A lane fix
 does not.

@@ -3,7 +3,8 @@
 code-gate-verdict.yml is the trusted half: it runs from the default branch and
 decides `code-gate`. Its safety is structural — it must never run PR code, never
 hold more than read permissions, and never let a PR-controlled string reach a
-shell. code-review.yml produces the evidence; its retry and upload settings are
+shell. code-review.yml produces the evidence through the composite action
+`.github/actions/code-review` (#2205); the action's retry and upload settings are
 what make a missing or stale review fail closed. Each test walks the parsed YAML,
 not the file text.
 """
@@ -20,12 +21,17 @@ import yaml
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 REVIEW = yaml.safe_load((WORKFLOWS / "code-review.yml").read_text(encoding="utf-8"))
 VERDICT = yaml.safe_load((WORKFLOWS / "code-gate-verdict.yml").read_text(encoding="utf-8"))
+ACTION = yaml.safe_load(
+    (WORKFLOWS.parent / "actions" / "code-review" / "action.yml").read_text(encoding="utf-8")
+)
 
 # PyYAML parses the bare key `on` as the boolean True.
 ON = True
 
 
 def _steps(spec: dict) -> list[dict]:
+    if "runs" in spec:  # a composite action
+        return spec["runs"]["steps"]
     return [step for job in spec["jobs"].values() for step in job["steps"]]
 
 
@@ -134,7 +140,7 @@ def test_no_run_body_interpolates_pr_controlled_context():
     pattern = re.compile(
         r"\$\{\{[^}]*(github\.event\.pull_request\.|github\.event\.workflow_run\.|inputs\.|github\.head_ref)"
     )
-    for spec in (VERDICT, REVIEW):
+    for spec in (VERDICT, REVIEW, ACTION):
         bodies = _run_bodies(spec)
         assert bodies, "expected run bodies to scan"
         for body in bodies:
@@ -152,7 +158,7 @@ def test_only_the_verdict_step_holds_the_app_token():
     assert VERDICT["jobs"]["verdict"]["environment"] == "code-gate-verdict"
 
 
-# --- review workflow ------------------------------------------------------
+# --- review workflow (the caller) and its composite action -----------------
 
 
 # Concurrency (a superseded review is cancelled, a body edit is not):
@@ -181,7 +187,7 @@ def test_review_checks_out_base_only_with_no_history():
 
 def _upload_steps() -> list[dict]:
     return [
-        s for s in _steps(REVIEW) if str(s.get("uses", "")).startswith("actions/upload-artifact@")
+        s for s in _steps(ACTION) if str(s.get("uses", "")).startswith("actions/upload-artifact@")
     ]
 
 
@@ -202,11 +208,15 @@ def test_evidence_upload_is_the_review_jobs_last_step():
     """The verdict reads an attempt that succeeded but left no listed artifact as
     one whose evidence was deleted, sticky `evidence-unobserved` (#2062). That holds
     only while a successful attempt is one that reached the upload: a step after it
-    could fail an attempt that did upload, one before it could not skip it."""
-    (job,) = [j for j in REVIEW["jobs"].values() if any(s in _upload_steps() for s in j["steps"])]
-    last = job["steps"][-1]
+    could fail an attempt that did upload, one before it could not skip it. The
+    upload is the action's last step, and the action call is the job's (#2205)."""
+    last = _steps(ACTION)[-1]
     assert last["with"]["name"] == EVIDENCE_UPLOAD_NAME
     assert "if" not in last
+    (job,) = REVIEW["jobs"].values()
+    call = job["steps"][-1]
+    assert call["uses"] == "./.github/actions/code-review"
+    assert "if" not in call and "continue-on-error" not in call
 
 
 @pytest.mark.parametrize("attempt", ["1", "2", "17"])
@@ -229,14 +239,14 @@ def _gate():
 
 
 def test_second_reviewer_attempt_runs_only_when_the_first_findings_are_invalid():
-    by_name = {s["name"]: s for s in _steps(REVIEW) if "name" in s}
+    by_name = {s["name"]: s for s in _steps(ACTION) if "name" in s}
     first = by_name["Run code review (attempt 1)"]
     second = by_name["Run code review (attempt 2)"]
     assert first["continue-on-error"] is True
     assert by_name["Validate findings (attempt 1)"]["continue-on-error"] is True
     assert second["if"] == "steps.v1.outcome == 'failure'"
     # The retry starts from the sentinel again, not from attempt 1's invalid file.
-    names = [s.get("name") for s in _steps(REVIEW)]
+    names = [s.get("name") for s in _steps(ACTION)]
     reseed = by_name["Reseed findings file for the retry"]
     assert reseed["if"] == "steps.v1.outcome == 'failure'"
     assert names.index(reseed["name"]) < names.index(second["name"])
@@ -267,7 +277,7 @@ def test_decision_rests_on_the_findings_file_not_on_reviewer_outcome():
     # A run with permission denials but valid findings must pass; a clean run with
     # no findings file must fail. So no step may read the reviewer's outcome or its
     # denial count after validation (#1210, #1229 counted denials — retired).
-    steps = _steps(REVIEW)
+    steps = _steps(ACTION)
     final_names = {"Check workspace is clean", "Validate findings", "Stamp review evidence"}
     final = [s for s in steps if s.get("name") in final_names]
     assert [s["name"] for s in final] == [
@@ -280,17 +290,25 @@ def test_decision_rests_on_the_findings_file_not_on_reviewer_outcome():
         assert "steps.review1" not in step.get("if", "") and "steps.review2" not in step.get(
             "if", ""
         )
-    assert "permission_denials" not in yaml.safe_dump(REVIEW)
+    assert "permission_denials" not in yaml.safe_dump(REVIEW) + yaml.safe_dump(ACTION)
 
 
 SCRUB = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"
+_EXPORT = re.compile(r'echo "(\w+)=([^"]*)"')
+
+
+def _exported_env(step: dict) -> dict[str, str]:
+    """`NAME=value` pairs a step appends to `$GITHUB_ENV` (a composite action has no
+    job-level `env`, so it exports what later steps need, #2205)."""
+    body = step.get("run", "")
+    return dict(_EXPORT.findall(body)) if "GITHUB_ENV" in body else {}
 
 
 def test_bubblewrap_is_installed_before_the_reviewer_with_the_scrub_on():
     """#2024: the scrub needs bwrap, which the runner lacks. The install is a plain
     step before the first reviewer attempt — a failure is a named red step, never
     swallowed — and the scrub stays on rather than being switched off to pass."""
-    steps = REVIEW["jobs"]["review"]["steps"]
+    steps = _steps(ACTION)
     ids = [s.get("id") for s in steps]
     (bwrap,) = [s for s in steps if s.get("name") == "Install subprocess isolation (bubblewrap)"]
     at = steps.index(bwrap)
@@ -299,19 +317,33 @@ def test_bubblewrap_is_installed_before_the_reviewer_with_the_scrub_on():
     assert "continue-on-error" not in bwrap
     lines = [line.strip() for line in bwrap["run"].splitlines()]
     assert lines[0] == "set -euo pipefail"
+    # #2205: the scrub arrives through the export step's GITHUB_ENV; the step
+    # before the reviewer checks it arrived, so a lost export is red, not silent.
+    code = [line for line in lines if line and not line.startswith("#")]
+    assert (
+        code[1]
+        == '[ "${CLAUDE_CODE_SUBPROCESS_ENV_SCRUB:-}" = 1 ] || { echo "::error::the subprocess env scrub is not on"; exit 1; }'
+    )
     (install,) = [line for line in lines if "apt-get install" in line]
     assert "bubblewrap" in install.split()
     assert "sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0" in lines
     assert lines[-1] == "bwrap --ro-bind / / --unshare-all true"
-    assert REVIEW["jobs"]["review"]["env"][SCRUB] == "1"
+    (export,) = [s for s in steps if SCRUB in _exported_env(s)]
+    assert _exported_env(export)[SCRUB] == "1"
+    assert steps.index(export) < ids.index("review1")
+    assert "if" not in export and "continue-on-error" not in export
     overrides = [s.get("name") for s in steps if SCRUB in (s.get("env") or {})]
     assert overrides == []
+    assert SCRUB not in REVIEW["jobs"]["review"].get("env", {})
 
 
-_GATE_SCRIPT = re.compile(r"(\S+(?:\s+-\S+)*)\s+\.github/scripts/code_gate_verdict\.py\b")
+_GATE_SCRIPT = re.compile(
+    r"(\S+(?:\s+-\S+)*)\s+\"?(?:\$GITHUB_ACTION_PATH/\.\./\.\./scripts|\.github/scripts)"
+    r"/code_gate_verdict\.py\b"
+)
 
 
-@pytest.mark.parametrize("spec", [REVIEW, VERDICT], ids=["code-review", "code-gate-verdict"])
+@pytest.mark.parametrize("spec", [ACTION, VERDICT], ids=["code-review-action", "code-gate-verdict"])
 def test_every_gate_script_call_runs_isolated(spec):
     """`python -I` keeps the script's directory and PYTHON* variables off the import
     path, so a module the reviewer manages to write next to the script is never
@@ -325,13 +357,13 @@ def test_every_gate_script_call_runs_isolated(spec):
 
 
 def _reviewer_prompts() -> list[str]:
-    return [s["with"]["prompt"] for s in _steps(REVIEW) if s.get("id") in ("review1", "review2")]
+    return [s["with"]["prompt"] for s in _steps(ACTION) if s.get("id") in ("review1", "review2")]
 
 
 def test_stamp_gets_the_rules_blob_prepare_read_before_the_reviewer_ran():
     """The blob comes from `prepare`, which runs before the reviewer: a reviewer that
     moved HEAD could not change which rules the evidence names."""
-    (stamp,) = [s for s in _steps(REVIEW) if s.get("name") == "Stamp review evidence"]
+    (stamp,) = [s for s in _steps(ACTION) if s.get("name") == "Stamp review evidence"]
     assert stamp["env"]["RULES_BLOB"] == "${{ steps.prepare.outputs.rules_blob }}"
 
 
@@ -353,3 +385,12 @@ def test_reviewer_prompt_names_exactly_the_classes_the_gate_accepts(attempt):
     named = re.search(r"exactly these class names:\s*(.*?)\.\n", prompt, re.S)
     assert named, "the findings schema no longer names the accepted classes"
     assert tuple(re.findall(r"`([a-z-]+)`", named.group(1))) == _gate().FINDING_CLASSES
+
+
+@pytest.mark.parametrize("attempt", [0, 1], ids=["attempt-1", "attempt-2"])
+def test_reviewer_prompt_names_the_pr_from_the_actions_input(attempt):
+    """In a composite action `inputs` is the action's inputs (#2205): the workflow's
+    `github.event.pull_request.number || inputs.pr_number` would name no PR on a
+    dispatch, so the prompt reads the `pr-number` input the caller passes."""
+    prompt = _reviewer_prompts()[attempt]
+    assert re.findall(r"Review PR #(\$\{\{[^}]*\}\})", prompt) == ["${{ inputs.pr-number }}"]
