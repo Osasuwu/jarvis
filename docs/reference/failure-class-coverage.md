@@ -35,10 +35,10 @@ most: jarvis neither configures nor reads them back.
 | Class | Covered | Partial | Absent | Accepted | Total |
 |---|---|---|---|---|---|
 | absence-read-as-success | 4 | 4 | 1 | 3 | 12 |
-| claims-from-plausibility | 3 | 7 | 4 | 2 | 16 |
+| claims-from-plausibility | 4 | 6 | 4 | 2 | 16 |
 | pattern-matched-boundaries | 0 | 16 | 4 | 0 | 20 |
 | irreversible-effects | 1 | 3 | 0 | 8 | 12 |
-| **total** | 8 | 30 | 9 | 13 | 60 |
+| **total** | 9 | 29 | 9 | 13 | 60 |
 
 ## Matrix
 
@@ -61,9 +61,9 @@ most: jarvis neither configures nor reads them back.
 | 15 | claims-from-plausibility | Report: show the evidence, not the verdict | PR template `## Testing` asks for red runs and probes; not checked | partial | [#2144](https://github.com/Osasuwu/jarvis/issues/2144) |
 | 16 | claims-from-plausibility | Grounding: give the agent the documentation for the versions you use | Prompt only (user CLAUDE.md points at WebFetch) | partial | [#2144](https://github.com/Osasuwu/jarvis/issues/2144) |
 | 17 | claims-from-plausibility | Grounding: run a language server, so names that do not exist show up as errors | `.github/workflows/ruff.yml` catches undefined names in CI and is a required check on `main` (#2017); no language server in the session | partial | [#2144](https://github.com/Osasuwu/jarvis/issues/2144) |
-| 18 | claims-from-plausibility | Packages: look a package up before adding it | The required `ruff` check (`.github/workflows/ruff.yml`) installs with `uv sync --locked`, which resolves `pyproject.toml` against the index and fails when a named package is not on it, so that PR is red; `tests/ci/test_dependency_lookup_gate.py` pins the flag and the binding. Nothing checks that a package which does exist is the intended one and not a lookalike: `risk-tier` floors every manifest change (`config/protected-paths.json`, `machinery`) at HIGH, so a person approves it, with no prompt to check the name. The lookalike half is declined; reason under *Accepted gaps* | accepted | [#2143](https://github.com/Osasuwu/jarvis/issues/2143) |
-| 19 | claims-from-plausibility | Packages: set a minimum age for the versions you install | Configured, not enforced (#2143 AC2): `.github/dependabot.yml` `cooldown.default-days: 7` on both ecosystems (a Dependabot PR is never younger than a week; security updates bypass cooldown); `pyproject.toml` `[tool.uv] exclude-newer = "7 days"`, a relative duration that uv records in `uv.lock` as `exclude-newer-span = "P7D"`, so it never freezes and `uv lock --check` stays green. 7 days: the repo updates monthly, so a week costs one cycle at most and clears most yank/malware windows. Nothing checks the values stay, and a hand-added dependency younger than 7 days still passes (AC1 open) | partial | [#2143](https://github.com/Osasuwu/jarvis/issues/2143) |
-| 20 | claims-from-plausibility | Packages: block known malware at install | No advisory or malware lookup. In its place: the minimum release age of row 19 (#2215) keeps a new release out for a week, the window in which most malware is reported; the index deletes reported malware, and a locked file that is gone fails `uv sync --locked` in the required `ruff` check; `risk-tier` holds every manifest change for a person (row 18). A malicious version still on the index after that week passes, and so does a package an agent installs ad hoc in a session. Declined; reason under *Accepted gaps* | accepted | [#2143](https://github.com/Osasuwu/jarvis/issues/2143) |
+| 18 | claims-from-plausibility | Packages: look a package up before adding it | The required `ruff` check (`.github/workflows/ruff.yml`) installs with `uv sync --locked`, which resolves `pyproject.toml` against the index and fails when a named package is not on it, so that PR is red; `tests/ci/test_dependency_lookup_gate.py` pins the flag and the binding. Nothing checks that a package which does exist is the intended one and not a lookalike. Since #2200 (2026-11-16) `risk-tier` floors only the `guarded` bucket of `config/protected-paths.json` at HIGH, and the manifests are in `machinery`: a PR that only adds a dependency reads LOW unless something else raises it, and only a Dependabot PR keeps a fixed HIGH. The code-gate reviewer reads the diff, with no prompt to check a package name. The lookalike half is declined; reason under *Accepted gaps* | accepted | [#2143](https://github.com/Osasuwu/jarvis/issues/2143) |
+| 19 | claims-from-plausibility | Packages: set a minimum age for the versions you install | Set in #2215: `.github/dependabot.yml` `cooldown.default-days: 7` on both ecosystems (a Dependabot PR is never younger than a week; security updates bypass cooldown); `pyproject.toml` `[tool.uv] exclude-newer = "7 days"`, a relative duration that uv records in `uv.lock` as `exclude-newer-span = "P7D"`, so it never freezes. 7 days: the repo updates monthly, so a week costs one cycle at most and clears most yank/malware windows. Enforced: uv will not lock a younger version, and a lock resolved under another cutoff fails row 18's `uv sync --locked`. A hand-edited `uv.lock` passes both (#2219, E2c), so `tests/ci/test_dependency_min_age.py`, run by the required `pytest` check, pins the three values and fails when any file in `uv.lock` was uploaded less than 7 days before the run, has no upload time, or comes from outside the index. A package an agent installs ad hoc in a session is outside the lock (row 20) | covered |  |
+| 20 | claims-from-plausibility | Packages: block known malware at install | No advisory or malware lookup. In its place: the minimum release age of row 19 (#2215) keeps a new release out of `uv.lock` for a week, the window in which most malware is reported, and `tests/ci/test_dependency_min_age.py` holds that against a hand-edited lock; the index deletes reported malware, and a locked file that is gone fails `uv sync --locked` in the required `ruff` check. Since #2200 `risk-tier` holds no manifest change by its path (row 18). A malicious version still on the index after that week passes, and so does a package an agent installs ad hoc in a session. Declined; reason under *Accepted gaps* | accepted | [#2143](https://github.com/Osasuwu/jarvis/issues/2143) |
 | 21 | claims-from-plausibility | Checks: give the agent a check to run, and read its exit code | `.github/workflows/pytest.yml`, the required `pytest` check | covered |  |
 | 22 | claims-from-plausibility | Checks: reproduce the failure before naming its cause | Prompt only (`/diagnose` skill) | partial | [#2144](https://github.com/Osasuwu/jarvis/issues/2144) |
 | 23 | claims-from-plausibility | Review: read the session log, not only the summary | none: code-review reads the diff and PR body, never the transcript | absent | [#2144](https://github.com/Osasuwu/jarvis/issues/2144) |
@@ -122,15 +122,18 @@ that declines one answers them.
   typosquat. (1) Incident: none in jarvis; a malicious lookalike would run with the operator's
   tokens, a leaked-secret catastrophe, so it is weighed anyway. (2) Cost of a miss: it needs a new
   direct dependency, and since #1802 (2026-09-10) `pyproject.toml` has changed only by version
-  bumps; the name of any new one is read by a person, because risk-tier floors manifest changes at
-  HIGH. (3) Cost of the check: a name-similarity test needs a list of popular names and a
+  bumps. When #2143 declined it, risk-tier floored manifest changes at HIGH, so a person read
+  every new name; since #2200 (2026-11-16) it does not, and on a PR that reads LOW the code-gate
+  reviewer is the only reader. The decline stands until the user re-weighs it (2026-11-29 entry
+  for #2143 in `docs/decisions/2026-Q4.md`). (3) Cost of the check: a name-similarity test needs a list of popular names and a
   distance threshold, both of which flag legitimate packages with close names, and it adds a
   network call to a required check. Reopens with a lookalike incident, or when an unattended lane
   starts adding dependencies.
 - **20**: An advisory lookup (OSV `MAL-` entries) on every PR. (1) Incident: none in jarvis;
   weighed anyway as a leaked-secret catastrophe. (2) Cost of a miss: the version has to be older
   than the minimum age of row 19 and still on the index after being reported, since a deleted file
-  turns `uv sync --locked` red; every lock change is held for a person. (3) Cost of the check: a
+  turns `uv sync --locked` red. A lock change is no longer held for a person by its path (row 18,
+  since #2200). (3) Cost of the check: a
   network call in a required check that, on an OSV outage, either reddens every PR or passes
   silently, plus a new workflow to maintain. Reopens when `package.json` gains a dependency (npm
   gets none of uv's checks), or on an incident. A PR check cannot cover a package an agent
