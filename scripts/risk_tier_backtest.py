@@ -18,9 +18,9 @@ thresholds only after this backtest:
 A file list the API cannot read in full is HIGH and listed, as in the live check.
 
 The classifier code is not copied: `.github/scripts/risk_tier.py` is loaded by file path and
-its `path_tier` / `test_weakening` are called, and the ordinal comes from `classify`. What
-this script adds is only what the live check does not have yet: the lockfile exclusion, the
-threshold variants and the comment-only exemption.
+its `path_tier` / `test_weakening` / `diff_churn` (the lockfile exclusion, `LOCKFILES`) are
+called, and the ordinal comes from `classify`. What this script adds is only what the live
+check does not have: the threshold variants and its own read of the comment-only exemption.
 
 The protected list and `plan_review.yaml` are read from this checkout, not from each PR's base:
 the question is what today's planned rules would have said about the history.
@@ -66,22 +66,6 @@ CHURN_VARIANTS = (300, 400, 600)
 AREA_VARIANTS = (2, 3)
 PREDICTED_HIGH_SHARE = 0.25
 
-# Lockfiles do not count toward churn (decision PR #2197). Basenames, any directory.
-LOCKFILES = frozenset(
-    {
-        "uv.lock",
-        "package-lock.json",
-        "yarn.lock",
-        "pnpm-lock.yaml",
-        "poetry.lock",
-        "Pipfile.lock",
-        "Cargo.lock",
-        "Gemfile.lock",
-        "composer.lock",
-        "go.sum",
-    }
-)
-
 # A comment that a tool reads as an instruction. Changing one is not "comment-only".
 _DIRECTIVE = re.compile(
     r"^#!|^#.*coding[:=]|#\s*(?:noqa|type:|pragma|pylint:|fmt:|ruff:|nosec|mypy:|isort:|pyright:)",
@@ -107,15 +91,6 @@ risk_tier = _load_risk_tier()
 
 
 # --- inputs -------------------------------------------------------------------------------
-
-
-def churn_without_lockfiles(files):
-    """Added plus deleted lines over every file whose basename is not a lockfile."""
-    return sum(
-        f.get("additions", 0) + f.get("deletions", 0)
-        for f in files
-        if f["filename"].rsplit("/", 1)[-1] not in LOCKFILES
-    )
 
 
 def bucket_hits(paths, buckets):
@@ -239,8 +214,8 @@ def evaluate(pr, files, buckets, host_root, config, read_blob):
     paths = risk_tier._changed_paths(files)
     floor, _ = risk_tier.path_tier(paths, REPO, host_root)
     weakening = risk_tier.test_weakening(files)
-    churn = churn_without_lockfiles(files)
-    areas = prod_areas_from_paths(paths)
+    churn = risk_tier.diff_churn(files)
+    areas = prod_areas_from_paths(paths, config.class_2.prod_areas[REPO])
     exemption, why = None, ""
     if floor == "HIGH" and not unreadable:
         exemption, why = comment_only(files, read_blob)
@@ -392,7 +367,8 @@ def render(results, *, since, until, command, run_date):
         "",
         "## Per PR",
         "",
-        "Churn excludes lockfiles; areas are top-level path components, `tests/` excluded.",
+        "Churn excludes lockfiles; areas are the `class_2.prod_areas` entry for this repo in "
+        "`config/plan_review.yaml` (a path in no area adds none).",
         "",
         "| PR | merged | tier | churn | areas | inputs fired |",
         "|---|---|---|---|---|---|",

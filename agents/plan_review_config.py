@@ -38,6 +38,11 @@ class Class2Thresholds:
     shared_surface_globs: tuple[str, ...]
     churn_threshold: int
     min_prod_areas: int
+    # The repo whose `guarded` bucket gave `shared_surface_globs`; also the repo
+    # `evaluate_trigger` counts areas for by default (#2200).
+    shared_surface_repo: str
+    # owner/repo -> {area name -> globs}, in config order (#2200).
+    prod_areas: dict[str, dict[str, tuple[str, ...]]]
 
 
 @dataclass(frozen=True)
@@ -74,10 +79,40 @@ class PlanReviewConfig:
     models: ModelFloors
 
 
-_REQUIRED_CLASS_2_KEYS = ("shared_surface_repo", "churn_threshold", "min_prod_areas")
+_REQUIRED_CLASS_2_KEYS = ("shared_surface_repo", "churn_threshold", "min_prod_areas", "prod_areas")
 _REQUIRED_EXEMPT_KEYS = ("mechanical_criteria",)
 _REQUIRED_CLASS_3_KEYS = ("mechanical_criteria",)
 _REQUIRED_MODELS_KEYS = ("planner", "critic")
+
+
+def _prod_areas(
+    raw: object, path: Path, surface_repo: str
+) -> dict[str, dict[str, tuple[str, ...]]]:
+    """`class_2.prod_areas` checked and frozen into tuples (#2200): repo -> a non-empty
+    mapping of area -> a non-empty list of non-empty glob strings, with an entry for
+    `surface_repo`."""
+
+    def bad(why: str) -> ValueError:
+        return ValueError(f"plan-review config {path}: class_2.prod_areas {why} (#2200)")
+
+    if not isinstance(raw, dict) or not raw:
+        raise bad("must be a non-empty mapping of owner/repo -> {area: [globs]}")
+    areas: dict[str, dict[str, tuple[str, ...]]] = {}
+    for repo, entry in raw.items():
+        if not isinstance(entry, dict) or not entry:
+            raise bad(f"entry {repo!r} must be a non-empty mapping of area -> [globs]")
+        areas[str(repo)] = {}
+        for name, globs in entry.items():
+            if (
+                not isinstance(globs, list)
+                or not globs
+                or not all(isinstance(g, str) and g for g in globs)
+            ):
+                raise bad(f"area {repo!r}/{name!r} must be a non-empty list of non-empty globs")
+            areas[str(repo)][str(name)] = tuple(globs)
+    if surface_repo not in areas:
+        raise bad(f"has no entry for the shared_surface_repo {surface_repo!r}")
+    return areas
 
 
 def load_plan_review_config(path: str | Path) -> PlanReviewConfig:
@@ -134,6 +169,7 @@ def load_plan_review_config(path: str | Path) -> PlanReviewConfig:
         raise ValueError(f"plan-review config {path}: models missing keys {missing_models}")
 
     surface_repo = str(class_2_raw["shared_surface_repo"])
+    prod_areas = _prod_areas(class_2_raw["prod_areas"], path, surface_repo)
     buckets = path_policy.load_policy(path.parent / "protected-paths.json").buckets(surface_repo)
     if "guarded" not in buckets:
         raise ValueError(
@@ -146,6 +182,8 @@ def load_plan_review_config(path: str | Path) -> PlanReviewConfig:
             shared_surface_globs=buckets["guarded"],
             churn_threshold=int(class_2_raw["churn_threshold"]),
             min_prod_areas=int(class_2_raw["min_prod_areas"]),
+            shared_surface_repo=surface_repo,
+            prod_areas=prod_areas,
         ),
         exempt=ExemptCriteria(
             mechanical_criteria=tuple(exempt_raw["mechanical_criteria"]),

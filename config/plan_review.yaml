@@ -24,8 +24,19 @@
 #     churn_threshold: int              — total changed-lines strictly above
 #                                          this value trips class 2
 #     min_prod_areas: int               — distinct production areas touched
-#                                          (excluding tests) at or above this
-#                                          count trips class 2
+#                                          (as `prod_areas` defines them) at or
+#                                          above this count trips class 2
+#     prod_areas: map                   — owner/repo -> {area name -> [globs]}
+#                                          in the agents/path_policy dialect
+#                                          (#2200). A path counts toward the
+#                                          first area, in this order, whose
+#                                          globs match it; a path in no area
+#                                          (tests, docs, root markdown that is
+#                                          not a rules file) adds none. The
+#                                          risk-tier check reads a host repo's
+#                                          entry here and is HIGH on every diff
+#                                          for a repo with none; the entry for
+#                                          shared_surface_repo is required
 #   exempt:
 #     mechanical_criteria: list[str]    — named mechanical criteria; a
 #                                          change-set matching any of these is
@@ -48,13 +59,31 @@ class_2:
   shared_surface_repo: "Osasuwu/jarvis"
   churn_threshold: 400
   min_prod_areas: 2
+  prod_areas:
+    "Osasuwu/jarvis":
+      agents: ["agents/**"]
+      scripts: ["scripts/**"]
+      ci: [".github/**"]
+      claude: [".claude/**"]
+      config: ["config/**"]
+      supabase: ["supabase/**"]
+      rules: ["AGENTS.md", "CLAUDE.md", "REVIEW.md"]
+      tooling:
+        - "pyproject.toml"
+        - "uv.lock"
+        - "package.json"
+        - "package-lock.json"
+        - ".pre-commit-config.yaml"
+        - ".gitleaks.toml"
+        - ".gitleaksignore"
+        - ".gitattributes"
 
+# docs-only alone: it is the one exempt criterion with a producer
+# (agents/plan_classifier.py derive_mechanical_criteria). typo-fix, lint-fix and
+# dependency-bump had none and were dropped (#2200).
 exempt:
   mechanical_criteria:
     - "docs-only"
-    - "typo-fix"
-    - "dependency-bump"
-    - "lint-fix"
 
 class_3:
   mechanical_criteria:
