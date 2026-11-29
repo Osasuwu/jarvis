@@ -918,6 +918,14 @@ def test_cosmetic_marker_from_a_failed_run_does_not_pass():
     assert (got.green, got.code) == (False, "evidence-none")
 
 
+def test_cosmetic_marker_from_a_foreign_base_run_does_not_pass():
+    """A successful run that also lists a PR into another base may have run that base's
+    copy of the review workflow, so its marker is no result for this PR."""
+    foreign = _pr_run(pull_requests=[_listed(PR, "main"), _listed(8, "release")])
+    got = _eval(_pr(changed_files=1), _files("docs/a.md"), [_entry(foreign, _marker())])
+    assert (got.green, got.code) == (False, "evidence-foreign-base")
+
+
 def test_cosmetic_marker_does_not_pass_a_pr_with_a_code_file():
     """The verdict classifies the files itself: a marker never stands in for a review of code."""
     got = _eval(_pr(changed_files=1), _files("src/a.py"), [_entry(_pr_run(), _marker())])
