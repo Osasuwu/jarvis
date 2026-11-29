@@ -34,11 +34,11 @@ most: jarvis neither configures nor reads them back.
 
 | Class | Covered | Partial | Absent | Accepted | Total |
 |---|---|---|---|---|---|
-| absence-read-as-success | 5 | 3 | 0 | 4 | 12 |
+| absence-read-as-success | 6 | 2 | 0 | 4 | 12 |
 | claims-from-plausibility | 4 | 6 | 4 | 2 | 16 |
 | pattern-matched-boundaries | 0 | 16 | 4 | 0 | 20 |
 | irreversible-effects | 1 | 3 | 0 | 8 | 12 |
-| **total** | 10 | 28 | 8 | 14 | 60 |
+| **total** | 11 | 27 | 8 | 14 | 60 |
 
 ## Matrix
 
@@ -52,7 +52,7 @@ most: jarvis neither configures nor reads them back.
 | 6 | absence-read-as-success | Shell: run steps fail-fast | `tests/ci/test_workflow_run_fail_fast.py` (required `pytest`) fails on any `run:` step in a workflow or composite action whose effective shell is not an explicit `bash` (`-eo pipefail`) and whose script does not open with `set -euo pipefail`; every workflow with run steps sets `defaults.run.shell: bash` | covered |  |
 | 7 | absence-read-as-success | Preflight: fail the job when a tool the check needs is missing | No separate preflight per job. Row 6's fail-fast shell does the work: a missing tool exits 127 and fails its step, and no required job has a `\|\| true` or `command -v` skip; the review action's `continue-on-error` reviewer steps are re-judged by its final `Validate findings` step, and it checks `bwrap` before the review. Reason under *Accepted gaps* | accepted | [#2222](https://github.com/Osasuwu/jarvis/issues/2222) |
 | 8 | absence-read-as-success | Heartbeat: alert when a check has not reported a result in time | `.github/scripts/required_check_heartbeat.py` `stale_checks`, run hourly by `.github/workflows/required-check-heartbeat.yml`: a required check (read from live protection) with no result on an open PR's head for 60 min or more turns the scheduled run red, and GitHub emails that to the user who last changed the workflow's `cron` line (if their Actions notifications are on); GitHub drops many scheduled runs, so the alert can come hours late | covered |  |
-| 9 | absence-read-as-success | Verdict: pass only on a positive result from the expected source, for this commit | `.github/scripts/code_gate_verdict.py` `evaluate_pr`: green on reviewed, non-blocking evidence whose SHA is the head, from a run titled for this PR and SHA; but a PR whose every file is cosmetic passes with no review evidence at all, where the Protection asks for an explicit nothing-to-review result from the expected source | partial | [#2223](https://github.com/Osasuwu/jarvis/issues/2223) |
+| 9 | absence-read-as-success | Verdict: pass only on a positive result from the expected source, for this commit | `.github/scripts/code_gate_verdict.py` `evaluate_pr`: green on reviewed, non-blocking evidence whose SHA is the head, from a run titled for this PR and SHA. A PR whose every file is cosmetic is green only on the same run's own nothing-to-review result: the `status: skipped`, `reason: cosmetic` artifact its `skip` step uploads, stamped with the head SHA and base (`_is_cosmetic_marker`); with no such artifact it is red as `evidence-none` (`tests/ci/test_code_gate_verdict.py`, the `*cosmetic*` / `*marker*` tests) | covered | [#2223](https://github.com/Osasuwu/jarvis/issues/2223) |
 | 10 | absence-read-as-success | Canary: run the gate against the ways it can be skipped | Unit tests of the skip paths in `tests/ci/test_code_gate_verdict.py`; the seeded-defect harness below (`scripts/seeded_defects.py`); no live canary | partial | [#1935](https://github.com/Osasuwu/jarvis/issues/1935) |
 | 11 | absence-read-as-success | One copy: run the same gate code in every repository | Each owned repo has its own code-review implementation | partial | [#1935](https://github.com/Osasuwu/jarvis/issues/1935) |
 | 12 | absence-read-as-success | Merge queue: run the slow checks on the exact merge before it lands | Strict up-to-date branch protection is the stand-in; a merge queue is not available on a user-owned repo | accepted | [#2142](https://github.com/Osasuwu/jarvis/issues/2142) |

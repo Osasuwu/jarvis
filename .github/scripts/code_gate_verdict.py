@@ -17,7 +17,10 @@ The rule ("Review evidence"). `code-gate` is green iff
       ledger section, #2062); an expired, missing, malformed or mismatched
       artifact is red only until a clean run for the SHA supersedes it
       (`status: skipped` artifacts are ignored), or
-  (b) every changed file is cosmetic (see `is_cosmetic`).
+  (b) every changed file is cosmetic (see `is_cosmetic`) and, under (a)'s other
+      conditions, a successful bound run carries the review job's own cosmetic
+      marker for this SHA in place of reviewed evidence (`_is_cosmetic_marker`):
+      no marker is red, since a review that never ran is not a result (#2223).
 The gate never reads the PR comment, a timestamp, a heading or a lineage: the
 comment is for humans, the artifact is the machine-readable verdict.
 
@@ -412,11 +415,18 @@ _EVIDENCE_MESSAGES = {
         "earlier commit does not carry forward."
     ),
     "evidence-clean": "A bound review run carries clean evidence for this commit.",
+    "cosmetic": (
+        "Every changed file is cosmetic, and a bound review run recorded that for this "
+        "commit; no review needed."
+    ),
 }
+
+# The two codes a positive result from a bound review run earns.
+_GREEN_CODES = frozenset({"evidence-clean", "cosmetic"})
 
 
 def _verdict(code):
-    return Verdict(code == "evidence-clean", code, _EVIDENCE_MESSAGES[code])
+    return Verdict(code in _GREEN_CODES, code, _EVIDENCE_MESSAGES[code])
 
 
 def _judge_artifact(art, head_sha, base_ref):
@@ -436,11 +446,31 @@ def _judge_artifact(art, head_sha, base_ref):
     return "evidence-blocking" if art["blocking"] else "clean"
 
 
-def evaluate_evidence(entries, pr_number, head_sha, base_ref, default_branch):
+def _is_cosmetic_marker(art, head_sha, base_ref):
+    """Whether one artifact is the review run's nothing-to-review result for this
+    commit: what `skip --reason cosmetic` uploads, stamped for this SHA and base (#2223).
+    Any other skip, or one stamped for another commit, is no result at all."""
+    return (
+        isinstance(art, dict)
+        and art.get("schema") == EVIDENCE_SCHEMA
+        and art.get("status") == "skipped"
+        and art.get("reason") == "cosmetic"
+        and art.get("sha") == head_sha
+        and art.get("base_ref") == base_ref
+    )
+
+
+def evaluate_evidence(entries, pr_number, head_sha, base_ref, default_branch, cosmetic=False):
     """The evidence half of the rule. `entries`: {run, artifact, state}, one per
-    evidence artifact of a candidate run (see `load_entries`)."""
+    evidence artifact of a candidate run (see `load_entries`).
+
+    `cosmetic`: the verdict's own classification found every changed file cosmetic.
+    Only then does a bound run's cosmetic marker count, as the positive result a clean
+    review is for code; it supersedes the same reds a clean run does and lifts neither
+    a blocking nor an unreadable one. On a PR with code it is ignored like any skip."""
     reds = set()
     clean = 0
+    marked = 0
     for e in entries:
         run = e["run"]
         provenance = run_provenance(run, pr_number, head_sha, default_branch)
@@ -473,7 +503,10 @@ def evaluate_evidence(entries, pr_number, head_sha, base_ref, default_branch):
             continue
         if result == "clean":
             clean += 1
-        elif result != "skipped":
+        elif result == "skipped":
+            if cosmetic and _is_cosmetic_marker(e["artifact"], head_sha, base_ref):
+                marked += 1
+        else:
             reds.add(result)
     # Blocking is the one sticky red: a later clean run or attempt for the same SHA
     # cannot lift it, the fix is a new commit. An artifact that could not be read
@@ -487,6 +520,8 @@ def evaluate_evidence(entries, pr_number, head_sha, base_ref, default_branch):
         return _verdict("evidence-unreadable")
     if clean:
         return _verdict("evidence-clean")
+    if marked:
+        return _verdict("cosmetic")
     for code in _WORST_FIRST:
         if code in reds:
             return _verdict(code)
@@ -622,14 +657,15 @@ def evaluate_pr(pr, files, entries, default_branch):
             "A holder of the admin role merges it by review-blind admin-merge, outside any "
             "agent session, backed by a fresh-session /code-review posted with the final SHA.",
         )
-    if not classify_paths(paths)["code"]:
-        return Verdict(True, "cosmetic", "Every changed file is cosmetic; no review needed.")
+    # An all-cosmetic PR is not green on that alone: it needs the bound review run's
+    # own cosmetic marker for this SHA, so a review that never ran reads red (#2223).
     result = evaluate_evidence(
         entries,
         pr_number=pr["number"],
         head_sha=pr["head"]["sha"],
         base_ref=pr["base"]["ref"],
         default_branch=default_branch,
+        cosmetic=not classify_paths(paths)["code"],
     )
     if result.code == "evidence-none" and is_untrusted_author(pr):
         return Verdict(
