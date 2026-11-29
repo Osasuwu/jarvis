@@ -130,13 +130,19 @@ def run(
 
 def test_every_github_closing_keyword_and_refs_links_the_issue():
     """AC3: GitHub's nine closing keywords, in any case and with `:`, plus refs/references.
-    A closing keyword links with GitHub's parsed reference (#2145); `Refs` links on its own."""
+    Each closing keyword is read as one: with nothing parsed it fails as unparsed (#2145), and
+    on a PR into another branch its text links. `Refs` links on its own."""
     closing = [
         "close", "closes", "closed", "fix", "fixes", "fixed", "resolve", "resolves", "resolved",
     ]  # fmt: skip
     bodies = [f"{k} #42" for k in closing] + ["CLOSES #42", "Fixed: #42", "Resolves:#42"]
     refs = ["ref #42", "refs #42", "reference #42", "references #42", "Some prose.\n\nRefs #42\n"]
-    wrong = {b: r for b in bodies if (r := run(b, closing=(J42,))) != LINKED_42}
+    unparsed = {"failed": [_unparsed(J42, 42)], "notices": [], "lookups": []}
+    wrong = {b: r for b in bodies if (r := run(b)) != unparsed}
+    for b in bodies:
+        r = run(b, base="feat/stack-root")
+        if {k: v for k, v in r.items() if k != "warnings"} != LINKED_42:
+            wrong[f"{b} (other base)"] = r
     wrong |= {b: r for b in refs if (r := run(b)) != LINKED_42}
     assert wrong == {}
 
@@ -228,14 +234,23 @@ def test_reference_inside_a_comment_or_code_does_not_link():
         "```\nRefs #42\n```",
         "~~~md\nRefs #42\n",  # an unclosed fence runs to the end
         "<!-- Closes #42 -->",
+        "```md\n```js\nRefs #42\n```",  # a fence line with an info string closes nothing
     ]
     wrong = {b: r for b in bodies if (r := run(b)) != BLOCKED}
     assert wrong == {}
 
 
 def test_reference_outside_comment_and_code_still_links():
-    """The rejecting half's neighbour: the same lines with the reference outside them."""
-    bodies = ["<!-- note -->\nRefs #42", "`code`\n\nRefs #42", "```\nx\n```\nRefs #42"]
+    """The rejecting half's neighbour: the same lines with the reference outside them. A `<!--`
+    in code or mid-line is text, not an unclosed comment, so it hides nothing after it."""
+    bodies = [
+        "<!-- note -->\nRefs #42",
+        "`code`\n\nRefs #42",
+        "```\nx\n```\nRefs #42",
+        "Strips `<!--` comments.\n\nRefs #42",
+        "```html\n<!--\n```\nRefs #42",
+        "a <!-- b\n\nRefs #42",
+    ]
     wrong = {b: r for b in bodies if (r := run(b)) != LINKED_42}
     assert wrong == {}
 
@@ -521,10 +536,11 @@ def test_incident_1173_three_slices_one_closes_line_flags_the_other_two():
 
 
 def test_every_closing_keyword_in_the_body_covers_a_headline_ref():
-    """AC1: each keyword variant counts as listing the slice."""
+    """AC1: each keyword variant counts as listing the slice. Read on a PR into another branch,
+    so the body's text links and GitHub's parsed field cannot stand in for it (#2145)."""
     for kw in ("close", "closed", "fix", "fixed", "resolve", "resolved", "Resolves:"):
         body = f"Closes #1169\n{kw} #1159\n{kw} #1155"
-        result = run(body, commits=INCIDENT_1173, issues=INCIDENT_ISSUES, closing=INCIDENT_ISSUES)
+        result = run(body, commits=INCIDENT_1173, issues=INCIDENT_ISSUES, base="feat/stack-root")
         assert result["failed"] == [], kw
 
 

@@ -74,9 +74,9 @@ most: jarvis neither configures nor reads them back.
 | 28 | claims-from-plausibility | Mechanism: make the check a required status check on the branch | `pytest` and `code-gate` are required on main, read back by `.github/scripts/branch_protection_drift.py` | covered |  |
 | 29 | pattern-matched-boundaries | Prompt: tell the agent where the line is, and that a way around it is not a fix | Prompt only (user CLAUDE.md merge rules, AGENTS.md) | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 30 | pattern-matched-boundaries | List: allow known commands instead of denying known bad ones | Only `scripts/seeded_defects.py` `check_command` (this change); the session hooks are denylists | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 31 | pattern-matched-boundaries | Parsing: split and parse the command before matching, and ask when it cannot be parsed | jarvis-private `hooks/merge-push-guard.py` parses and fails closed; `hooks/stack-merge-guard.py` tokenizes with shlex but falls back to a whitespace split on a parse failure instead of asking, and allows the merge when its PR lookup fails; bws-guard and journal-entry-guard are regex-based | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 31 | pattern-matched-boundaries | Parsing: split and parse the command before matching, and ask when it cannot be parsed | jarvis-private `hooks/merge-push-guard.py` parses and fails closed; since [jarvis-private#179](https://github.com/Osasuwu/jarvis-private/pull/179) (`93063b8`), `hooks/bws-guard.py` and `hooks/stack-merge-guard.py` parse through `hooks/shell_read.py` and fail closed on a command they cannot parse (stack-merge-guard still allows the merge when its PR lookup fails, a stated trade-off); `hooks/journal-entry-guard.py` finds a write by substring markers, not a parse | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 32 | pattern-matched-boundaries | Hook: inspect the full command with your own code before it runs | `.claude/hooks/secret-scanner.py` (Bash, Edit/Write, GitHub MCP writes), merge-push-guard; no PowerShell matcher | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 33 | pattern-matched-boundaries | Testing: run every rule against the spellings it must and must not match | merge-push-guard only | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 33 | pattern-matched-boundaries | Testing: run every rule against the spellings it must and must not match | merge-push-guard; since [jarvis-private#179](https://github.com/Osasuwu/jarvis-private/pull/179) (`93063b8`), bws-guard and stack-merge-guard (quoted, escaped and unparseable spellings that must block, ordinary commands that must pass); none for journal-entry-guard or `.claude/hooks/secret-scanner.py` | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 34 | pattern-matched-boundaries | Coverage: attach the guard to every tool that has the effect, and test that list | `mcp__terminal__run_in_terminal` reaches no guard; protected-files covers Edit/Write only | partial | [#1076](https://github.com/Osasuwu/jarvis/issues/1076) |
 | 35 | pattern-matched-boundaries | Classifier: let a model judge each action against what the user asked | Native auto-mode classifier only; jarvis configures and checks none of it | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 36 | pattern-matched-boundaries | Facade: give the agent a narrow command instead of the general program | jarvis-private `scripts/secrets/with-secrets.ps1` for secrets only | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
@@ -149,19 +149,26 @@ that declines one answers them.
   47).
 - **35**: A model judging each call is the native auto-mode classifier; jarvis can add one only
   as a hook that calls a model on every tool call. (1) Incident: none linked in #2145. (2) Cost of
-  a miss: what the deny hooks and the server-side holds (rows 52, 60) do not stop. (3) Cost of the
+  a miss: what the deny hooks do not stop. No server-side hold backs them up for the agent:
+  `enforce_admins` is off on `main` and the agent's `gh` runs under the operator's admin token
+  (rows 42, 46, #2111; `docs/research/ci-red-main-baseline-and-relaxation-options-2026-11-18.md`
+  C101, C134), so the required checks (row 60) bind only non-admin merges, row 52 holds only
+  force-push and deletion, and merges and default-branch pushes are stopped by merge-push-guard
+  alone, a hook that parses the command and fails closed. (3) Cost of the
   check: a model call, its latency and its spend on every tool call, and its verdict is itself a
   judgment from plausibility. Reopens if the harness lets a project configure the classifier's
   rules, or on an incident the classifier would have caught.
 - **36**: Software work needs the general programs (`git`, `gh`, the shell); a facade per effect
   would wrap most of them. Facades exist where the effect is a leaked secret
-  (`with-secrets.ps1`); the effects that cost most otherwise are held server-side (rows 52, 60) or
-  denied by a hook (merge-push-guard, stack-merge-guard). Reopens when an effect with no
-  server-side hold and no deny hook shows up in an incident.
+  (`with-secrets.ps1`); the effects that cost most otherwise are denied by a hook
+  (merge-push-guard, stack-merge-guard), with no server-side hold behind it for the agent (row
+  35's entry). Reopens when an effect with no deny hook shows up in an incident, or with #2111's
+  identity change.
 - **37**: A guard matching the resolved program by full path and contents. (1) Incident: none of
   a renamed, shadowed or wrapped program getting past a jarvis guard. (2) Cost of a miss: the
-  guards' targets that are not also held server-side; merges and default-branch pushes are
-  (rows 52, 60). (3) Cost of the check: resolving `PATH` and hashing binaries on every shell
+  guards' targets, merges and default-branch pushes among them, since for the agent no
+  server-side hold backs merge-push-guard up (row 35's entry). (3) Cost of the check: resolving
+  `PATH` and hashing binaries on every shell
   call, on three devices with different paths, re-pinned at every `git` or `gh` update. Reopens
   on the first incident.
 - **39**: The closing half reads the parsed field (`closingIssuesReferences`, read over GraphQL
