@@ -264,6 +264,11 @@ def test_code_review_caller_is_three_steps_and_passes_exactly_the_actions_inputs
         }
     )
     assert call["with"]["claude-code-oauth-token"] == "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"
+    # The action owns the scrub and the `-I` isolation: no env on the call or the
+    # workflow can override what it exports, and no caller step runs a gate script.
+    assert "env" not in call
+    assert "env" not in _load(REVIEW_CALLER)
+    assert [s.get("name") for s in steps if "code_gate_verdict.py" in s.get("run", "")] == []
 
 
 def test_callers_hold_no_job_steps():

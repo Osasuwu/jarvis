@@ -317,6 +317,13 @@ def test_bubblewrap_is_installed_before_the_reviewer_with_the_scrub_on():
     assert "continue-on-error" not in bwrap
     lines = [line.strip() for line in bwrap["run"].splitlines()]
     assert lines[0] == "set -euo pipefail"
+    # #2205: the scrub arrives through the export step's GITHUB_ENV; the step
+    # before the reviewer checks it arrived, so a lost export is red, not silent.
+    code = [line for line in lines if line and not line.startswith("#")]
+    assert (
+        code[1]
+        == '[ "${CLAUDE_CODE_SUBPROCESS_ENV_SCRUB:-}" = 1 ] || { echo "::error::the subprocess env scrub is not on"; exit 1; }'
+    )
     (install,) = [line for line in lines if "apt-get install" in line]
     assert "bubblewrap" in install.split()
     assert "sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0" in lines
