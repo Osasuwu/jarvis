@@ -17,7 +17,9 @@ Verdict, in order:
 2. the computed tier is the highest of: a changed path in the `guarded` bucket of the host
    base's `config/protected-paths.json` entry (HIGH; the other buckets set no floor, #2200),
    test weakening (HIGH), and the plan classifier's ordinal (3 -> HIGH, 2 -> MEDIUM,
-   1 -> LOW). Anything unreadable is HIGH.
+   1 -> LOW; churn leaves out `LOCKFILES`, and the areas are the repo's `class_2.prod_areas`
+   entry in `config/plan_review.yaml`, a repo with none being HIGH, #2200). Anything
+   unreadable is HIGH.
    A diff of modified `.py` files whose two sides (merge base, head; read through the
    contents API) differ in plain comments alone loses the path floor and the classifier's
    shared-surface input (the comment-only exemption, #2201);
@@ -93,6 +95,22 @@ DEPENDABOT_TIER = "HIGH"
 # reaches its cap fails closed, never reads as whole.
 MAX_FILE_PAGES = 30
 MAX_REVIEW_PAGES = 10
+# Lockfiles do not count toward churn (decision "Three risk tiers", #2200): basenames, in any
+# directory. The backtest (`scripts/risk_tier_backtest.py`) reads this set, not a copy.
+LOCKFILES = frozenset(
+    {
+        "uv.lock",
+        "package-lock.json",
+        "yarn.lock",
+        "pnpm-lock.yaml",
+        "poetry.lock",
+        "Pipfile.lock",
+        "Cargo.lock",
+        "Gemfile.lock",
+        "composer.lock",
+        "go.sum",
+    }
+)
 # The comment-only exemption reads two blobs per file; past this many files it reads none
 # and the floor stands (#2201).
 MAX_SOURCE_FILES = 30
@@ -373,11 +391,22 @@ def _changed_paths(files):
     return tuple(p for f in files for p in (f["filename"], f.get("previous_filename")) if p)
 
 
-def classifier_tier(files, code_root, shared_surface=True):
-    """The plan classifier's ordinal as a tier. `shared_surface=False` drops its shared-surface
-    input (the `guarded` bucket again), for a diff the comment-only exemption covers."""
+def diff_churn(files):
+    """Added plus deleted lines over every file whose basename is not in :data:`LOCKFILES`."""
+    return sum(
+        f.get("additions", 0) + f.get("deletions", 0)
+        for f in files
+        if f["filename"].rsplit("/", 1)[-1] not in LOCKFILES
+    )
+
+
+def classifier_tier(files, code_root, repo, shared_surface=True):
+    """The plan classifier's ordinal as a tier. Churn leaves out lockfiles (:func:`diff_churn`);
+    areas are `repo`'s `class_2.prod_areas` entry, and a repo with none is HIGH (#2200).
+    `shared_surface=False` drops the shared-surface input (the `guarded` bucket again), for a
+    diff the comment-only exemption covers."""
     paths = _changed_paths(files)
-    churn = sum(f.get("additions", 0) + f.get("deletions", 0) for f in files)
+    churn = diff_churn(files)
     try:
         config = load_plan_review_config(Path(code_root) / "config" / "plan_review.yaml")
     except Exception as exc:  # unreadable config must not read as a clean diff
@@ -386,7 +415,13 @@ def classifier_tier(files, code_root, shared_surface=True):
         config = dataclasses.replace(
             config, class_2=dataclasses.replace(config.class_2, shared_surface_globs=())
         )
-    ordinal = classify(config, ChangeSet(paths, churn, prod_areas_from_paths(paths)))
+    areas = config.class_2.prod_areas.get(repo)
+    if areas is None:
+        return "HIGH", [
+            f"plan_review.yaml has no class_2.prod_areas entry for {_clean(repo)}: "
+            f"fail closed ({HOST_SETUP_DOC})"
+        ]
+    ordinal = classify(config, ChangeSet(paths, churn, prod_areas_from_paths(paths, areas)))
     return {1: "LOW", 2: "MEDIUM", 3: "HIGH"}[ordinal], (
         [f"classifier ordinal {ordinal}"] if ordinal > 1 else []
     )
@@ -420,7 +455,7 @@ def computed_tier(files, changed_files, repo, host_root, code_root=CODE_ROOT, re
     for tier, why in (
         floor[:2],
         ("HIGH", test_weakening(files)),
-        classifier_tier(files, code_root, shared_surface=not exempt),
+        classifier_tier(files, code_root, repo, shared_surface=not exempt),
     ):
         if why:
             tiers.append(tier)

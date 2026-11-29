@@ -22,8 +22,13 @@ _CFG = PlanReviewConfig(
         shared_surface_globs=("mcp-memory/**", ".mcp.json"),
         churn_threshold=400,
         min_prod_areas=2,
+        shared_surface_repo="owner/repo",
+        prod_areas={
+            "owner/repo": {"agents": ("agents/**",), "scripts": ("scripts/**",)},
+            "owner/other": {"code": ("agents/**", "scripts/**")},
+        },
     ),
-    exempt=ExemptCriteria(mechanical_criteria=("docs-only", "typo-fix")),
+    exempt=ExemptCriteria(mechanical_criteria=("docs-only",)),
     class_3=Class3Criteria(mechanical_criteria=("admin-rights-required",)),
     models=ModelFloors(planner="claude-opus-5", critic="claude-sonnet-5"),
 )
@@ -52,6 +57,8 @@ def test_config_driven_no_hardcoded_threshold():
             shared_surface_globs=_CFG.class_2.shared_surface_globs,
             churn_threshold=5,
             min_prod_areas=_CFG.class_2.min_prod_areas,
+            shared_surface_repo=_CFG.class_2.shared_surface_repo,
+            prod_areas=_CFG.class_2.prod_areas,
         ),
         exempt=_CFG.exempt,
         class_3=_CFG.class_3,
@@ -60,6 +67,27 @@ def test_config_driven_no_hardcoded_threshold():
     result = evaluate_trigger(lowered, paths=("agents/foo.py",), churn_lines=10)
     assert result.classification == 2
     assert result.requires_plan is True
+
+
+# ── #2200: production areas come from the config entry of the repo ──────────
+
+
+def test_two_configured_areas_require_a_plan():
+    result = evaluate_trigger(_CFG, paths=("agents/a.py", "scripts/b.py"))
+    assert result.classification == 2
+    assert result.requires_plan is True
+
+
+def test_a_path_in_no_configured_area_adds_none():
+    result = evaluate_trigger(_CFG, paths=("agents/a.py", "docs/x.md"))
+    assert result.classification == 1
+    assert result.requires_plan is False
+
+
+def test_an_explicit_repo_reads_that_repos_areas():
+    result = evaluate_trigger(_CFG, paths=("agents/a.py", "scripts/b.py"), repo="owner/other")
+    assert result.classification == 1
+    assert result.requires_plan is False
 
 
 # ── #2110: a priority:critical label never waives the class-2 plan ─────────

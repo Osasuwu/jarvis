@@ -112,7 +112,10 @@ without the hold, and open PRs sit on a stale required-check set.
    1. Add `config/protected-paths.json` with an entry keyed by the repo's `owner/repo` (format:
       `docs/reference/github-repo-setup.md` § 4). Include `.github/**` in the `machinery`
       bucket. **A missing file, or a file with no entry for the repo, makes every diff HIGH**:
-      fail-closed and visible, with the reason naming this doc.
+      fail-closed and visible, with the reason naming this doc. The same holds for the
+      classifier's production areas (#2200): jarvis's `config/plan_review.yaml`, at the SHA the
+      caller pins, needs a `class_2.prod_areas` entry keyed by the repo's `owner/repo`, or every
+      diff is HIGH. Add that entry to jarvis first, then pin a SHA that carries it.
    2. Merge the `risk-tier` caller job (below) so the check exists.
    3. Add `risk-tier` to the required status checks of the default branch.
    4. Re-sync open PRs (push, or edit the body) so they report the new required check.

@@ -384,7 +384,7 @@ def test_repos_conf_is_a_shared_surface_to_the_classifier_and_to_afk_fit():
     `config/repos.conf` is class 2 to both — it used to be class 2 to the classifier only."""
     from scripts.to_tickets_afk_fit import classify_static_paths, load_protected_paths
 
-    assert risk_tier.classifier_tier([_file("config/repos.conf")], _root) == (
+    assert risk_tier.classifier_tier([_file("config/repos.conf")], _root, REPO) == (
         "MEDIUM",
         ["classifier ordinal 2"],
     )
@@ -522,6 +522,41 @@ def test_a_files_listing_past_its_page_cap_holds_at_high_naming_the_cut(base):
 def test_two_production_areas_read_medium_through_the_classifier(base):
     files = [_file("scripts/a.py"), _file("agents/b.py")]
     assert _computed(base, files) == ("MEDIUM", ["classifier ordinal 2"])
+
+
+def test_lockfile_lines_do_not_count_toward_churn(base):
+    """#2200: 100 counted lines plus 1000 lockfile lines stay under the 400-line churn bar."""
+    files = [
+        _file("scripts/a.py", additions=60, deletions=40),
+        _file("scripts/package-lock.json", additions=900, deletions=100),
+    ]
+    assert _computed(base, files) == ("LOW", [])
+
+
+def test_paths_outside_the_configured_areas_add_no_area(base):
+    """#2200: one production area plus tests, docs and README is one area, so LOW."""
+    files = [
+        _file("scripts/a.py"),
+        _file("docs/x.md"),
+        _file("README.md"),
+        _file("tests/test_a.py", patch="@@ -0,0 +1 @@\n+x = 1"),
+    ]
+    assert _computed(base, files) == ("LOW", [])
+
+
+def test_a_repo_without_configured_areas_reads_high(base):
+    other = "owner/elsewhere"
+    (base / "config" / "protected-paths.json").write_text(
+        json.dumps({other: {"guarded": ["shared/**"]}}), "utf-8"
+    )
+    tier, reasons = risk_tier.computed_tier([_file("src/a.py")], 1, other, base)
+    assert (tier, reasons) == (
+        "HIGH",
+        [
+            "plan_review.yaml has no class_2.prod_areas entry for owner/elsewhere: "
+            "fail closed (docs/reference/lane-host-setup.md)"
+        ],
+    )
 
 
 def test_the_docs_only_exemption_does_not_lower_a_guarded_path(base):

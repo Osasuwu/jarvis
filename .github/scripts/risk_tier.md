@@ -26,7 +26,11 @@ It runs on `pull_request` (opened, edited, reopened, synchronize) and on `pull_r
      `pytest.importorskip(`, `unittest.skip` or `collect_ignore` to a test file (a path under
      `tests/`, or `test_*.py`, `*_test.py`, `conftest.py`);
    - **classifier tier** — `agents.plan_classifier.classify` on the diff: ordinal 3 → HIGH,
-     2 → MEDIUM, 1 → LOW.
+     2 → MEDIUM, 1 → LOW. Its inputs (#2200): churn is added plus deleted lines over the files
+     whose basename is not in `risk_tier.LOCKFILES`; the area count uses this repo's
+     `class_2.prod_areas` entry in `config/plan_review.yaml` (a path in no area adds none). A
+     repo with no entry there is HIGH on every diff, with a reason that points at
+     `docs/reference/lane-host-setup.md`.
 
    Anything the check cannot read (the protected list, `config/plan_review.yaml`, a files
    listing shorter than the PR's `changed_files`) is HIGH: unreadable never reads as clean.
@@ -96,10 +100,10 @@ approves its current head.
   ordinary missing-line verdict.
 - A `Risk:` line in the body, of any tier, malformed or duplicated, changes nothing: the body is
   third-party text.
-- HIGH rather than the computed tier alone: on a host whose protected list omits the dependency
-  manifests, the classifier's dependency-bump exemption reads LOW, and a commit a maintainer pushes
-  onto the Dependabot branch would ride it. Since #2200 the `machinery` bucket no longer floors
-  a dependency manifest, so this fixed tier is what holds a Dependabot diff at HIGH.
+- HIGH rather than the computed tier alone: a dependency bump is mostly lockfile lines, which
+  churn leaves out, so its computed tier is usually LOW, and a commit a maintainer pushes onto the
+  Dependabot branch would ride it. Since #2200 the `machinery` bucket no longer floors a
+  dependency manifest, so this fixed tier is what holds a Dependabot diff at HIGH.
 
 ## Base-commit trust model
 
@@ -112,8 +116,8 @@ runs a reviewed classifier rather than whatever its own base holds (D7). The PR 
 through the API as data and is never checked out, imported or executed. It is a `pull_request`
 workflow, not `pull_request_target` (D11/D11b). Host setup: `docs/reference/lane-host-setup.md`.
 
-Reconciliation with the classifier's exempt short-circuit (docs-only, dependency-bump, …): the
-exemption lowers only the classifier ordinal. It never lowers the path floor, so a docs-only
+Reconciliation with the classifier's exempt short-circuit (docs-only, its one exempt criterion
+since #2200): the exemption lowers only the classifier ordinal. It never lowers the path floor, so a docs-only
 change to a `guarded` path stays HIGH.
 The one rule that lowers the path floor is the comment-only exemption above. It decides
 from the code on both sides of the diff, never from the paths alone.

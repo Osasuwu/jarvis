@@ -31,6 +31,7 @@ def _v2(**class_2: object) -> dict:
             "shared_surface_repo": _SURFACE_REPO,
             "churn_threshold": 1,
             "min_prod_areas": 1,
+            "prod_areas": {_SURFACE_REPO: {"app": ["app/**"]}},
             **class_2,
         },
         "exempt": {"mechanical_criteria": ["x"]},
@@ -51,16 +52,12 @@ def test_loads_repo_config() -> None:
     assert cfg.models.critic
 
 
-def test_repo_config_schema_v2_exempt_preserves_four_mechanical_criteria() -> None:
-    """#1707: class_3 (the exemption list) renamed to exempt: — its four
-    existing criteria must survive the rename untouched."""
+def test_repo_config_exempts_docs_only_and_nothing_else() -> None:
+    """#2200: the exempt list keeps only the criterion that has a producer
+    (`derive_mechanical_criteria`); typo-fix, lint-fix and dependency-bump
+    had none and are gone."""
     cfg = load_plan_review_config(_REPO_CONFIG)
-    assert set(cfg.exempt.mechanical_criteria) == {
-        "docs-only",
-        "typo-fix",
-        "dependency-bump",
-        "lint-fix",
-    }
+    assert cfg.exempt.mechanical_criteria == ("docs-only",)
 
 
 def test_repo_config_schema_v2_class_3_is_real_hitl_criteria() -> None:
@@ -104,6 +101,58 @@ def test_repo_config_reads_its_shared_surface_from_the_guarded_bucket() -> None:
         "config/repos.conf",
         "REVIEW.md",
     )
+
+
+def test_repo_config_names_jarvis_production_areas_in_config_order() -> None:
+    """#2200: production areas are defined per repo in config, not by a top-level-directory
+    heuristic; the jarvis entry is the list the plan locked, in its order."""
+    cfg = load_plan_review_config(_REPO_CONFIG)
+    assert cfg.class_2.shared_surface_repo == "Osasuwu/jarvis"
+    assert list(cfg.class_2.prod_areas) == ["Osasuwu/jarvis"]
+    assert list(cfg.class_2.prod_areas["Osasuwu/jarvis"]) == [
+        "agents",
+        "scripts",
+        "ci",
+        "claude",
+        "config",
+        "supabase",
+        "rules",
+        "tooling",
+    ]
+
+
+@pytest.mark.parametrize(
+    "prod_areas,needle",
+    [
+        (None, "prod_areas"),
+        ({_SURFACE_REPO: {"app": []}}, "#2200"),
+        ({_SURFACE_REPO: {"app": [""]}}, "#2200"),
+        ({_SURFACE_REPO: {}}, "#2200"),
+        ({_SURFACE_REPO: ["app/**"]}, "#2200"),
+        (["app/**"], "#2200"),
+        ({"other/repo": {"app": ["app/**"]}}, _SURFACE_REPO),
+    ],
+    ids=[
+        "missing",
+        "empty-glob-list",
+        "empty-glob",
+        "repo-without-areas",
+        "repo-maps-to-a-list",
+        "not-a-mapping",
+        "no-entry-for-the-shared-surface-repo",
+    ],
+)
+def test_a_malformed_prod_areas_raises(tmp_path: Path, prod_areas, needle) -> None:
+    _sibling_policy(tmp_path)
+    doc = _v2()
+    if prod_areas is None:
+        del doc["class_2"]["prod_areas"]
+    else:
+        doc["class_2"]["prod_areas"] = prod_areas
+    bad = tmp_path / "plan_review.yaml"
+    bad.write_text(yaml.safe_dump(doc), encoding="utf-8")
+    with pytest.raises(ValueError, match=needle):
+        load_plan_review_config(bad)
 
 
 def test_a_config_still_listing_shared_surface_globs_is_rejected(tmp_path: Path) -> None:
@@ -162,6 +211,7 @@ def test_thresholds_are_read_from_config_not_hardcoded(tmp_path: Path) -> None:
                     "shared_surface_repo": _SURFACE_REPO,
                     "churn_threshold": 12345,
                     "min_prod_areas": 7,
+                    "prod_areas": {_SURFACE_REPO: {"app": ["app/**"]}},
                 },
                 "exempt": {"mechanical_criteria": ["only-exempt-criterion"]},
                 "class_3": {"mechanical_criteria": ["only-hitl-criterion"]},
@@ -176,6 +226,7 @@ def test_thresholds_are_read_from_config_not_hardcoded(tmp_path: Path) -> None:
     assert cfg.class_2.churn_threshold == 12345
     assert cfg.class_2.min_prod_areas == 7
     assert cfg.class_2.shared_surface_globs == ("only/this/**",)
+    assert cfg.class_2.prod_areas == {_SURFACE_REPO: {"app": ("app/**",)}}
     assert cfg.exempt.mechanical_criteria == ("only-exempt-criterion",)
     assert cfg.class_3.mechanical_criteria == ("only-hitl-criterion",)
     assert cfg.models.planner == "custom-planner-model"
@@ -195,6 +246,7 @@ def test_str_path_loads_same_config_as_path(tmp_path: Path) -> None:
                     "shared_surface_repo": _SURFACE_REPO,
                     "churn_threshold": 12345,
                     "min_prod_areas": 7,
+                    "prod_areas": {_SURFACE_REPO: {"app": ["app/**"]}},
                 },
                 "exempt": {"mechanical_criteria": ["only-exempt-criterion"]},
                 "class_3": {"mechanical_criteria": ["only-hitl-criterion"]},
