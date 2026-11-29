@@ -42,7 +42,7 @@ There is no automated propagation to `~/.claude/`. User-level skills have a sing
 | Component | Source in repo | Kept in sync at | Purpose |
 |-----------|----------------|--------------|---------|
 | Identity | `config/SOUL.md` | `~/.claude/SOUL.md` (manual copy) | Personality, tone, behavior rules (loaded via a **bare, line-start** `@SOUL.md` import in CLAUDE.md — #1328 introduced it, #1426 made it actually resolve) |
-| Universal skills | — (operator's private dotfiles repo, `skills/*/SKILL.md`, #1923) | `~/.claude/skills/*/SKILL.md` (junction into the clone) | Core slash commands: `implement`, `dispatch`, `diagnose`, `file-issue`, `grill`, `improve-codebase-architecture`, `research`, `to-tickets`, `triage`, `weekly-release`, `end` |
+| Universal skills | — (operator's private dotfiles repo, `skills/*/SKILL.md`, #1923) | `~/.claude/skills/*/SKILL.md` (junction into the clone) | Core slash commands: `implement`, `diagnose`, `file-issue`, `grill`, `improve-codebase-architecture`, `research`, `to-tickets`, `triage`, `weekly-release`, `end` |
 | Hooks | — (no repo-side source; edited directly) | `~/.claude/settings.json` | SessionStart, PreCompact, PreToolUse protected-file scan |
 | MCP servers | — (no repo-side source file) | `~/.claude.json` `mcpServers` block, via `claude mcp add --scope user` | github, obsidian (device-dependent), etc. |
 
@@ -121,7 +121,6 @@ Universal skills live at `~/.claude/skills/` (single source: the operator's priv
 | Skill | Purpose |
 |-------|---------|
 | `/implement` | Deliver a single GitHub issue in this session |
-| `/dispatch` | Dispatch issues to a coding subagent |
 | `/diagnose` | Investigate a bug/incident without necessarily fixing it |
 | `/file-issue` | Open a single well-formed tracking issue |
 | `/to-tickets` | Break a plan/PRD into multiple end-to-end tracking issues |

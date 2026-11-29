@@ -1,7 +1,7 @@
 # AFK lane & delegation mechanics — pull-only reference
 
 How the unattended lane behaves, for sessions that are mostly not dispatching. Pull this file when
-running `/dispatch`, reviewing a lane PR, or debugging a run of
+applying `agent:dispatch`, reviewing a lane PR, or debugging a run of
 [`agent-dispatch.yml`](../../.github/workflows/agent-dispatch.yml). The lane is
 `claude-code-action` on a GitHub-hosted runner: `intake` → `worker` → `publish` / `escalate` /
 `ledger`. Decisions D1–D17 behind it: [`docs/decisions/2026-Q4.md`](../decisions/2026-Q4.md).

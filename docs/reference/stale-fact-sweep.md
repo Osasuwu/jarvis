@@ -17,7 +17,7 @@ fact-checked.
 | 3 | Backticked repo-relative paths that do not exist at the head. A hit is explained when its paragraph says the file is gone (retired, deleted, removed, no longer, historical, ...), or the token is a placeholder, a convention directory (`.claude/rules/`, `.claude/skills/`), or its line names another repo (`jarvis-oss`, `jarvis-private`), or its line names a commit (a backticked SHA, as in a seeded-defect row's Head) whose tree holds the path. That last one is per line and per path: a path the named commit lacks is still a hit, and so is one whose commit is missing from the local clone (fetch its branch). | filesystem, `git cat-file` | `AGENTS.md`, `CONTEXT.md`, `config/SOUL.md`, `docs/reference/*.md` |
 
 Not covered, by design: `docs/research/**` and `docs/decisions/**` (dated records of the state
-on their date), and `/dispatch` references (the skill still exists, #2009 is deferred).
+on their date).
 
 `tests/ci/test_steering_doc_paths_guard.py` (#2045) is the CI-enforced subset of class 3 for
 `.github/` and `docs/` paths in `AGENTS.md`, `CONTEXT.md` and `docs/reference/*.md`; it has its
