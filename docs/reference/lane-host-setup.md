@@ -290,6 +290,9 @@ current or stale; when stale it emits a warning naming the pin and the commits i
 is not a required check and never fails: a pin it cannot resolve is a warning as well. Until
 #2205's second PR, jarvis's `code-review.yml` calls the action by local ref, under a one-entry
 exemption in that guard test; that PR pins it to the same SHA as the rest and drops the exemption.
+The local ref resolves in the checked-out base, so in that window a PR whose event still carries a
+`base.sha` from before the action landed (an older PR made ready or reopened) fails at the action
+step and leaves `code-gate` red: update its branch from `main`, or dispatch the review.
 
 Changing the `model` input or the action version resets the N-run gate count (D13). A lane fix
 does not.
