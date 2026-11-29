@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 WORKFLOW = WORKFLOWS / "lane-pin-drift.yml"
 RISK_TIER_ACTION = REPO_ROOT / ".github" / "actions" / "risk-tier" / "action.yml"
+CODE_REVIEW_ACTION = REPO_ROOT / ".github" / "actions" / "code-review" / "action.yml"
 
 _spec = importlib.util.spec_from_file_location(
     "lane_pin_drift", REPO_ROOT / ".github" / "scripts" / "lane_pin_drift.py"
@@ -30,6 +31,7 @@ EXPECTED_PINNED_PATHS = (
     ".github/workflows/lane-watch.yml",
     ".github/workflows/lane-close.yml",
     ".github/actions/risk-tier/**",
+    ".github/actions/code-review/**",  # the review steps code-review.yml calls (#2205)
     ".github/scripts/lane_intake.py",
     ".github/scripts/lane_publish.py",
     ".github/scripts/lane_escalation.py",
@@ -208,7 +210,8 @@ def test_every_file_the_lane_executes_is_pinned_code():
     }
     entries |= {
         f".github/scripts/{name}"
-        for name in _ACTION_RUN.findall(RISK_TIER_ACTION.read_text("utf-8"))
+        for action in (RISK_TIER_ACTION, CODE_REVIEW_ACTION)
+        for name in _ACTION_RUN.findall(action.read_text("utf-8"))
     }
     assert lane_workflows and entries
     executed, todo = set(), list(entries)

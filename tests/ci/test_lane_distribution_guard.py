@@ -26,6 +26,13 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 ACTION = REPO_ROOT / ".github" / "actions" / "risk-tier" / "action.yml"
+REVIEW_ACTION = REPO_ROOT / ".github" / "actions" / "code-review" / "action.yml"
+REVIEW_CALLER = WORKFLOWS / "code-review.yml"
+
+# #2205 PR 1 bootstrap: code-review.yml calls the new action by same-commit local ref, because
+# no main commit carries the action yet. Exactly this one entry; removed by PR 2, which pins
+# it to PR 1's merge SHA with every other jarvis reference.
+BOOTSTRAP_LOCAL_REFS = {"code-review.yml:review": "./.github/actions/code-review"}
 
 # The jarvis callers of the shared lane; adding a lane trigger means adding it here.
 CALLERS = {"agent-dispatch.yml", "lane-red-check-watcher.yml", "lane-ledger-close.yml"}
@@ -91,8 +98,8 @@ def test_no_workflow_hands_a_caller_the_whole_secret_store():
 
 def test_shared_files_carry_no_operator_or_host_literal():
     # Comments are not in the parsed tree, so this reads what the runner reads.
-    files = [*_shared_files(), ACTION]
-    assert len(files) == 4
+    files = [*_shared_files(), ACTION, REVIEW_ACTION]
+    assert len(files) == 5
     offenders = []
     for path in files:
         parsed = json.dumps(_load(path), default=str)
@@ -204,13 +211,16 @@ def test_every_shared_job_that_runs_lane_code_pins_it_before_the_first_use():
 def test_every_jarvis_reference_is_pinned_and_all_name_one_commit():
     # A local ref runs the caller's own tree; a host has no lane there, and `@main` moves under
     # every caller at once. Each jarvis use of a shared lane file names one 40-hex commit.
-    refs, shas, problems = [], set(), []
+    refs, shas, problems, bootstrapped = [], set(), [], {}
     for name, workflow in _all_workflows().items():
         for job_id, job in workflow["jobs"].items():
             found = [job["uses"]] if "uses" in job else []
             found += [s["uses"] for s in job.get("steps", []) if "uses" in s]
             for ref in found:
                 if not re.match(r"(\./|Osasuwu/jarvis/)\.github/(workflows|actions)/", ref):
+                    continue
+                if BOOTSTRAP_LOCAL_REFS.get(f"{name}:{job_id}") == ref:
+                    bootstrapped[f"{name}:{job_id}"] = ref
                     continue
                 refs.append(f"{name}:{job_id}")
                 match = USES.fullmatch(ref)
@@ -219,6 +229,7 @@ def test_every_jarvis_reference_is_pinned_and_all_name_one_commit():
                 else:
                     shas.add(match["sha"])
     assert problems == []
+    assert bootstrapped == BOOTSTRAP_LOCAL_REFS, "the bootstrap exemption is unused: drop it"
     assert len(shas) == 1, f"jarvis references pin different commits: {sorted(shas)}"
     # the three lane callers plus the `risk-tier` job of pr-body-check.yml
     assert sorted(refs) == [
@@ -227,6 +238,37 @@ def test_every_jarvis_reference_is_pinned_and_all_name_one_commit():
         "lane-red-check-watcher.yml:watch",
         "pr-body-check.yml:risk-tier",
     ]
+
+
+def test_code_review_caller_is_three_steps_and_passes_exactly_the_actions_inputs():
+    # #2205: the caller keeps what a composite action cannot hold (triggers, run-name,
+    # concurrency, environment, permissions, secrets) plus dispatch validation and the base
+    # checkout; every review step lives in the action, so a host's caller is this thin.
+    (job,) = _load(REVIEW_CALLER)["jobs"].values()
+    steps = job["steps"]
+    assert [s.get("name") for s in steps[:1]] == ["Validate dispatch inputs"]
+    assert str(steps[1]["uses"]).startswith("actions/checkout@")
+    assert len(steps) == 3
+    call = steps[2]
+    assert USES.fullmatch(call["uses"])["path"] == ".github/actions/code-review"
+    inputs = _load(REVIEW_ACTION)["inputs"]
+    required = {key for key, spec in inputs.items() if spec.get("required") is True}
+    assert (
+        required
+        == set(inputs)
+        == set(call["with"])
+        == {
+            "claude-code-oauth-token",
+            "pr-number",
+            "head-sha",
+        }
+    )
+    assert call["with"]["claude-code-oauth-token"] == "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"
+    # The action owns the scrub and the `-I` isolation: no env on the call or the
+    # workflow can override what it exports, and no caller step runs a gate script.
+    assert "env" not in call
+    assert "env" not in _load(REVIEW_CALLER)
+    assert [s.get("name") for s in steps if "code_gate_verdict.py" in s.get("run", "")] == []
 
 
 def test_callers_hold_no_job_steps():
