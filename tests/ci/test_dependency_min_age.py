@@ -5,7 +5,8 @@
 and uv (`[tool.uv] exclude-newer`, which uv records in `uv.lock` as `exclude-newer-span`). uv
 enforces it only while it resolves: a `uv.lock` edited by hand to carry a younger file passes
 `uv lock --check` and `uv sync --locked` (#2219, experiment E2c). The second test closes that
-route by reading the age of every locked file from the lock itself.
+route by reading the age of every locked file from the lock itself. uv treats such a lock as
+current, so the `pytest` job's `uv sync` (no `--locked`) leaves it as it is for this test to read.
 
 The second test reads the clock, against test-quality.md's *Hermetic* rule, because "younger than
 7 days" is a statement about now. It cannot flip a green `main` red: a file's age only grows, so a
@@ -33,15 +34,21 @@ MIN_AGE = timedelta(days=7)
 def test_minimum_release_age_is_seven_days_for_dependabot_and_uv():
     updates = yaml.safe_load(DEPENDABOT.read_text(encoding="utf-8"))["updates"]
     assert updates, "dependabot.yml has no update entries"
-    days = {u["package-ecosystem"]: u.get("cooldown", {}).get("default-days") for u in updates}
-    assert days == {eco: 7 for eco in days}, days
+    # Per entry, not per ecosystem: two entries of one ecosystem (another directory) must both
+    # carry the cooldown.
+    wrong = [
+        (u["package-ecosystem"], u.get("directory"), u.get("cooldown", {}).get("default-days"))
+        for u in updates
+        if u.get("cooldown", {}).get("default-days") != 7
+    ]
+    assert wrong == [], wrong
 
+    # Only pyproject.toml is pinned here. The lock's `exclude-newer-span` cannot be: the `pytest`
+    # job runs `uv sync` without `--locked`, which re-locks a lock out of step with
+    # pyproject.toml before this test reads it. Such a lock fails `uv sync --locked` in the
+    # required `ruff` check instead.
     uv = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["tool"]["uv"]
     assert uv.get("exclude-newer") == "7 days"
-    # uv writes the setting it resolved under into the lock; a lock resolved under another
-    # cutoff carries another span (or none) and fails `uv lock --check` in CI.
-    options = tomllib.loads(UV_LOCK.read_text(encoding="utf-8")).get("options", {})
-    assert options.get("exclude-newer-span") == "P7D"
 
 
 def _locked_files(lock):
