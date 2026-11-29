@@ -19,7 +19,8 @@ path matches no repo glob. Matching is case-insensitive on every OS. Then, per g
   crosses `/`.
 
 This is a superset of what each reader matched before #2067 on any OS, so no reader matches
-fewer paths than it did.
+fewer paths than it did, with one narrowing from #2145: a path is matched where `..` puts it,
+so `agents/../x.py` no longer matches `agents/*.py`.
 
 Buckets, per repo entry (keys starting with `_` are comments, never buckets):
 
@@ -74,10 +75,12 @@ class MalformedBucketError(PolicyError):
         self.bucket = bucket
 
 
-def _normalise(path: str) -> str:
-    """Resolve the path before it is compared (#2145 row 38). Empty and `.` segments drop,
-    `..` removes the segment before it, and a `..` with nothing before it stays, so a path
-    that climbs out of the repo matches no repo glob. A leading `/` stays."""
+def resolve(path: str) -> str:
+    """The path with `\\` as `/` and its dot segments resolved, case kept (#2145 row 38).
+    Empty and `.` segments drop, `..` removes the segment before it, and a `..` with nothing
+    before it stays, so a path that climbs out of the repo matches no repo glob. A leading
+    `/` stays. Every comparison of a changed path against a repo prefix goes through this:
+    the globs here, and the `docs/` and `tests/` checks of the plan classifier and risk-tier."""
     norm = path.replace("\\", "/")
     parts: list[str] = []
     for seg in norm.split("/"):
@@ -90,7 +93,11 @@ def _normalise(path: str) -> str:
     resolved = "/".join(parts)
     if norm.startswith("/"):
         resolved = "/" + resolved
-    return resolved.lower()
+    return resolved
+
+
+def _normalise(path: str) -> str:
+    return resolve(path).lower()
 
 
 def _matches(path: str, glob: str) -> bool:

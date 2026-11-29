@@ -209,6 +209,7 @@ def _clean(text):
 
 
 def _is_test_file(path):
+    path = path_policy.resolve(path)  # `x/../tests/a.py` is under `tests/` (#2145)
     base = path.rsplit("/", 1)[-1]
     return path.startswith("tests/") or any(fnmatch.fnmatchcase(base, p) for p in _TEST_BASENAMES)
 

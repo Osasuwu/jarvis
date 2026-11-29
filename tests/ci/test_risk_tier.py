@@ -858,6 +858,17 @@ def test_a_removed_test_function_in_a_non_test_named_file_under_tests_reads_high
     assert _computed(base, files) == ("HIGH", ["test function removed: test_old"])
 
 
+def test_a_test_file_spelt_with_dot_dot_is_still_a_test_file(base):
+    # #2145 row 38: the path is resolved before `tests/` is compared.
+    files = [_file("x/../tests/helpers.py", patch="@@ -1,2 +0,0 @@\n-def test_old():\n-    pass")]
+    assert _computed(base, files) == ("HIGH", ["test function removed: test_old"])
+
+
+def test_a_path_that_leaves_tests_by_dot_dot_is_not_a_test_file(base):
+    files = [_file("tests/../scripts/x.py", patch="@@ -1 +1 @@\n-x\n+# pytest.mark.skip")]
+    assert _computed(base, files) == ("LOW", [])
+
+
 def test_a_test_file_renamed_out_of_the_test_set_reads_high(base):
     files = [_file("docs/a.txt", patch=None, status="renamed", previous_filename="tests/test_a.py")]
     assert _computed(base, files) == (

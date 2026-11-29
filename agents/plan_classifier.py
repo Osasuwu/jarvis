@@ -79,7 +79,9 @@ def _is_documentation_path(path: str) -> bool:
     """Deliberately narrow: `docs/**`, plus root-level markdown that is not a
     rules file. Everything else — `.claude/**` skills and hooks above all —
     is agent behavior or code, and exempting it would be a real hole.
+    The path is resolved first, so `docs/../AGENTS.md` is `AGENTS.md` (#2145).
     """
+    path = path_policy.resolve(path)
     if path.startswith("docs/"):
         return True
     if "/" in path:

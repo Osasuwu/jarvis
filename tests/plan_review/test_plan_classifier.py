@@ -195,6 +195,9 @@ def test_docs_only_is_derived_when_caller_supplies_no_criteria() -> None:
         ("CLAUDE.md", "docs/x.md"),
         # a code file anywhere in the set defeats the derivation
         ("agents/foo.py", "docs/x.md"),
+        # a `docs/` prefix that `..` leaves is not documentation (#2145 row 38)
+        ("docs/../AGENTS.md", "docs/x.md"),
+        ("docs/../agents/foo.py", "docs/x.md"),
     ],
 )
 def test_non_documentation_paths_defeat_the_derivation(paths) -> None:
