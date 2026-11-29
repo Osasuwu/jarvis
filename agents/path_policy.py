@@ -9,8 +9,9 @@ dialect and one bucket verdict:
   shared-surface globs, which `agents/plan_classifier.py` matches here;
 - `.github/scripts/code_gate_verdict.py` reads the `gate` flag, loading this file by path.
 
-The dialect. A path is normalised first: `\\` becomes `/` and a leading `./` is dropped.
-Matching is case-insensitive on every OS. Then, per glob:
+The dialect. A path is resolved first: `\\` becomes `/`, empty and `.` segments drop, and
+`..` removes the segment before it (#2145); a `..` that climbs out of the repo stays, so that
+path matches no repo glob. Matching is case-insensitive on every OS. Then, per glob:
 
 - `x/**` matches `x` itself and anything under `x/`;
 - `a/**/b` matches the pattern `b` at any depth under `a/`;
@@ -74,10 +75,22 @@ class MalformedBucketError(PolicyError):
 
 
 def _normalise(path: str) -> str:
+    """Resolve the path before it is compared (#2145 row 38). Empty and `.` segments drop,
+    `..` removes the segment before it, and a `..` with nothing before it stays, so a path
+    that climbs out of the repo matches no repo glob. A leading `/` stays."""
     norm = path.replace("\\", "/")
-    if norm.startswith("./"):
-        norm = norm[2:]
-    return norm.lower()
+    parts: list[str] = []
+    for seg in norm.split("/"):
+        if seg in ("", "."):
+            continue
+        if seg == ".." and parts and parts[-1] != "..":
+            parts.pop()
+        else:
+            parts.append(seg)
+    resolved = "/".join(parts)
+    if norm.startswith("/"):
+        resolved = "/" + resolved
+    return resolved.lower()
 
 
 def _matches(path: str, glob: str) -> bool:

@@ -36,9 +36,9 @@ most: jarvis neither configures nor reads them back.
 |---|---|---|---|---|---|
 | absence-read-as-success | 6 | 2 | 0 | 4 | 12 |
 | claims-from-plausibility | 4 | 6 | 4 | 2 | 16 |
-| pattern-matched-boundaries | 0 | 16 | 4 | 0 | 20 |
+| pattern-matched-boundaries | 1 | 15 | 4 | 0 | 20 |
 | irreversible-effects | 1 | 3 | 0 | 8 | 12 |
-| **total** | 11 | 27 | 8 | 14 | 60 |
+| **total** | 12 | 26 | 8 | 14 | 60 |
 
 ## Matrix
 
@@ -81,7 +81,7 @@ most: jarvis neither configures nor reads them back.
 | 35 | pattern-matched-boundaries | Classifier: let a model judge each action against what the user asked | Native auto-mode classifier only; jarvis configures and checks none of it | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 36 | pattern-matched-boundaries | Facade: give the agent a narrow command instead of the general program | jarvis-private `scripts/secrets/with-secrets.ps1` for secrets only | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 37 | pattern-matched-boundaries | Program: match the program that will run, by its full path and its contents | none | absent | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 38 | pattern-matched-boundaries | Paths: resolve the path before comparing it | `agents/path_policy.py` `_normalise` folds backslashes, a leading `./` and case; `..` is not resolved | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 38 | pattern-matched-boundaries | Paths: resolve the path before comparing it | `agents/path_policy.py` `_normalise` folds backslashes and case and resolves `.`, `..` and doubled slashes before any glob is compared; a path that climbs out of the repo keeps its `..` and matches no repo glob (`tests/infrastructure/test_path_policy.py`) | covered | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 39 | pattern-matched-boundaries | CI: read the platform's parsed field, not the pull request's text | require-linked-issue in `.github/workflows/pr-body-check.yml` matches the body text; code-gate reads `draft` from the API | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 40 | pattern-matched-boundaries | Classification: send an unclassified path to the strict tier | `.github/scripts/risk_tier.py` `path_tier` fails closed on a missing list, but an unlisted path is LOW | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 41 | pattern-matched-boundaries | Calibration: record what a rule would block before it blocks, and aim it at its target only | none | absent | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |

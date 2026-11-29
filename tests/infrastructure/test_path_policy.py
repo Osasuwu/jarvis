@@ -55,6 +55,35 @@ def test_case_backslashes_and_a_leading_dot_slash_do_not_dodge_a_glob(path):
     assert path_policy.matched_paths([path], ["AGENTS.md", "supabase/**"]) == (path,)
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/../AGENTS.md",
+        "x/y/../../AGENTS.md",
+        ".//AGENTS.md",
+        "docs//../AGENTS.md",
+        "docs\\..\\supabase\\x.sql",
+        "./docs/./../Supabase/x.sql",
+    ],
+)
+def test_dot_segments_and_doubled_slashes_do_not_dodge_a_glob(path):
+    # #2145 row 38: the path is resolved before it is compared.
+    assert path_policy.matched_paths([path], ["AGENTS.md", "supabase/**"]) == (path,)
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["../AGENTS.md", "docs/../../AGENTS.md", "../../AGENTS.md", "../supabase/x.sql", "/AGENTS.md"],
+)
+def test_a_path_outside_the_repo_matches_no_repo_glob(path):
+    assert path_policy.matched_paths([path], ["AGENTS.md", "supabase/**"]) == ()
+
+
+def test_resolving_dot_dot_does_not_move_a_path_into_another_glob():
+    # `agents/../x.py` is `x.py` at the root, which `agents/*.py` does not hold.
+    assert path_policy.matched_paths(["agents/../x.py"], ["agents/*.py"]) == ()
+
+
 def test_matches_come_back_as_the_callers_strings_in_input_order():
     paths = ["z/b.py", ".\\Z\\a.py", "y.py", "z/c.py"]
     assert path_policy.matched_paths(paths, ["z/**"]) == ("z/b.py", ".\\Z\\a.py", "z/c.py")
