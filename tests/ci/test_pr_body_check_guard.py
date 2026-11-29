@@ -67,10 +67,17 @@ def run(
     outages: tuple[str, ...] = (),
     events: tuple[dict, ...] = (),
     events_outage: bool = False,
+    closing: tuple[str, ...] = (),
+    closing_reads: tuple[tuple[str, ...], ...] = (),
+    graphql_outage: bool = False,
+    base: str = "main",
 ) -> dict:
     """`step_env` replaces the step's own `env:` (read from the workflow by default).
 
     `events` are the PR's issue events, oldest first, as `GET /issues/{n}/events` serves them.
+    `closing` is the PR's `closingIssuesReferences` as GitHub parsed it (`owner/repo#N`);
+    `closing_reads` serves successive reads instead, for the retry. The repo's default
+    branch is `main`; `base` is the PR's base branch.
     """
     node = shutil.which("node")
     assert node, "node is not on PATH; the pytest job runs on ubuntu-latest, which ships it"
@@ -81,7 +88,9 @@ def run(
             "labels": [{"name": n} for n in labels],
             "user": {"login": author},
             "number": 7000,
-        }
+            "base": {"ref": base},
+        },
+        "repository": {"default_branch": "main"},
     }
     proc = subprocess.run(
         [node, str(HARNESS)],
@@ -97,6 +106,8 @@ def run(
                 "outages": list(outages),
                 "events": list(events),
                 "events_outage": events_outage,
+                "closing_reads": [list(r) for r in (closing_reads or (closing,))],
+                "graphql_outage": graphql_outage,
             }
         ),
         capture_output=True,
@@ -107,6 +118,7 @@ def run(
         env={
             **{k: v for k, v in os.environ.items() if k != "LANE_BOT_LOGIN"},
             **(_step().get("env") or {} if step_env is None else step_env),
+            "LINK_PARSE_RETRY_MS": "0",  # the re-read waits 10 s in CI; not in a test
         },
     )
     assert proc.returncode == 0, proc.stderr
@@ -117,15 +129,21 @@ def run(
 
 
 def test_every_github_closing_keyword_and_refs_links_the_issue():
-    """AC3: GitHub's nine closing keywords, in any case and with `:`, plus refs/references."""
-    keywords = [
+    """AC3: GitHub's nine closing keywords, in any case and with `:`, plus refs/references.
+    Each closing keyword is read as one: with nothing parsed it fails as unparsed (#2145), and
+    on a PR into another branch its text links. `Refs` links on its own."""
+    closing = [
         "close", "closes", "closed", "fix", "fixes", "fixed", "resolve", "resolves", "resolved",
-        "ref", "refs", "reference", "references",
     ]  # fmt: skip
-    bodies = [f"{k} #42" for k in keywords]
-    bodies += ["CLOSES #42", "Fixed: #42", "Resolves:#42", "Some prose.\n\nRefs #42\n"]
-    expected = {"failed": [], "notices": [], "lookups": ["Osasuwu/jarvis#42"]}
-    wrong = {b: r for b in bodies if (r := run(b)) != expected}
+    bodies = [f"{k} #42" for k in closing] + ["CLOSES #42", "Fixed: #42", "Resolves:#42"]
+    refs = ["ref #42", "refs #42", "reference #42", "references #42", "Some prose.\n\nRefs #42\n"]
+    unparsed = {"failed": [_unparsed(J42, 42)], "notices": [], "lookups": []}
+    wrong = {b: r for b in bodies if (r := run(b)) != unparsed}
+    for b in bodies:
+        r = run(b, base="feat/stack-root")
+        if {k: v for k, v in r.items() if k != "warnings"} != LINKED_42:
+            wrong[f"{b} (other base)"] = r
+    wrong |= {b: r for b in refs if (r := run(b)) != LINKED_42}
     assert wrong == {}
 
 
@@ -137,12 +155,14 @@ def test_cross_repo_and_url_references_look_up_the_named_repo():
 
 
 def test_repeated_reference_is_looked_up_once():
-    result = run("Closes #42\n\nRefs #42, see also fixes Osasuwu/jarvis#42")
+    result = run("Closes #42\n\nRefs #42, see also fixes Osasuwu/jarvis#42", closing=(J42,))
     assert result == {"failed": [], "notices": [], "lookups": ["Osasuwu/jarvis#42"]}
 
 
 def test_linked_issue_that_does_not_exist_fails():
-    assert run("Closes #999") == {
+    """A `Refs` line is read as text, so its issue is looked up (GitHub parses no missing
+    issue as a closing reference: `Closes #999` fails as unparsed, #2145)."""
+    assert run("Refs #999") == {
         "failed": ["Linked issue Osasuwu/jarvis#999 does not exist or is not accessible."],
         "notices": [],
         "lookups": ["Osasuwu/jarvis#999"],
@@ -157,6 +177,94 @@ def test_keyword_inside_a_longer_word_does_not_link():
     ]  # fmt: skip
     wrong = {b: r for b in bodies if (r := run(b, issues=("Osasuwu/jarvis#12",))) != BLOCKED}
     assert wrong == {}
+
+
+# --- #2145: a closing keyword counts only when GitHub parsed it -----------------------------
+
+J42 = "Osasuwu/jarvis#42"
+LINKED_42 = {"failed": [], "notices": [], "lookups": [J42]}
+
+
+def _unparsed(key: str, number: int) -> str:
+    return (
+        f"require-linked-issue: the body closes {key}, but GitHub's parsed closing references "
+        "for this PR do not include it, so merging will not close it. Check the number, or "
+        f'link partial work with "Refs #{number}" (#2145).'
+    )
+
+
+def test_closing_keyword_github_did_not_parse_fails():
+    """The text says it closes #42; GitHub's parsed field (re-read three times) says no."""
+    assert run("Closes #42", closing=()) == {
+        "failed": [_unparsed(J42, 42)],
+        "notices": [],
+        "lookups": [],
+    }
+
+
+def test_closing_reference_github_parsed_links_without_a_body_keyword():
+    """A closing reference GitHub holds from a commit message or the Development sidebar."""
+    assert run("Body names no issue.", closing=(J42,)) == LINKED_42
+
+
+def test_parsed_field_read_late_is_re_read():
+    """GitHub fills the field on its second read: the gate waits for it, up to three reads."""
+    assert run("Closes #42", closing_reads=((), (J42,))) == LINKED_42
+    late = run("Closes #42", closing_reads=((), (), (), (J42,)))
+    assert late["failed"] == [_unparsed(J42, 42)]
+
+
+def test_closing_reference_read_outage_fails_closed():
+    assert run("Closes #42", closing=(J42,), graphql_outage=True) == {
+        "failed": [
+            "require-linked-issue: could not read the PR's closing references (HTTP 502); "
+            "re-run the check."
+        ],
+        "notices": [],
+        "lookups": [],
+    }
+
+
+def test_reference_inside_a_comment_or_code_does_not_link():
+    """GitHub renders no link there, so the text read skips HTML comments and code."""
+    bodies = [
+        "<!-- Refs #42 -->",
+        "<!--\nRefs #42",  # an unclosed comment hides the rest of the body
+        "Use `Refs #42` for partial work.",
+        "```\nRefs #42\n```",
+        "~~~md\nRefs #42\n",  # an unclosed fence runs to the end
+        "<!-- Closes #42 -->",
+        "```md\n```js\nRefs #42\n```",  # a fence line with an info string closes nothing
+    ]
+    wrong = {b: r for b in bodies if (r := run(b)) != BLOCKED}
+    assert wrong == {}
+
+
+def test_reference_outside_comment_and_code_still_links():
+    """The rejecting half's neighbour: the same lines with the reference outside them. A `<!--`
+    in code or mid-line is text, not an unclosed comment, so it hides nothing after it."""
+    bodies = [
+        "<!-- note -->\nRefs #42",
+        "`code`\n\nRefs #42",
+        "```\nx\n```\nRefs #42",
+        "Strips `<!--` comments.\n\nRefs #42",
+        "```html\n<!--\n```\nRefs #42",
+        "a <!-- b\n\nRefs #42",
+    ]
+    wrong = {b: r for b in bodies if (r := run(b)) != LINKED_42}
+    assert wrong == {}
+
+
+def test_base_off_the_default_branch_reads_closing_keywords_as_text():
+    """GitHub parses no closing reference on a PR into another branch (a stacked PR)."""
+    assert run("Closes #42", base="feat/stack-root") == {
+        **LINKED_42,
+        "warnings": [
+            "require-linked-issue: base branch feat/stack-root is not the default branch main; "
+            "GitHub parses no closing reference there, so the body's closing keywords are read "
+            "as text."
+        ],
+    }
 
 
 # --- bypasses (AC4: each one passes and names itself in a notice) ---------------------------
@@ -244,7 +352,9 @@ def test_lane_bot_gets_no_no_issue_or_refactor_bypass():
 
 def test_lane_bot_linking_an_issue_passes_without_a_bypass_notice():
     """AC4: the link is what passes it — the [no-issue] line and refactor: title are ignored."""
-    result = run("Closes #42\n\n[no-issue]\n", title="refactor: x", author="osasuwu-bot")
+    result = run(
+        "Closes #42\n\n[no-issue]\n", title="refactor: x", author="osasuwu-bot", closing=(J42,)
+    )
     assert result == {"failed": [], "notices": [], "lookups": ["Osasuwu/jarvis#42"]}
 
 
@@ -386,7 +496,8 @@ def test_label_with_no_labeled_event_does_not_bypass():
 def test_refused_priority_critical_still_passes_on_a_linked_issue():
     """A refused label only removes the bypass: a PR that links its issue stays green."""
     events = (_label_event("labeled", "osasuwu-bot"),)
-    assert run("Closes #42", labels=CRITICAL, author="osasuwu-bot", events=events) == {
+    result = run("Closes #42", labels=CRITICAL, author="osasuwu-bot", events=events, closing=(J42,))
+    assert result == {
         "failed": [],
         "notices": [],
         "lookups": ["Osasuwu/jarvis#42"],
@@ -402,6 +513,7 @@ INCIDENT_1173 = (
     "feat(skills): Fowler-12 self-review (#1155)",
 )
 INCIDENT_ISSUES = ("Osasuwu/jarvis#1169", "Osasuwu/jarvis#1159", "Osasuwu/jarvis#1155")
+CLOSES_1169 = ("Osasuwu/jarvis#1169",)  # what GitHub parses from "Closes #1169" (#2145)
 
 
 def _orphaned(*keys: str) -> str:
@@ -415,7 +527,7 @@ def _orphaned(*keys: str) -> str:
 
 def test_incident_1173_three_slices_one_closes_line_flags_the_other_two():
     """AC1/AC2/AC6: the #1173 shape — 3 slice commits, body closes 1 → 2 named as orphaned."""
-    result = run("Closes #1169", commits=INCIDENT_1173, issues=INCIDENT_ISSUES)
+    result = run("Closes #1169", commits=INCIDENT_1173, issues=INCIDENT_ISSUES, closing=CLOSES_1169)
     assert result == {
         "failed": [_orphaned("#1159", "#1155")],
         "notices": [],
@@ -424,17 +536,18 @@ def test_incident_1173_three_slices_one_closes_line_flags_the_other_two():
 
 
 def test_every_closing_keyword_in_the_body_covers_a_headline_ref():
-    """AC1: each keyword variant counts as listing the slice."""
+    """AC1: each keyword variant counts as listing the slice. Read on a PR into another branch,
+    so the body's text links and GitHub's parsed field cannot stand in for it (#2145)."""
     for kw in ("close", "closed", "fix", "fixed", "resolve", "resolved", "Resolves:"):
         body = f"Closes #1169\n{kw} #1159\n{kw} #1155"
-        result = run(body, commits=INCIDENT_1173, issues=INCIDENT_ISSUES)
+        result = run(body, commits=INCIDENT_1173, issues=INCIDENT_ISSUES, base="feat/stack-root")
         assert result["failed"] == [], kw
 
 
 def test_refs_line_is_the_escape_hatch_for_a_non_absorbed_ref():
     """AC3: `Refs #N` states the ref is not an absorbed slice, and the check accepts it."""
     body = "Closes #1169\nRefs #1159\nRefs #1155"
-    result = run(body, commits=INCIDENT_1173, issues=INCIDENT_ISSUES)
+    result = run(body, commits=INCIDENT_1173, issues=INCIDENT_ISSUES, closing=CLOSES_1169)
     assert result["failed"] == []
 
 
@@ -442,6 +555,7 @@ def test_headline_ref_to_a_closed_issue_or_a_pull_request_passes():
     """AC4: back-references (closed issues, and PR numbers from squash titles) are not slices."""
     result = run(
         "Closes #1169",
+        closing=CLOSES_1169,
         commits=INCIDENT_1173,
         issues=INCIDENT_ISSUES,
         closed=("Osasuwu/jarvis#1159",),
@@ -456,7 +570,7 @@ def test_headline_ref_to_a_closed_issue_or_a_pull_request_passes():
 
 def test_cross_repo_headline_ref_warns_and_does_not_fail():
     """AC5: `owner/other#N` in a headline is warned about, never failed on."""
-    result = run("Closes #42", commits=("feat: port helper (Other/proj#9)",))
+    result = run("Closes #42", commits=("feat: port helper (Other/proj#9)",), closing=(J42,))
     assert result == {
         "failed": [],
         "notices": [],
@@ -473,14 +587,17 @@ def test_ref_only_in_a_commit_body_is_not_a_headline_ref():
     """AC1: only the headline (first line) is read — a body mention is not an absorbed slice."""
     commit = "feat: x (#42)\n\nfollow-up to (#1159)"
     result = run(
-        "Closes #42", commits=(commit,), issues=("Osasuwu/jarvis#42", "Osasuwu/jarvis#1159")
+        "Closes #42",
+        commits=(commit,),
+        issues=("Osasuwu/jarvis#42", "Osasuwu/jarvis#1159"),
+        closing=(J42,),
     )
     assert result == {"failed": [], "notices": [], "lookups": ["Osasuwu/jarvis#42"]}
 
 
 def test_headline_ref_to_a_missing_issue_is_skipped():
     """A `(#N)` that resolves to nothing (404) is not a slice this PR can close."""
-    result = run("Closes #42", commits=("feat: x (#9999)",))
+    result = run("Closes #42", commits=("feat: x (#9999)",), closing=(J42,))
     assert result == {
         "failed": [],
         "notices": [],
@@ -492,6 +609,7 @@ def test_headline_ref_lookup_outage_fails_closed():
     """A non-404 lookup error is not evidence the ref is closed: the gate fails, not passes."""
     result = run(
         "Closes #42",
+        closing=(J42,),
         commits=("feat: x (#1159)",),
         issues=("Osasuwu/jarvis#42", "Osasuwu/jarvis#1159"),
         outages=("Osasuwu/jarvis#1159",),
