@@ -56,8 +56,8 @@ on:
 # the group is per repository, and `queue: max` keeps up to 100 pending runs
 # instead of the default `queue: single`, which cancels the older pending run
 # — a three-issue batch would lose its middle run with no artifact. A retry
-# (removing `agent:dispatch` and re-applying it, per dispatch/SKILL.md's
-# recovery note) therefore waits its turn rather than cancelling the run in
+# (removing `agent:dispatch` and re-applying it by hand) therefore waits its
+# turn rather than cancelling the run in
 # flight, and intake then refuses it while the issue is still `status:in-progress`
 # or `needs-human` (D8, D14). `cancel-in-progress` is stated as `false`
 # (#2011) because a re-dispatch must never cancel a worker; `queue: max`
