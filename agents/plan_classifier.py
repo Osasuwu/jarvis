@@ -79,9 +79,14 @@ def _is_documentation_path(path: str) -> bool:
     """Deliberately narrow: `docs/**`, plus root-level markdown that is not a
     rules file. Everything else — `.claude/**` skills and hooks above all —
     is agent behavior or code, and exempting it would be a real hole.
-    The path is resolved first, so `docs/../AGENTS.md` is `AGENTS.md` (#2145).
+    Documentation relaxes the classification, so the path as given and every
+    path-policy spelling of it must each read as documentation (#2145):
+    `docs/../AGENTS.md` is `AGENTS.md`, and `x/../README.md` stays outside the root.
     """
-    path = path_policy.resolve(path)
+    return all(_is_documentation_spelling(p) for p in (path, *path_policy.forms(path)))
+
+
+def _is_documentation_spelling(path: str) -> bool:
     if path.startswith("docs/"):
         return True
     if "/" in path:

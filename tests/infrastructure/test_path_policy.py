@@ -79,9 +79,31 @@ def test_a_path_outside_the_repo_matches_no_repo_glob(path):
     assert path_policy.matched_paths([path], ["AGENTS.md", "supabase/**"]) == ()
 
 
-def test_resolving_dot_dot_does_not_move_a_path_into_another_glob():
-    # `agents/../x.py` is `x.py` at the root, which `agents/*.py` does not hold.
-    assert path_policy.matched_paths(["agents/../x.py"], ["agents/*.py"]) == ()
+@pytest.mark.parametrize(
+    ("path", "glob"),
+    [
+        # On Linux `\` is a filename character: this file sits under supabase/migrations/.
+        ("supabase/migrations/20261130000000_a\\..\\..\\..\\b.sql", "supabase/**"),
+        (".github/actions/x\\..\\..\\..\\action.yml", ".github/actions/**"),
+        ("agents/../x.py", "agents/*.py"),
+    ],
+)
+def test_resolving_dot_dot_never_drops_a_match_the_unresolved_path_had(path, glob):
+    # #2145 review of #2261: the resolved form is matched in addition to the folded one,
+    # never instead of it, so no path matches fewer globs than before resolving.
+    assert path_policy.matched_paths([path], [glob]) == (path,)
+
+
+def test_a_backslash_dot_dot_spelling_keeps_the_real_gate_and_guarded_verdicts():
+    policy = path_policy.load_policy(ROOT / "config" / "protected-paths.json")
+    gate = policy.classify(REPO, [".github/actions/x\\..\\..\\..\\action.yml"])
+    guarded = policy.classify(REPO, ["supabase/migrations/20261130000000_a\\..\\..\\..\\b.sql"])
+    assert (gate.gate, gate.machinery, guarded.afk_bucket, guarded.risk_floor) == (
+        True,
+        True,
+        "guarded",
+        "HIGH",
+    )
 
 
 def test_matches_come_back_as_the_callers_strings_in_input_order():

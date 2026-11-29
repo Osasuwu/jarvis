@@ -9,9 +9,11 @@ dialect and one bucket verdict:
   shared-surface globs, which `agents/plan_classifier.py` matches here;
 - `.github/scripts/code_gate_verdict.py` reads the `gate` flag, loading this file by path.
 
-The dialect. A path is resolved first: `\\` becomes `/`, empty and `.` segments drop, and
-`..` removes the segment before it (#2145); a `..` that climbs out of the repo stays, so that
-path matches no repo glob. Matching is case-insensitive on every OS. Then, per glob:
+The dialect. A path is matched in each of its `forms` (#2145): the fold every reader used
+before (`\\` becomes `/`, a leading `./` drops), and the resolved path, where empty and `.`
+segments drop and `..` removes the segment before it. It matches a glob when any form does.
+A `..` that climbs out of the repo stays in the resolved form, so that form matches no repo
+glob. Matching is case-insensitive on every OS. Then, per glob:
 
 - `x/**` matches `x` itself and anything under `x/`;
 - `a/**/b` matches the pattern `b` at any depth under `a/`;
@@ -19,8 +21,8 @@ path matches no repo glob. Matching is case-insensitive on every OS. Then, per g
   crosses `/`.
 
 This is a superset of what each reader matched before #2067 on any OS, so no reader matches
-fewer paths than it did, with one narrowing from #2145: a path is matched where `..` puts it,
-so `agents/../x.py` no longer matches `agents/*.py`.
+fewer paths than it did. Resolving keeps that: it adds a form and never replaces one, so
+`agents/../x.py` matches both `agents/*.py` and `x.py`.
 
 Buckets, per repo entry (keys starting with `_` are comments, never buckets):
 
@@ -79,8 +81,7 @@ def resolve(path: str) -> str:
     """The path with `\\` as `/` and its dot segments resolved, case kept (#2145 row 38).
     Empty and `.` segments drop, `..` removes the segment before it, and a `..` with nothing
     before it stays, so a path that climbs out of the repo matches no repo glob. A leading
-    `/` stays. Every comparison of a changed path against a repo prefix goes through this:
-    the globs here, and the `docs/` and `tests/` checks of the plan classifier and risk-tier."""
+    `/` stays. Readers use it through `forms`, alongside the unresolved fold, never alone."""
     norm = path.replace("\\", "/")
     parts: list[str] = []
     for seg in norm.split("/"):
@@ -96,8 +97,17 @@ def resolve(path: str) -> str:
     return resolved
 
 
-def _normalise(path: str) -> str:
-    return resolve(path).lower()
+def forms(path: str) -> tuple[str, ...]:
+    """The spellings a reader checks, case kept: the pre-#2145 fold (`\\` as `/`, a leading
+    `./` dropped) and the resolved path, once each. A reader that widens on a match asks
+    whether *any* form matches, and one that relaxes on a match asks whether *every* form does.
+    So resolving adds matches and never drops one: on Linux `\\` is a filename character, and
+    `a\\..\\..\\b.sql` under `supabase/` must stay under `supabase/` (#2145, review of #2261)."""
+    folded = path.replace("\\", "/")
+    if folded.startswith("./"):
+        folded = folded[2:]
+    resolved = resolve(path)
+    return (folded,) if resolved == folded else (folded, resolved)
 
 
 def _matches(path: str, glob: str) -> bool:
@@ -120,7 +130,7 @@ def matched_paths(paths: Iterable[str], globs: Iterable[str]) -> tuple[str, ...]
     globs = tuple(globs)
     if not globs:
         return ()
-    return tuple(p for p in paths if any(_matches(_normalise(p), g) for g in globs))
+    return tuple(p for p in paths if any(_matches(f.lower(), g) for f in forms(p) for g in globs))
 
 
 @dataclass(frozen=True)

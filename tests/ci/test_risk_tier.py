@@ -864,9 +864,22 @@ def test_a_test_file_spelt_with_dot_dot_is_still_a_test_file(base):
     assert _computed(base, files) == ("HIGH", ["test function removed: test_old"])
 
 
-def test_a_path_that_leaves_tests_by_dot_dot_is_not_a_test_file(base):
-    files = [_file("tests/../scripts/x.py", patch="@@ -1 +1 @@\n-x\n+# pytest.mark.skip")]
-    assert _computed(base, files) == ("LOW", [])
+@pytest.mark.parametrize("path", ["tests/../scripts/x.py", "tests/test_\\..\\..\\helpers.py"])
+def test_a_path_spelt_under_tests_stays_a_test_file_whatever_its_dot_dots(base, path):
+    # #2145 review of #2261: resolving widens the test set and never narrows it.
+    files = [_file(path, patch="@@ -1,2 +0,0 @@\n-def test_old():\n-    pass")]
+    assert _computed(base, files) == ("HIGH", ["test function removed: test_old"])
+
+
+def test_a_rename_out_of_tests_through_a_backslash_dot_dot_reads_high(base):
+    # `tests\..\x.py` folds to `tests/../x.py`, a test file in one form only: still out.
+    files = [
+        _file("tests\\..\\x.py", patch=None, status="renamed", previous_filename="tests/test_a.py")
+    ]
+    assert _computed(base, files) == (
+        "HIGH",
+        ["test file renamed out of the test set: tests/test_a.py"],
+    )
 
 
 def test_a_test_file_renamed_out_of_the_test_set_reads_high(base):

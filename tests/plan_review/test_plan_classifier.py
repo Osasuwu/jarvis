@@ -198,6 +198,8 @@ def test_docs_only_is_derived_when_caller_supplies_no_criteria() -> None:
         # a `docs/` prefix that `..` leaves is not documentation (#2145 row 38)
         ("docs/../AGENTS.md", "docs/x.md"),
         ("docs/../agents/foo.py", "docs/x.md"),
+        # resolving never makes a path documentation that its own spelling was not
+        ("x/../README.md", "docs/x.md"),
     ],
 )
 def test_non_documentation_paths_defeat_the_derivation(paths) -> None:
