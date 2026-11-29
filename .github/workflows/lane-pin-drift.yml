@@ -8,7 +8,7 @@ name: Lane Pin Drift
 #
 # Advisory only: push/dispatch triggers, never a pull_request check, never required, never
 # fails (an unresolvable pin is a warning too), never writes to issues or PRs. The `paths:`
-# list is PINNED_PATHS in the script plus the four files that carry the pin; the carriers
+# list is PINNED_PATHS in the script plus the five files that carry the pin; the carriers
 # trigger the run but are not pinned code (tests/ci/test_lane_pin_drift.py holds both).
 # Logic: .github/scripts/lane_pin_drift.py.
 
@@ -40,6 +40,7 @@ on:
       - ".github/workflows/agent-dispatch.yml"
       - ".github/workflows/lane-ledger-close.yml"
       - ".github/workflows/lane-red-check-watcher.yml"
+      - ".github/workflows/code-review.yml"
   workflow_dispatch:
 
 permissions:

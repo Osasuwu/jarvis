@@ -29,11 +29,6 @@ ACTION = REPO_ROOT / ".github" / "actions" / "risk-tier" / "action.yml"
 REVIEW_ACTION = REPO_ROOT / ".github" / "actions" / "code-review" / "action.yml"
 REVIEW_CALLER = WORKFLOWS / "code-review.yml"
 
-# #2205 PR 1 bootstrap: code-review.yml calls the new action by same-commit local ref, because
-# no main commit carries the action yet. Exactly this one entry; removed by PR 2, which pins
-# it to PR 1's merge SHA with every other jarvis reference.
-BOOTSTRAP_LOCAL_REFS = {"code-review.yml:review": "./.github/actions/code-review"}
-
 # The jarvis callers of the shared lane; adding a lane trigger means adding it here.
 CALLERS = {"agent-dispatch.yml", "lane-red-check-watcher.yml", "lane-ledger-close.yml"}
 
@@ -211,16 +206,13 @@ def test_every_shared_job_that_runs_lane_code_pins_it_before_the_first_use():
 def test_every_jarvis_reference_is_pinned_and_all_name_one_commit():
     # A local ref runs the caller's own tree; a host has no lane there, and `@main` moves under
     # every caller at once. Each jarvis use of a shared lane file names one 40-hex commit.
-    refs, shas, problems, bootstrapped = [], set(), [], {}
+    refs, shas, problems = [], set(), []
     for name, workflow in _all_workflows().items():
         for job_id, job in workflow["jobs"].items():
             found = [job["uses"]] if "uses" in job else []
             found += [s["uses"] for s in job.get("steps", []) if "uses" in s]
             for ref in found:
                 if not re.match(r"(\./|Osasuwu/jarvis/)\.github/(workflows|actions)/", ref):
-                    continue
-                if BOOTSTRAP_LOCAL_REFS.get(f"{name}:{job_id}") == ref:
-                    bootstrapped[f"{name}:{job_id}"] = ref
                     continue
                 refs.append(f"{name}:{job_id}")
                 match = USES.fullmatch(ref)
@@ -229,11 +221,12 @@ def test_every_jarvis_reference_is_pinned_and_all_name_one_commit():
                 else:
                     shas.add(match["sha"])
     assert problems == []
-    assert bootstrapped == BOOTSTRAP_LOCAL_REFS, "the bootstrap exemption is unused: drop it"
     assert len(shas) == 1, f"jarvis references pin different commits: {sorted(shas)}"
-    # the three lane callers plus the `risk-tier` job of pr-body-check.yml
+    # the three lane callers, the `risk-tier` job of pr-body-check.yml and the code-review
+    # action call (#2205)
     assert sorted(refs) == [
         "agent-dispatch.yml:lane",
+        "code-review.yml:review",
         "lane-ledger-close.yml:finalise",
         "lane-red-check-watcher.yml:watch",
         "pr-body-check.yml:risk-tier",

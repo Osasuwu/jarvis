@@ -97,11 +97,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
 
-      # #2205 PR 1: a local ref (read from the base checkout above), because no
-      # main commit carries the action yet; PR 2 pins it by SHA with every other
-      # jarvis reference (tests/ci/test_lane_distribution_guard.py, BOOTSTRAP_LOCAL_REFS).
+      # Pinned by SHA with every other jarvis reference, all on one main commit
+      # (tests/ci/test_lane_distribution_guard.py); bump procedure and drift:
+      # docs/reference/lane-host-setup.md "Bumping the pin".
       - name: Review the PR
-        uses: ./.github/actions/code-review
+        uses: Osasuwu/jarvis/.github/actions/code-review@98e1924f04b52418cdfcdf2c16f64dde825a96b6
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           pr-number: ${{ env.PR_NUMBER }}
