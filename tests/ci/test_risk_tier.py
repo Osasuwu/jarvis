@@ -524,6 +524,12 @@ def test_two_production_areas_read_medium_through_the_classifier(base):
     assert _computed(base, files) == ("MEDIUM", ["classifier ordinal 2"])
 
 
+def test_a_dot_dot_spelling_into_another_paths_area_still_reads_two_areas(base):
+    # #2145 review of #2261: `scripts\..\agents\a.py` still counts `scripts` as spelt.
+    files = [_file("scripts\\..\\agents\\a.py"), _file("agents/b.py")]
+    assert _computed(base, files) == ("MEDIUM", ["classifier ordinal 2"])
+
+
 def test_lockfile_lines_do_not_count_toward_churn(base):
     """#2200: 100 counted lines plus 1000 lockfile lines stay under the 400-line churn bar."""
     files = [

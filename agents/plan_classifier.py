@@ -52,16 +52,20 @@ def prod_areas_from_paths(paths: tuple[str, ...], areas: dict[str, tuple[str, ..
     `config/plan_review.yaml`: area name -> globs in the dialect of
     :mod:`agents.path_policy`. Each path counts toward the first area, in
     config order, whose globs match it; a path matching no area (tests, docs,
-    root markdown that is not a rules file) adds none. Shared by every caller
-    that derives `prod_areas` from a path list (a real diff, or the
-    interactive lane's estimate) — one implementation, not a copy per caller.
+    root markdown that is not a rules file) adds none. A path spelt with `..`
+    counts the first area of each of its `forms`, so resolving adds an area
+    and never moves the path out of the one its spelling names (#2145).
+    Shared by every caller that derives `prod_areas` from a path list (a real
+    diff, or the interactive lane's estimate) — one implementation, not a
+    copy per caller.
     """
     hit = set()
     for path in paths:
-        for name, globs in areas.items():
-            if path_policy.matched_paths((path,), globs):
-                hit.add(name)
-                break
+        for spelling in path_policy.forms(path):
+            for name, globs in areas.items():
+                if path_policy.spelling_matches(spelling, globs):
+                    hit.add(name)
+                    break
     return len(hit)
 
 

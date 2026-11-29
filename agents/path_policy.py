@@ -125,6 +125,13 @@ def _matches(path: str, glob: str) -> bool:
     return fnmatch.fnmatchcase(path, glob)
 
 
+def spelling_matches(spelling: str, globs: Iterable[str]) -> bool:
+    """Whether one spelling from `forms`, taken as given, matches any glob. For a reader that
+    picks one answer per spelling (a path's first area) and must union them, since
+    `matched_paths` would let either form decide for both."""
+    return any(_matches(spelling.lower(), g) for g in globs)
+
+
 def matched_paths(paths: Iterable[str], globs: Iterable[str]) -> tuple[str, ...]:
     """The caller's own strings, in input order, of the paths that match any glob."""
     globs = tuple(globs)

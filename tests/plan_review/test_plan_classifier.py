@@ -269,6 +269,20 @@ def test_prod_areas_count_the_repos_configured_areas(paths, expected) -> None:
     assert prod_areas_from_paths(paths, _jarvis_areas()) == expected
 
 
+@pytest.mark.parametrize(
+    "paths",
+    [
+        ("scripts\\..\\agents\\a.py", "agents/b.py"),
+        ("config\\..\\scripts\\a.py", "scripts/b.py"),
+        (".claude\\..\\.github\\x.yml", ".github/y.yml"),
+    ],
+)
+def test_a_dot_dot_spelling_keeps_the_area_its_unresolved_path_counted(paths) -> None:
+    """#2145 review of #2261: each spelling adds its own first area, so resolving a path
+    into an area another path already counts never drops the area it had before."""
+    assert prod_areas_from_paths(paths, _jarvis_areas()) == 2
+
+
 def test_a_path_in_two_overlapping_areas_counts_once() -> None:
     areas = {"code": ("src/**",), "core": ("src/core/**",)}
     assert prod_areas_from_paths(("src/core/a.py",), areas) == 1
