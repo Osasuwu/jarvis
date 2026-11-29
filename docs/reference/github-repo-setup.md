@@ -66,7 +66,7 @@ Minimum viable gate set, each as its own workflow file under `.github/workflows/
 
 | Gate (check name) | Workflow | What it blocks |
 |---|---|---|
-| `code-gate` | `code-gate-verdict.yml` (evidence from `code-review.yml`) | "Review evidence" rule, see below — red unless a SHA-bound non-blocking review artifact exists or the diff is all cosmetic |
+| `code-gate` | `code-gate-verdict.yml` (evidence from `code-review.yml`) | "Review evidence" rule, see below — red unless a SHA-bound non-blocking review artifact exists, or the diff is all cosmetic and a SHA-bound review run recorded it as such |
 | `require-linked-issue` | `pr-body-check.yml` | PR body has no closing keyword or `Refs` reference to an existing issue (`#N`, `owner/repo#N` or issue URL), no `[no-issue]` line (or title-final marker), no `refactor:` prefix, no `priority:critical` hotfix bypass; each bypass leaves a notice on the run. `osasuwu-bot` PRs get no `[no-issue]` / `refactor:` bypass (D14, #2055). `priority:critical` counts only when the most recent `labeled` event for it names a human other than the PR author — a bot account (actor type `Bot`, or `osasuwu-bot`), the author, or an unreadable event list gets no bypass, only a warning (#2082) |
 | `pytest` (language-equivalent) | `pytest.yml` / your language's own CI workflow | Tests fail |
 | `gitleaks` | `gitleaks.yml` | Secret committed |
@@ -222,7 +222,13 @@ Apply each with `gh api -X POST repos/<owner>/<repo>/rulesets --input <file>.jso
 1. at least one successful `code-review.yml` run bound to the evaluated head SHA carries a valid
    non-blocking artifact, **and** no bound run is unfinished, and none of its attempts left a
    blocking or unreadable one (`skipped` artifacts are ignored); **or**
-2. every changed file is cosmetic.
+2. every changed file is cosmetic, **and** a successful bound run carries the review job's own
+   cosmetic marker for the SHA (`status: skipped`, `reason: cosmetic`, its `sha` and `base_ref`
+   the evaluated ones), under the same conditions as 1 otherwise: no unfinished bound run, no
+   blocking or unreadable artifact. The verdict classifies the files itself, so a marker never
+   passes a PR with a code file. An all-cosmetic PR with no marker is red (`evidence-none`):
+   the absence of a review is not a result (#2223). A fork's own run binds to no PR, so an
+   all-cosmetic fork PR needs the maintainer dispatch, like any fork PR.
 
 Every attempt of a bound run is read, not only the latest: its live
 `review-evidence-<attempt>` artifact, or, when that artifact is listed but expired, an

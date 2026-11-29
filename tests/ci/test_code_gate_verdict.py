@@ -861,9 +861,113 @@ def test_draft_beats_an_all_cosmetic_change_set():
     assert (got.green, got.code) == (False, "draft")
 
 
-def test_all_cosmetic_change_set_is_green_without_evidence():
+# An all-cosmetic PR passes on the review run's own nothing-to-review result for the
+# head SHA, never on the absence of a review (#2223, failure-class row 9).
+
+
+def _marker(**over):
+    """What the review run's `skip` step uploads when every changed file is cosmetic."""
+    art = {"schema": 1, "status": "skipped", "sha": SHA, "base_ref": "main", "reason": "cosmetic"}
+    art.update(over)
+    return art
+
+
+def test_all_cosmetic_change_set_without_evidence_is_red():
     got = _eval(_pr(changed_files=2), _files("docs/a.md", "docs/b.png"), [])
+    assert (got.green, got.code) == (False, "evidence-none")
+
+
+def test_all_cosmetic_change_set_with_the_review_runs_cosmetic_marker_is_green():
+    got = _eval(
+        _pr(changed_files=2), _files("docs/a.md", "docs/b.png"), [_entry(_pr_run(), _marker())]
+    )
     assert (got.green, got.code) == (True, "cosmetic")
+
+
+def test_dispatched_cosmetic_marker_is_green():
+    got = _eval(_pr(changed_files=1), _files("docs/a.md"), [_entry(_dispatch_run(), _marker())])
+    assert (got.green, got.code) == (True, "cosmetic")
+
+
+@pytest.mark.parametrize(
+    "marker",
+    [
+        _marker(sha=OTHER_SHA),
+        _marker(base_ref="release"),
+        _marker(reason="draft"),
+        _marker(reason="untrusted"),
+        _marker(schema=2),
+        {"status": "skipped", "sha": SHA, "base_ref": "main", "reason": "cosmetic"},
+    ],
+    ids=["other-sha", "other-base", "draft-skip", "untrusted-skip", "schema-2", "no-schema"],
+)
+def test_a_skip_that_is_not_this_commits_cosmetic_marker_does_not_pass(marker):
+    got = _eval(_pr(changed_files=1), _files("docs/a.md"), [_entry(_pr_run(), marker)])
+    assert (got.green, got.code) == (False, "evidence-none")
+
+
+def test_cosmetic_marker_from_a_run_for_another_pr_does_not_pass():
+    run = _pr_run(pull_requests=[_listed(8, "main")])
+    got = _eval(_pr(changed_files=1), _files("docs/a.md"), [_entry(run, _marker())])
+    assert (got.green, got.code) == (False, "evidence-none")
+
+
+def test_cosmetic_marker_from_a_failed_run_does_not_pass():
+    run = _pr_run(conclusion="failure")
+    got = _eval(_pr(changed_files=1), _files("docs/a.md"), [_entry(run, _marker())])
+    assert (got.green, got.code) == (False, "evidence-none")
+
+
+def test_cosmetic_marker_from_a_foreign_base_run_does_not_pass():
+    """A successful run that also lists a PR into another base may have run that base's
+    copy of the review workflow, so its marker is no result for this PR."""
+    foreign = _pr_run(pull_requests=[_listed(PR, "main"), _listed(8, "release")])
+    got = _eval(_pr(changed_files=1), _files("docs/a.md"), [_entry(foreign, _marker())])
+    assert (got.green, got.code) == (False, "evidence-foreign-base")
+
+
+def test_cosmetic_marker_does_not_pass_a_pr_with_a_code_file():
+    """The verdict classifies the files itself: a marker never stands in for a review of code."""
+    got = _eval(_pr(changed_files=1), _files("src/a.py"), [_entry(_pr_run(), _marker())])
+    assert (got.green, got.code) == (False, "evidence-none")
+
+
+def test_all_cosmetic_pr_waits_for_its_unfinished_review_run():
+    run = _pr_run(status="in_progress", conclusion=None)
+    got = _eval(_pr(changed_files=1), _files("docs/a.md"), [_entry(run, None, state="missing")])
+    assert (got.green, got.code) == (False, "evidence-pending")
+
+
+def test_blocking_evidence_for_the_sha_beats_a_cosmetic_marker():
+    got = _eval(
+        _pr(changed_files=1),
+        _files("docs/a.md"),
+        [_entry(_pr_run(id=1), _artifact(**_BLOCKING)), _entry(_dispatch_run(id=2), _marker())],
+    )
+    assert (got.green, got.code) == (False, "evidence-blocking")
+
+
+def test_unreadable_evidence_for_the_sha_beats_a_cosmetic_marker():
+    got = _eval(
+        _pr(changed_files=1),
+        _files("docs/a.md"),
+        [_entry(_pr_run(id=1), None, state="unreadable"), _entry(_dispatch_run(id=2), _marker())],
+    )
+    assert (got.green, got.code) == (False, "evidence-unreadable")
+
+
+def test_cosmetic_marker_supersedes_a_missing_artifact_like_a_clean_run_does():
+    got = _eval(
+        _pr(changed_files=1),
+        _files("docs/a.md"),
+        [_entry(_pr_run(id=1), None, state="missing"), _entry(_dispatch_run(id=2), _marker())],
+    )
+    assert (got.green, got.code) == (True, "cosmetic")
+
+
+def test_all_cosmetic_pr_with_a_clean_review_is_green():
+    got = _eval(_pr(changed_files=1), _files("docs/a.md"), [_entry(_pr_run())])
+    assert (got.green, got.code) == (True, "evidence-clean")
 
 
 def test_one_code_file_among_cosmetic_ones_needs_evidence():
@@ -937,9 +1041,16 @@ def test_fork_pr_with_a_blocking_dispatched_review_stays_blocking_not_remediatio
     assert (got.green, got.code) == (False, "evidence-blocking")
 
 
-def test_fork_pr_all_cosmetic_is_green():
+def test_fork_pr_all_cosmetic_without_evidence_is_red_with_dispatch_remediation():
+    """A fork's own `pull_request` run lists no PR, so it binds to none (#2223)."""
     pr = _pr(changed_files=1, head={"sha": SHA, "repo": {"full_name": "stranger/jarvis"}})
-    got = _eval(pr, _files("docs/a.md"), [])
+    got = _eval(pr, _files("docs/a.md"), [_entry(_pr_run(pull_requests=[]), _marker())])
+    assert (got.green, got.code) == (False, "untrusted-needs-dispatch")
+
+
+def test_fork_pr_all_cosmetic_with_a_dispatched_marker_is_green():
+    pr = _pr(changed_files=1, head={"sha": SHA, "repo": {"full_name": "stranger/jarvis"}})
+    got = _eval(pr, _files("docs/a.md"), [_entry(_dispatch_run(), _marker())])
     assert (got.green, got.code) == (True, "cosmetic")
 
 
