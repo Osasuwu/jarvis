@@ -126,6 +126,16 @@ def test_review_leg_job_name_is_the_one_the_cap_counts():
     job = _wf()["jobs"]["review"]
     assert "opus" in job["strategy"]["matrix"]["model"]
     assert job["name"].replace("${{ matrix.model }}", "opus") == shadow.CAPPED_JOB
+    assert any(step.get("name") == shadow.REVIEW_STEP for step in job["steps"])
+
+
+def test_record_downloads_every_attempts_legs_of_this_run():
+    """The record picks each model's newest attempt, so it must download them all,
+    through the API that lists a run's artifacts across attempts."""
+    record = _wf()["jobs"]["record"]
+    legs = next(s for s in record["steps"] if s.get("name") == "Download the legs")
+    assert legs["with"]["pattern"] == "shadow-review-pr${{ needs.target.outputs.pr }}-*"
+    assert legs["with"]["run-id"] == "${{ github.run_id }}"
 
 
 def test_no_workflow_listens_to_the_shadow():

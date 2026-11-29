@@ -37,6 +37,8 @@ SHA = re.compile(r"[0-9a-f]{40}")
 WORKFLOW_FILE = "shadow-review.yml"
 TITLE = re.compile(r"Shadow review PR #(\d+) @ [0-9a-f]{40}")
 CAPPED_JOB = "review (opus)"
+REVIEW_STEP = "Run shadow review"
+LEG_ARTIFACT = re.compile(r"shadow-review-pr(\d+)-(\w+)-(\d+)")
 DAILY_CAP = 3
 MIN_GAP = timedelta(minutes=120)
 DECISIONS_PREFIX = "docs/decisions/"
@@ -202,13 +204,21 @@ def prior_runs(runs, pr, current_run_id):
 
 def cap_decision(runs, jobs, *, pr, now, current_run_id):
     """Why this run skips under the cap ('' = it may run). A prior run counts when
-    its `review (opus)` job started and was not skipped."""
+    the reviewer step of its `review (opus)` job started and was not skipped: a leg
+    that stopped in `prepare` (the head moved) spent nothing and takes no slot."""
     starts = []
     for run in prior_runs(runs, pr, current_run_id):
         for job in jobs.get(run["id"], []):
-            started = _parse_time(job.get("started_at"))
-            if job.get("name") == CAPPED_JOB and started and job.get("conclusion") != "skipped":
-                starts.append(started)
+            if job.get("name") != CAPPED_JOB:
+                continue
+            for step in job.get("steps") or []:
+                started = _parse_time(step.get("started_at"))
+                if (
+                    step.get("name") == REVIEW_STEP
+                    and started
+                    and step.get("conclusion") != "skipped"
+                ):
+                    starts.append(started)
     midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     today = [s for s in starts if s >= midnight]
     if len(today) >= DAILY_CAP:
@@ -222,6 +232,12 @@ def cap_decision(runs, jobs, *, pr, now, current_run_id):
                 f" (< {int(MIN_GAP.total_seconds() // 60)})"
             )
     return ""
+
+
+def cap_since(now):
+    """The first UTC date whose runs the cap must list: the gap may reach back
+    across midnight into yesterday."""
+    return (now - MIN_GAP).strftime("%Y-%m-%d")
 
 
 # --- stamp and record ---------------------------------------------------------------
@@ -267,11 +283,15 @@ def record(*, pr, head_sha, run_id, attempt, evidence, gate_cost, legs):
         },
         "legs": {leg["model"]: leg for leg in legs},
     }
-    gate_verdict = "blocking" if evidence.get("blocking") else "passing"
+    if evidence.get("status") == "reviewed":
+        gate_verdict = "blocking" if evidence.get("blocking") else "passing"
+        gate_findings = f"{len(rec['code_gate']['findings'])} finding(s)"
+    else:
+        gate_verdict, gate_findings = "missing", "-"
     rows = [
         "| variant | verdict | findings | claims | conflicts | cost USD |",
         "|---|---|---|---|---|---|",
-        f"| code-gate | {gate_verdict} | {len(rec['code_gate']['findings'])} finding(s)"
+        f"| code-gate | {gate_verdict} | {gate_findings}"
         f" | - | - | {_usd((gate_cost or {}).get('total_cost_usd'))} |",
     ]
     for leg in legs:
@@ -289,6 +309,24 @@ def record(*, pr, head_sha, run_id, attempt, evidence, gate_cost, legs):
             f" | {len(review.get('conflicts', []))} | {leg_cost} |"
         )
     return rec, "\n".join(rows) + "\n"
+
+
+def latest_legs(legs_dir, *, pr):
+    """Each model's leg from its newest attempt. "Re-run failed jobs" leaves a leg
+    that passed under its attempt-1 artifact while the re-run leg uploads anew."""
+    newest = {}
+    for path in Path(legs_dir).glob("*/shadow-*.json"):
+        match = LEG_ARTIFACT.fullmatch(path.parent.name)
+        if not match or int(match.group(1)) != pr:
+            continue
+        model, attempt = match.group(2), int(match.group(3))
+        if model in MODELS and attempt > newest.get(model, (0, None))[0]:
+            newest[model] = (attempt, path)
+    legs = {}
+    for model in MODELS:
+        leg = _read_json(newest[model][1]) if model in newest else None
+        legs[model] = leg if isinstance(leg, dict) else {"model": model, "status": "missing"}
+    return legs
 
 
 # --- CLI ----------------------------------------------------------------------------
@@ -352,8 +390,7 @@ def cmd_cap(args):
     api = gh.Client(os.environ["GH_TOKEN"], user_agent="shadow-review")
     repo = os.environ["GITHUB_REPOSITORY"]
     now = datetime.now(timezone.utc)
-    since = (now - MIN_GAP).strftime("%Y-%m-%d")
-    query = urllib.parse.quote(f">={since}")
+    query = urllib.parse.quote(f">={cap_since(now)}")
     runs = gh.paged(
         api, f"repos/{repo}/actions/workflows/{WORKFLOW_FILE}/runs?created={query}", "workflow_runs"
     )
@@ -386,11 +423,7 @@ def cmd_stamp(args):
 
 
 def cmd_record(args):
-    legs = []
-    for model in MODELS:
-        found = sorted(Path(args.legs_dir).glob(f"**/shadow-{model}.json"))
-        leg = _read_json(found[0]) if found else None
-        legs.append(leg if isinstance(leg, dict) else {"model": model, "status": "missing"})
+    legs = list(latest_legs(args.legs_dir, pr=args.pr).values())
     evidence = _read_json(args.evidence) or {}
     gate_logs = sorted(Path(args.gate_log_dir).glob("**/*.json")) if args.gate_log_dir else []
     rec, table = record(

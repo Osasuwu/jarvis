@@ -19,7 +19,9 @@ Helper: [`.github/scripts/shadow_review.py`](../../.github/scripts/shadow_review
    not review that head: draft, cosmetic, untrusted, files-incomplete, or no evidence.
 3. The rate cap, from AutoCraft: at most 3 Opus legs per PR per UTC day, and 120 minutes
    between them. It counts this workflow's own earlier runs for the PR (by run-name) whose
-   `review (opus)` job started and was not skipped.
+   `review (opus)` job reached its `Run shadow review` step: a leg that stopped before the
+   reviewer ran (a head moved after code-gate's review fails `prepare`) spent nothing and
+   takes no slot.
 4. Job `review`, one leg per model. Same posture as code-review.yml: base checkout, the head
    staged inert under `.pr-head/` by `code_gate_verdict.py prepare`, read-only token, env scrub,
    the composite's tool lists with the one write grant moved to `.review/shadow.json`. Both legs
@@ -27,8 +29,9 @@ Helper: [`.github/scripts/shadow_review.py`](../../.github/scripts/shadow_review
    model and cost, then uploaded as `shadow-review-pr<N>-<model>-<attempt>` (90 days). An invalid
    reply is still uploaded, with its cost, and turns only that leg red.
 5. Job `record` pairs code-gate's findings and cost (read from its 7-day execution log, before
-   it expires) with both legs: artifact `shadow-record-pr<N>-<attempt>` (90 days) and a table in
-   the run's step summary.
+   it expires) with each model's newest leg, so a "Re-run failed jobs" attempt keeps the leg
+   that passed before: artifact `shadow-record-pr<N>-<attempt>` (90 days) and a table in the
+   run's step summary. Code-gate's row reads `missing` when its evidence could not be read.
 
 The shadow cannot reach the merge path: `code-gate`'s verdict reads review runs of
 `.github/workflows/code-review.yml` only, no shadow artifact is named `review-evidence-*`, no
@@ -38,6 +41,10 @@ check is attached to a PR, and no token can write.
 **Limits.** The review job runs `shadow_review.py` from the PR's base commit, so a PR whose base
 predates this workflow fails its legs until it is updated. A head that moved after code-gate's
 review fails `prepare`; the next `Code Review` run starts a fresh shadow, subject to the cap.
+Code-gate's cost is its uploaded execution log's, and the composite uploads one log per run:
+the second review attempt's when it needed one. Its cost then leaves out the first attempt,
+and the jobs API cannot tell, since it lists the job's steps and not the composite's. Read
+code-gate's cost as a lower bound when the run's log shows `Run code review (attempt 2)` ran.
 
 ## What the variants isolate
 

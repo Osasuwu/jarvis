@@ -174,11 +174,22 @@ def _run(run_id, pr=7, sha=SHA):
     return {"id": run_id, "display_title": f"Shadow review PR #{pr} @ {sha}"}
 
 
-def _jobs(started, conclusion="success", name="review (opus)"):
+def _jobs(started, conclusion="success", name="review (opus)", step="Run shadow review", job=None):
+    """A run's jobs as the jobs API lists them. `conclusion` is the reviewer step's;
+    the job's own is `job` when given (a leg that failed in `prepare` is a failed job
+    whose reviewer step was skipped)."""
     stamp = None if started is None else started.strftime("%Y-%m-%dT%H:%M:%SZ")
     return [
-        {"name": "target", "started_at": stamp, "conclusion": "success"},
-        {"name": name, "started_at": stamp, "conclusion": conclusion},
+        {"name": "target", "started_at": stamp, "conclusion": "success", "steps": []},
+        {
+            "name": name,
+            "started_at": stamp,
+            "conclusion": conclusion if job is None else job,
+            "steps": [
+                {"name": "Prepare review inputs", "started_at": stamp, "conclusion": "success"},
+                {"name": step, "started_at": stamp, "conclusion": conclusion},
+            ],
+        },
     ]
 
 
@@ -248,6 +259,23 @@ def test_cap_counts_a_leg_still_running():
     runs = [_run(1)]
     jobs = {1: _jobs(NOW - timedelta(minutes=5), conclusion=None)}
     assert _cap(runs, jobs) == "the last shadow review of PR #7 started 5 minutes ago (< 120)"
+
+
+def test_cap_does_not_count_a_leg_whose_reviewer_never_ran():
+    """A leg that failed in `prepare` (the head moved after code-gate) spent nothing:
+    it must not take the 120-minute slot from the new head's shadow."""
+    runs = [_run(1), _run(2)]
+    recent = NOW - timedelta(minutes=10)
+    jobs = {
+        1: _jobs(recent, conclusion="skipped", job="failure"),
+        2: _jobs(recent, step="Seed the reply file", job="failure"),
+    }
+    assert _cap(runs, jobs) == ""
+
+
+def test_cap_looks_back_to_the_previous_utc_day_when_the_gap_spans_midnight():
+    assert shadow.cap_since(datetime(2026, 11, 30, 0, 30, tzinfo=timezone.utc)) == "2026-11-29"
+    assert shadow.cap_since(datetime(2026, 11, 30, 15, 0, tzinfo=timezone.utc)) == "2026-11-30"
 
 
 # --- target binding ---------------------------------------------------------------
@@ -381,6 +409,41 @@ def test_record_pairs_code_gate_with_each_leg():
         "| opus | hold | - | 1 contradicted / 2 | 1 | 0.81 |",
         "| sonnet | invalid | - | - | - | 0.2 |",
     ]
+
+
+def test_record_shows_missing_code_gate_evidence_as_missing_not_passing():
+    record, summary = shadow.record(
+        pr=7, head_sha=SHA, run_id=55, attempt=1, evidence={}, gate_cost={}, legs=[]
+    )
+    assert record["code_gate"]["blocking"] is None
+    assert summary.splitlines()[2] == "| code-gate | missing | - | - | - | - |"
+
+
+def test_record_reads_each_legs_latest_attempt(tmp_path):
+    """After "Re-run failed jobs" a leg that passed keeps its attempt-1 artifact; the
+    re-run leg uploads under attempt 2. Each model's newest artifact is its result."""
+    legs = tmp_path / "legs"
+    for name, model, verdict in [
+        ("shadow-review-pr7-opus-1", "opus", "hold"),
+        ("shadow-review-pr7-sonnet-1", "sonnet", "hold"),
+        ("shadow-review-pr7-sonnet-2", "sonnet", "take"),
+        ("shadow-review-pr7-sonnet-10", "sonnet", "close"),
+        ("shadow-review-pr70-opus-5", "opus", "take-fix"),
+    ]:
+        (legs / name).mkdir(parents=True)
+        leg = {"model": model, "status": "reviewed", "review": _review(verdict=verdict)}
+        (legs / name / f"shadow-{model}.json").write_text(json.dumps(leg), encoding="utf-8")
+    found = shadow.latest_legs(legs, pr=7)
+    assert found["opus"]["review"]["verdict"] == "hold"
+    assert found["sonnet"]["review"]["verdict"] == "close"
+
+
+def test_record_marks_a_leg_with_no_artifact_missing(tmp_path):
+    (tmp_path / "legs").mkdir()
+    assert shadow.latest_legs(tmp_path / "legs", pr=7) == {
+        "opus": {"model": "opus", "status": "missing"},
+        "sonnet": {"model": "sonnet", "status": "missing"},
+    }
 
 
 def test_pick_target_refuses_a_pr_the_run_name_does_not_name():

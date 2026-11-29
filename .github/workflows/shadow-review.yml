@@ -367,11 +367,16 @@ jobs:
           sparse-checkout: .github/scripts
           persist-credentials: false
 
+      # Every attempt's legs: after "Re-run failed jobs" a leg that passed keeps
+      # its attempt-1 artifact, so `record` takes each model's newest. `run-id`
+      # lists through the REST API, which returns a run's artifacts across attempts.
       - name: Download the legs
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: shadow-review-pr${{ needs.target.outputs.pr }}-*-${{ github.run_attempt }}
+          pattern: shadow-review-pr${{ needs.target.outputs.pr }}-*
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/legs
 
       - name: Download code-gate's evidence
