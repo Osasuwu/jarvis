@@ -22,6 +22,12 @@ permissions:
   contents: read
   security-events: write
 
+# An explicit `bash` runs every `run:` step with `-eo pipefail` (#2142,
+# tests/ci/test_workflow_run_fail_fast.py).
+defaults:
+  run:
+    shell: bash
+
 jobs:
   gitleaks:
     runs-on: ubuntu-latest
@@ -31,6 +37,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+
+      # gitleaks-action scans a PR's commits with `--no-merges --first-parent` and reports
+      # no leaks when that leaves none, as for a PR made only of a merge commit. This step
+      # fails the job on an empty range before the scan (#2222, failure-class row 5).
+      - name: Check there are commits to scan
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 -I .github/scripts/nonempty_input.py git-range "$BASE_SHA" "$HEAD_SHA"
 
       - name: Run gitleaks
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3

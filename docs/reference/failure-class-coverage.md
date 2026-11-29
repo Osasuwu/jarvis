@@ -34,11 +34,11 @@ most: jarvis neither configures nor reads them back.
 
 | Class | Covered | Partial | Absent | Accepted | Total |
 |---|---|---|---|---|---|
-| absence-read-as-success | 4 | 4 | 1 | 3 | 12 |
+| absence-read-as-success | 5 | 3 | 0 | 4 | 12 |
 | claims-from-plausibility | 4 | 6 | 4 | 2 | 16 |
 | pattern-matched-boundaries | 0 | 16 | 4 | 0 | 20 |
 | irreversible-effects | 1 | 3 | 0 | 8 | 12 |
-| **total** | 9 | 29 | 9 | 13 | 60 |
+| **total** | 10 | 28 | 8 | 14 | 60 |
 
 ## Matrix
 
@@ -48,9 +48,9 @@ most: jarvis neither configures nor reads them back.
 | 2 | absence-read-as-success | Platform: know which results your platform counts as passed | Documented in workflow comments (`.github/workflows/pr-body-check.yml`: a skipped job reads as passing); no check | accepted | [#2142](https://github.com/Osasuwu/jarvis/issues/2142) |
 | 3 | absence-read-as-success | Branch rule: make the check required, and read the required list back | `.github/scripts/branch_protection_drift.py` `find_drift`, run daily by `.github/workflows/branch-protection-drift.yml`, compares the live required contexts with `docs/reference/github-repo-setup.md` | covered |  |
 | 4 | absence-read-as-success | Workflow: do not require a skippable job; aggregate with a job that always runs | Required jobs carry no path filter or job `if:` (`.github/workflows/gitleaks.yml`, `.github/workflows/pr-body-check.yml` for require-linked-issue and risk-tier, `.github/workflows/pytest.yml`, `.github/workflows/waiting-human-review.yml`); `code-gate` is a check run posted by `.github/scripts/code_gate_verdict.py`, so a skipped run leaves it pending, not green | covered |  |
-| 5 | absence-read-as-success | Tools: make each tool fail when it has nothing to check | pytest exits 5 on zero collected tests; gitleaks, ruff and the review prepare step have no empty-input check (seeded fixture `absence-read-as-success`) | partial | [#2222](https://github.com/Osasuwu/jarvis/issues/2222) |
+| 5 | absence-read-as-success | Tools: make each tool fail when it has nothing to check | pytest exits 5 on zero collected tests; `.github/scripts/nonempty_input.py` fails the required `ruff` job when `ruff check --show-files` lists no file or `ruff format --check` reports none (`.github/workflows/ruff.yml`), and the `gitleaks` job when the PR range holds no commit its scan reads (`.github/workflows/gitleaks.yml`); `.github/scripts/code_gate_verdict.py` `prepare` fails the review job on a PR that changes no files (`review_skip_reason` returns `files-empty`, no longer `cosmetic`), and `evaluate_pr` keeps `code-gate` red on it | covered | [#2222](https://github.com/Osasuwu/jarvis/issues/2222) |
 | 6 | absence-read-as-success | Shell: run steps fail-fast | `tests/ci/test_workflow_run_fail_fast.py` (required `pytest`) fails on any `run:` step in a workflow or composite action whose effective shell is not an explicit `bash` (`-eo pipefail`) and whose script does not open with `set -euo pipefail`; every workflow with run steps sets `defaults.run.shell: bash` | covered |  |
-| 7 | absence-read-as-success | Preflight: fail the job when a tool the check needs is missing | none | absent | [#2222](https://github.com/Osasuwu/jarvis/issues/2222) |
+| 7 | absence-read-as-success | Preflight: fail the job when a tool the check needs is missing | No separate preflight per job. Row 6's fail-fast shell does the work: a missing tool exits 127 and fails its step, and no required job has a `\|\| true` or `command -v` skip; the review action's `continue-on-error` reviewer steps are re-judged by its final `Validate findings` step, and it checks `bwrap` before the review. Reason under *Accepted gaps* | accepted | [#2222](https://github.com/Osasuwu/jarvis/issues/2222) |
 | 8 | absence-read-as-success | Heartbeat: alert when a check has not reported a result in time | `.github/scripts/required_check_heartbeat.py` `stale_checks`, run hourly by `.github/workflows/required-check-heartbeat.yml`: a required check (read from live protection) with no result on an open PR's head for 60 min or more turns the scheduled run red, and GitHub emails that to the user who last changed the workflow's `cron` line (if their Actions notifications are on); GitHub drops many scheduled runs, so the alert can come hours late | covered |  |
 | 9 | absence-read-as-success | Verdict: pass only on a positive result from the expected source, for this commit | `.github/scripts/code_gate_verdict.py` `evaluate_pr`: green on reviewed, non-blocking evidence whose SHA is the head, from a run titled for this PR and SHA; but a PR whose every file is cosmetic passes with no review evidence at all, where the Protection asks for an explicit nothing-to-review result from the expected source | partial | [#2223](https://github.com/Osasuwu/jarvis/issues/2223) |
 | 10 | absence-read-as-success | Canary: run the gate against the ways it can be skipped | Unit tests of the skip paths in `tests/ci/test_code_gate_verdict.py`; the seeded-defect harness below (`scripts/seeded_defects.py`); no live canary | partial | [#1935](https://github.com/Osasuwu/jarvis/issues/1935) |
@@ -109,7 +109,7 @@ most: jarvis neither configures nor reads them back.
 
 One entry per `accepted` row, by its number: why the gap stays, and what would reopen it.
 Rows 1, 2 and 12 accepted in #2142, rows 18 and 20 declined in #2143, the rest accepted in #2146
-(all 2026-11-16). A new hook, guard or check is weighed by the three questions of
+(all 2026-11-16), row 7 in #2222 (2026-11-29). A new hook, guard or check is weighed by the three questions of
 the operator's rules (the incident it catches, what a miss costs, what the check costs); an entry
 that declines one answers them.
 
@@ -117,6 +117,13 @@ that declines one answers them.
   each check ran, was skipped or was missing.
 - **2**: This is knowledge, not a check; rows 3, 4 and 8 enforce what it is for (required list read
   back, no skippable required job, heartbeat on a missing result).
+- **7**: A `command -v` preflight in each required job. (1) Incident: none; the class doc's
+  example is a tool missing behind a skip, and no required job has such a skip. (2) Cost of a
+  miss: none found, because the tool's own absence already fails the step (exit 127 under row 6's
+  `bash -eo pipefail`) before the check can report a pass. (3) Cost of the check: a step in every
+  required workflow, kept in sync with each tool list, guarding what the shell already stops.
+  Reopens when a required job gains a `continue-on-error`, `|| true` or `command -v` skip around
+  its tool, or runs a step outside an explicit `bash`.
 - **12**: GitHub offers merge queues only to organization-owned repositories.
 - **18**: The lookalike half: a check that a package which exists is the one intended, not a
   typosquat. (1) Incident: none in jarvis; a malicious lookalike would run with the operator's

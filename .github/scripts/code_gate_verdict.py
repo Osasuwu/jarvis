@@ -81,6 +81,8 @@ BLOB_SHA = re.compile(r"[0-9a-f]{40}")
 MAX_EVIDENCE_BYTES = 1 << 20
 MAX_ARTIFACT_BYTES = MAX_EVIDENCE_BYTES * 8
 DEPENDABOT = "dependabot[bot]"
+# A PR whose file list is complete and empty: red in the verdict, a failed review job.
+FILES_EMPTY = "files-empty"
 
 FINDING_CLASSES = (
     "regression",
@@ -314,11 +316,16 @@ def build_skipped_evidence(sha, base_ref, reason):
 
 
 def review_skip_reason(pr, files, event_name):
-    """Why the review job runs no reviewer for this PR ('' = review it)."""
+    """Why the review job runs no reviewer for this PR ('' = review it).
+
+    `files-empty` is the one reason `prepare` does not record as a skip: it fails the
+    job, since a PR that changes nothing is not "every file cosmetic" (#2222)."""
     if is_draft(pr):
         return "draft"
     if len(files) != pr.get("changed_files"):
         return "files-incomplete"
+    if not files:
+        return FILES_EMPTY
     if not classify_paths(changed_paths(files))["code"]:
         return "cosmetic"
     if event_name == "pull_request" and is_untrusted_author(pr):
@@ -605,7 +612,7 @@ def evaluate_pr(pr, files, entries, default_branch):
             "the PR cannot be classified.",
         )
     if not files:
-        return Verdict(False, "files-empty", "The PR changes no files.")
+        return Verdict(False, FILES_EMPTY, "The PR changes no files.")
     paths = changed_paths(files)
     if is_gate_machinery(paths, pr["base"]["repo"]["full_name"]):
         return Verdict(
@@ -1203,6 +1210,15 @@ def cmd_prepare(args):
         return 1
     head_sha = pr["head"]["sha"]
     reason = review_skip_reason(pr, files, os.environ["EVENT_NAME"])
+    if reason == FILES_EMPTY:
+        # A skip is a green run with nothing checked; the verdict is red on it already
+        # (`evaluate_pr`), and the review run says so too (#2222, failure-class row 5).
+        message = (
+            "the PR changes no files, so there is nothing to review; an empty input is not a pass"
+        )
+        print(f"::error::{message}", file=sys.stderr)
+        _summary(f"**Review not run:** {message}")
+        return 1
     rules_blob = None
     if not reason:
         rules_blob = review_rules_blob()

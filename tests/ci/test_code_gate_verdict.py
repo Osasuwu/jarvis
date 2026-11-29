@@ -962,6 +962,11 @@ def test_skip_reason_files_incomplete():
     assert _skip(_pr(changed_files=3001), _files("src/a.py")) == "files-incomplete"
 
 
+def test_skip_reason_files_empty_is_not_cosmetic():
+    """No files is not "every file cosmetic" (#2222, row 5): `prepare` fails on it."""
+    assert _skip(_pr(changed_files=0), []) == "files-empty"
+
+
 def test_skip_reason_untrusted_on_pull_request_event():
     pr = _pr(changed_files=1, user={"login": "dependabot[bot]", "type": "Bot"})
     assert _skip(pr, _files("requirements.txt")) == "untrusted"
@@ -2059,6 +2064,37 @@ def test_prepare_fails_the_step_with_an_annotation_and_a_summary(
     assert code == 1
     assert f"::error::{message}" in capsys.readouterr().err
     assert summary.read_text("utf-8") == f"**Review not run:** {message}\n"
+
+
+def _empty_pr_api(**over):
+    return FakeApi(
+        {"repos/o/r/pulls/7/files": [], "repos/o/r/pulls/7": _open_pr(changed_files=0, **over)}
+    )
+
+
+def test_prepare_fails_a_pr_that_changes_no_files(monkeypatch, tmp_path, capsys):
+    """An empty change set fails the review job instead of recording a skip (#2222, row 5):
+    a skipped review is a green run, and nothing was checked."""
+    summary = _prepare_env(monkeypatch, tmp_path)
+    args = argparse.Namespace(
+        head_dir=str(tmp_path / "head"), make_client={"t": _empty_pr_api()}.__getitem__
+    )
+    assert gate.cmd_prepare(args) == 1
+    captured = capsys.readouterr()
+    message = "the PR changes no files, so there is nothing to review; an empty input is not a pass"
+    assert f"::error::{message}" in captured.err
+    assert "skip_reason=" not in captured.out
+    assert summary.read_text("utf-8") == f"**Review not run:** {message}\n"
+
+
+def test_an_empty_draft_is_still_skipped_as_a_draft(monkeypatch, tmp_path, capsys):
+    """Draft comes first, as in `evaluate_pr`: a draft is never reviewed, empty or not."""
+    _prepare_env(monkeypatch, tmp_path)
+    args = argparse.Namespace(
+        head_dir=str(tmp_path / "head"), make_client={"t": _empty_pr_api(draft=True)}.__getitem__
+    )
+    assert gate.cmd_prepare(args) == 0
+    assert "skip_reason=draft\n" in capsys.readouterr().out
 
 
 def test_prepare_lets_an_unrelated_api_failure_propagate(monkeypatch, tmp_path):
