@@ -248,6 +248,144 @@ def test_check_reads_verdicts_as_utf8_whatever_the_locale(tmp_path: Path) -> Non
     )
 
 
+# #2270: `check` over the whole panel. When goal-fit and state-fit disagree, the tiebreak
+# critic's verdict (`"critic": "tiebreak"`) rules on the disputed objections; a ruling
+# applies to the primary objection whose `description` it repeats.
+
+_DISPUTED = "step 3 skips the empty-input case"
+_OTHER = "step 5 writes outside the worktree"
+
+
+def _blocking(description: str, rationale: str) -> dict:
+    return {"description": description, "blocking": True, "rationale": rationale}
+
+
+def _panel(tmp_path: Path, goal: dict | None, tiebreak: dict) -> tuple[Path, Path, Path]:
+    """Write goal-fit (unless None: a missing file), a clear state-fit, and the tiebreak."""
+    paths = (tmp_path / "goal.json", tmp_path / "state.json", tmp_path / "tiebreak.json")
+    if goal is not None:
+        paths[0].write_text(json.dumps(goal), encoding="utf-8")
+    paths[1].write_text(json.dumps({"critic": "state-fit", "objections": []}), encoding="utf-8")
+    paths[2].write_text(json.dumps(tiebreak), encoding="utf-8")
+    return paths
+
+
+def _check(paths: tuple[Path, ...]) -> int:
+    return critic_verdict.main(["check", *map(str, paths)])
+
+
+def test_check_passes_when_the_tiebreak_resolves_every_disputed_objection(
+    tmp_path: Path, capsys
+) -> None:
+    goal = {"critic": "goal-fit", "objections": [_blocking(_DISPUTED, "empty input crashes")]}
+    tiebreak = {
+        "critic": "tiebreak",
+        "objections": [{"description": _DISPUTED, "resolution": "step 2 already rejects it"}],
+    }
+
+    assert _check(_panel(tmp_path, goal, tiebreak)) == 0
+    assert capsys.readouterr().err == ""
+
+
+def test_check_fails_naming_the_objection_the_tiebreak_rules_blocking(
+    tmp_path: Path, capsys
+) -> None:
+    goal = {"critic": "goal-fit", "objections": [_blocking(_DISPUTED, "empty input crashes")]}
+    tiebreak = {"critic": "tiebreak", "objections": [_blocking(_DISPUTED, "nothing rejects it")]}
+    g, _, t = paths = _panel(tmp_path, goal, tiebreak)
+
+    assert _check(paths) == 1
+    assert capsys.readouterr().err == (
+        f"{g}: unresolved blocking objection (goal-fit): {_DISPUTED}: empty input crashes\n"
+        f"{t}: unresolved blocking objection (tiebreak): {_DISPUTED}: nothing rejects it\n"
+    )
+
+
+def test_check_fails_on_a_primary_objection_the_tiebreak_did_not_rule_on(
+    tmp_path: Path, capsys
+) -> None:
+    goal = {
+        "critic": "goal-fit",
+        "objections": [
+            _blocking(_DISPUTED, "empty input crashes"),
+            _blocking(_OTHER, "the worktree rule"),
+        ],
+    }
+    tiebreak = {
+        "critic": "tiebreak",
+        "objections": [{"description": _DISPUTED, "resolution": "step 2 already rejects it"}],
+    }
+    g, _, _ = paths = _panel(tmp_path, goal, tiebreak)
+
+    assert _check(paths) == 1
+    assert capsys.readouterr().err == (
+        f"{g}: unresolved blocking objection (goal-fit): {_OTHER}: the worktree rule\n"
+    )
+
+
+def test_check_ruling_whose_description_differs_by_one_character_clears_nothing(
+    tmp_path: Path, capsys
+) -> None:
+    goal = {"critic": "goal-fit", "objections": [_blocking(_DISPUTED, "empty input crashes")]}
+    tiebreak = {
+        "critic": "tiebreak",
+        "objections": [{"description": _DISPUTED + ".", "resolution": "step 2 rejects it"}],
+    }
+    g, _, _ = paths = _panel(tmp_path, goal, tiebreak)
+
+    assert _check(paths) == 1
+    assert capsys.readouterr().err == (
+        f"{g}: unresolved blocking objection (goal-fit): {_DISPUTED}: empty input crashes\n"
+    )
+
+
+def test_check_ruling_matches_across_surrounding_whitespace_and_line_endings(
+    tmp_path: Path, capsys
+) -> None:
+    primary = "step 3 skips\nthe empty-input case"
+    goal = {"critic": "goal-fit", "objections": [_blocking(primary, "empty input crashes")]}
+    tiebreak = {
+        "critic": "tiebreak",
+        "objections": [
+            {"description": "  step 3 skips\r\nthe empty-input case\n", "resolution": "fine"}
+        ],
+    }
+
+    assert _check(_panel(tmp_path, goal, tiebreak)) == 0
+    assert capsys.readouterr().err == ""
+
+
+def test_check_tiebreak_cannot_clear_a_missing_primary_verdict_file(tmp_path: Path, capsys) -> None:
+    tiebreak = {
+        "critic": "tiebreak",
+        "objections": [{"description": "missing verdict file", "resolution": "ignore it"}],
+    }
+    g, _, _ = paths = _panel(tmp_path, None, tiebreak)
+
+    assert _check(paths) == 1
+    assert capsys.readouterr().err == f"{g}: missing verdict file\n"
+
+
+def test_check_primary_objection_keeps_blocking_unless_every_matching_ruling_resolves_it(
+    tmp_path: Path, capsys
+) -> None:
+    goal = {"critic": "goal-fit", "objections": [_blocking(_DISPUTED, "empty input crashes")]}
+    tiebreak = {
+        "critic": "tiebreak",
+        "objections": [
+            {"description": _DISPUTED, "resolution": "step 2 already rejects it"},
+            _blocking(_DISPUTED, "nothing rejects it"),
+        ],
+    }
+    g, _, t = paths = _panel(tmp_path, goal, tiebreak)
+
+    assert _check(paths) == 1
+    assert capsys.readouterr().err == (
+        f"{g}: unresolved blocking objection (goal-fit): {_DISPUTED}: empty input crashes\n"
+        f"{t}: unresolved blocking objection (tiebreak): {_DISPUTED}: nothing rejects it\n"
+    )
+
+
 # AC7: absent or schema-invalid verdict, after exactly one re-run, is treated
 # as an unresolved blocking objection — fail-closed, never fail-open.
 
