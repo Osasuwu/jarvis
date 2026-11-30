@@ -4,7 +4,7 @@ This runbook defines the development process for the Jarvis repository itself.
 
 **Important**: this is a dev process document, not a Jarvis feature spec. Jarvis features are skills and runtime code in `skills/` and `src/`.
 
-Architecture: [`docs/design/jarvis-v2-redesign.md`](../docs/design/jarvis-v2-redesign.md). Live sprint: GitHub milestones. `docs/PROJECT_PLAN.md` is a pointer index.
+Architecture: [`docs/design/jarvis-v2-redesign.md`](../docs/design/jarvis-v2-redesign.md). Live sprint: GitHub milestones. Frame: `docs/VISION.md`.
 
 ## 1. Daily Development
 

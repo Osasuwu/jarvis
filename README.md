@@ -2,11 +2,11 @@
 
 Personal AI agent built on [Claude Code](https://claude.ai/code) + [MCP](https://modelcontextprotocol.io/).
 
-> **Jarvis -- autonomous engineering peer for one principal: sees the full picture, works while you sleep, argues when you're wrong, and gets more accurate every day.**
+> **Jarvis — a personal agent for everything it can reach: work, study, daily life, hobbies.**
 
-Not a tool, not an assistant. A peer-role with asymmetric responsibilities: the principal owns taste, stop-decisions, and physical-world interface; Jarvis owns breadth, persistence, and implementation. A solo developer lacks not hands but **breadth** -- Jarvis compensates: tracking, researching, monitoring, remembering, prioritizing. See [`docs/VISION.md`](docs/VISION.md) for the full framing.
-
-> **Status:** v0.2.0 -- core memory + skills working. [Capability map below](#capabilities).
+Many separate systems connected to one brain: what Jarvis knows about its principal, its judgment
+rules, and its ability to get a tool it does not have. It grows organically, with no roadmap.
+What is fixed, decided and still an experiment: [`docs/VISION.md`](docs/VISION.md).
 
 ## Quick Start
 
@@ -97,22 +97,9 @@ Memory types: `user`, `project`, `decision`, `feedback`, `reference`
 
 ## Capabilities
 
-The architecture has two complementary groupings:
-
-- **Vision pillars** — 8 narrative tracks + Digital Twin mode, organized around the [Five Axes](docs/VISION.md#five-axes) (what it knows / wants / thinks / does / learns). Stable framing for «what Jarvis is».
-- **Capabilities (caps)** — 18 implementation units grouped into engineering layers (Identity / Cognition / Action / Interface / Cross-cutting). Stable framing for «what we build». This is the structural unit — sprints close caps, not pillars.
-
-The cap-to-axis grouping below is a quick map; pillar membership is intentionally narrative-only (per [pillars vs caps decision](docs/VISION.md#implementation-pillars)). Live migration progress lives in GitHub milestones, not here.
-
-| Axis (Vision) | Capabilities |
-|---|---|
-| What it knows — World Model | C3 Memory store, C11 Perception, C17 Observability |
-| What it wants — Goals | C2 Goals & priorities |
-| How it thinks — Judgment & Identity | C1 Identity & values, C4 Reasoning & planning, C6 Decision gating, C18 Proactive challenger |
-| How it acts — Execution | C7 Execution, C8 Sub-orchestration, C9 Tool / environment interface, C10 Research, C12 Communication, C13 Budget, C14 Security & privacy, C16 Verification |
-| How it learns — Outcomes & Reflection | C5 Reflection / learning, C15 Self-improvement |
-
-Full capability detail, migration order, and bootstrap protocol: [docs/design/jarvis-v2-redesign.md](docs/design/jarvis-v2-redesign.md). Vision: [docs/VISION.md](docs/VISION.md). Active sprint scope: [GitHub milestones](https://github.com/Osasuwu/jarvis/milestones).
+There is no fixed capability list. [`docs/VISION.md`](docs/VISION.md) §4 maps each area as
+EXTERNAL, DECIDED, EXPERIMENT or open; live work is in
+[GitHub milestones](https://github.com/Osasuwu/jarvis/milestones).
 
 ## Project Structure
 
