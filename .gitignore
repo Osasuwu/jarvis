@@ -38,6 +38,7 @@ Thumbs.DB
 CLAUDE.local.md
 
 .claude/logs/
+.claude/mcp-failures.jsonl
 
 # Per-device config, written by hand (`routine_host` marks the one device that runs routines)
 config/device.json

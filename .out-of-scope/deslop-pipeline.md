@@ -8,11 +8,11 @@ The pipeline's tooling (`src/trace_inventory.py`, `src/comment_classifier.py`, `
 
 Reasons:
 
-- The sweep was built to run AFK through sandcastle, which is gone; the current AFK lane (`agent-dispatch.yml`) has no slot for a repo-wide multi-file sweep.
+- The sweep was built to run AFK through sandcastle, which is gone; the AFK lane of the time (`agent-dispatch.yml`) had no slot for a repo-wide multi-file sweep.
 - A separate "slop" review dimension (#1162) conflicts with code-gate Layer B, which returns a binary verdict over a fixed set of finding classes. Adding a graded style dimension there dilutes the blocking signal.
 - The cheap half of the concern — don't write comments that restate the code — is a writing rule, not a pipeline. That part stays alive as #1161 (comment-discipline rule), outside this milestone.
 
-`docs/deslop-standard.md` is kept as a record of the keep/remove taxonomy and is marked retired. If comment rot becomes a measurable problem again, start from the taxonomy there and a one-off `/implement` pass, not from restoring the deleted tooling.
+`docs/deslop-standard.md` held the keep/remove taxonomy; it was deleted (#2266) and git history keeps it. If comment rot becomes a measurable problem again, start from that taxonomy and a one-off `/implement` pass, not from restoring the deleted tooling.
 
 ## Prior requests
 

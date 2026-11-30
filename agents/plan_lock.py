@@ -253,7 +253,7 @@ def publish(issue: str, plan_text: str, *, repo: str | None = None) -> str:
     The one publish path for ``/implement`` (D5, #2008). Replaces the body's existing ``## Plan`` or appends one,
     writes the body back, then re-fetches it and requires :func:`verify_lock`
     and the published lock to hold on what GitHub stored. Never touches
-    labels or comments — ``agent:dispatch`` is applied separately and last.
+    labels or comments.
 
     Raises :class:`MalformedPlanError` for a bad plan (before any ``gh``
     call), :class:`GhError` when ``gh`` fails and :class:`PublishError` when
