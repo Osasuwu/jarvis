@@ -11,9 +11,11 @@ Two entry points, deliberately different strictness:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
-from scripts.repos_conf import parse_repos_conf, parse_repos_conf_entries
+from scripts.repos_conf import REPOS_CONF_RELPATH, parse_repos_conf, parse_repos_conf_entries
 
 
 def test_parse_repos_conf_bare_lines():
@@ -90,3 +92,24 @@ def test_parse_repos_conf_entries_bad_class_value_raises():
 def test_parse_repos_conf_entries_lang_requires_nonempty_tokens():
     with pytest.raises(ValueError, match="lang"):
         parse_repos_conf_entries("Osasuwu/jarvis lang=ru,,en\n")
+
+
+def test_parse_repos_conf_entries_current_config_has_no_warnings(capsys):
+    # #2269: the shipped config/repos.conf uses only keys the parser knows,
+    # so a weekly-release run parses it without a forward-compat warning.
+    # Before the fix the redrobot line's `experiments=` key warned on every run.
+    raw = (Path(__file__).resolve().parents[1] / REPOS_CONF_RELPATH).read_text(encoding="utf-8")
+    parse_repos_conf_entries(raw)
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "docs/plans/,,reports/", "docs/plans/,"],
+    ids=["empty", "empty-middle-prefix", "trailing-comma"],
+)
+def test_parse_repos_conf_entries_experiments_rejects_empty_prefix(value):
+    # #2269: an empty prefix in `experiments=` is rejected like `lang=ru,,en`,
+    # not kept unvalidated.
+    with pytest.raises(ValueError, match="for key 'experiments'"):
+        parse_repos_conf_entries(f"SergazyNarynov/redrobot experiments={value}\n")

@@ -26,7 +26,8 @@ from dataclasses import dataclass, field
 REPOS_CONF_RELPATH = "config/repos.conf"
 
 
-def _valid_lang(value: str) -> bool:
+def _valid_comma_list(value: str) -> bool:
+    """Non-empty comma-separated list with no empty item (`ru,,en` is invalid)."""
     tokens = value.split(",")
     return bool(value) and all(tok.strip() for tok in tokens)
 
@@ -36,7 +37,9 @@ def _valid_lang(value: str) -> bool:
 _KNOWN_KEYS = {
     "project": str.isdigit,
     "releases": lambda v: v in {"weekly"},
-    "lang": _valid_lang,
+    "lang": _valid_comma_list,
+    # Path prefixes marking a merged PR as an experiment (#2184, #2269).
+    "experiments": _valid_comma_list,
     "class": lambda v: v in {"special"},
 }
 
