@@ -85,9 +85,7 @@ def test_a_current_pin_reports_nothing_missing(tmp_path):
 
 def test_a_stale_pin_is_a_warning_naming_pin_and_commits():
     line = drift.report(PIN, ["abc1234 fix github client"])
-    assert line.startswith(
-        "::warning title=Pin is stale::pin 88cee2a53a3a is 1 commit(s)"
-    )
+    assert line.startswith("::warning title=Pin is stale::pin 88cee2a53a3a is 1 commit(s)")
     assert "abc1234 fix github client" in line
     assert not drift.report(PIN, []).startswith("::")
 
@@ -148,12 +146,8 @@ def test_main_warns_and_succeeds_when_the_pin_cannot_be_resolved(
     summary = tmp_path / "summary.md"
     monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
     assert drift.main(tmp_path) == 0
-    assert capsys.readouterr().out.startswith(
-        "::warning title=Pin drift check could not run::"
-    )
-    assert summary.read_text(encoding="utf-8").startswith(
-        "### Pin drift check could not run\n\n"
-    )
+    assert capsys.readouterr().out.startswith("::warning title=Pin drift check could not run::")
+    assert summary.read_text(encoding="utf-8").startswith("### Pin drift check could not run\n\n")
 
 
 def test_pinned_paths_are_the_code_the_pin_runs():
