@@ -195,6 +195,11 @@ def test_docs_only_is_derived_when_caller_supplies_no_criteria() -> None:
         ("CLAUDE.md", "docs/x.md"),
         # a code file anywhere in the set defeats the derivation
         ("agents/foo.py", "docs/x.md"),
+        # a `docs/` prefix that `..` leaves is not documentation (#2145 row 38)
+        ("docs/../AGENTS.md", "docs/x.md"),
+        ("docs/../agents/foo.py", "docs/x.md"),
+        # resolving never makes a path documentation that its own spelling was not
+        ("x/../README.md", "docs/x.md"),
     ],
 )
 def test_non_documentation_paths_defeat_the_derivation(paths) -> None:
@@ -262,6 +267,20 @@ def _jarvis_areas():
 def test_prod_areas_count_the_repos_configured_areas(paths, expected) -> None:
     """#2200: areas come from `class_2.prod_areas`, not from the top-level directory."""
     assert prod_areas_from_paths(paths, _jarvis_areas()) == expected
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        ("scripts\\..\\agents\\a.py", "agents/b.py"),
+        ("config\\..\\scripts\\a.py", "scripts/b.py"),
+        (".claude\\..\\.github\\x.yml", ".github/y.yml"),
+    ],
+)
+def test_a_dot_dot_spelling_keeps_the_area_its_unresolved_path_counted(paths) -> None:
+    """#2145 review of #2261: each spelling adds its own first area, so resolving a path
+    into an area another path already counts never drops the area it had before."""
+    assert prod_areas_from_paths(paths, _jarvis_areas()) == 2
 
 
 def test_a_path_in_two_overlapping_areas_counts_once() -> None:

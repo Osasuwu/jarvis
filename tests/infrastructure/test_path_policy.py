@@ -55,6 +55,57 @@ def test_case_backslashes_and_a_leading_dot_slash_do_not_dodge_a_glob(path):
     assert path_policy.matched_paths([path], ["AGENTS.md", "supabase/**"]) == (path,)
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/../AGENTS.md",
+        "x/y/../../AGENTS.md",
+        ".//AGENTS.md",
+        "docs//../AGENTS.md",
+        "docs\\..\\supabase\\x.sql",
+        "./docs/./../Supabase/x.sql",
+    ],
+)
+def test_dot_segments_and_doubled_slashes_do_not_dodge_a_glob(path):
+    # #2145 row 38: the path is resolved before it is compared.
+    assert path_policy.matched_paths([path], ["AGENTS.md", "supabase/**"]) == (path,)
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["../AGENTS.md", "docs/../../AGENTS.md", "../../AGENTS.md", "../supabase/x.sql", "/AGENTS.md"],
+)
+def test_a_path_outside_the_repo_matches_no_repo_glob(path):
+    assert path_policy.matched_paths([path], ["AGENTS.md", "supabase/**"]) == ()
+
+
+@pytest.mark.parametrize(
+    ("path", "glob"),
+    [
+        # On Linux `\` is a filename character: this file sits under supabase/migrations/.
+        ("supabase/migrations/20261130000000_a\\..\\..\\..\\b.sql", "supabase/**"),
+        (".github/actions/x\\..\\..\\..\\action.yml", ".github/actions/**"),
+        ("agents/../x.py", "agents/*.py"),
+    ],
+)
+def test_resolving_dot_dot_never_drops_a_match_the_unresolved_path_had(path, glob):
+    # #2145 review of #2261: the resolved form is matched in addition to the folded one,
+    # never instead of it, so no path matches fewer globs than before resolving.
+    assert path_policy.matched_paths([path], [glob]) == (path,)
+
+
+def test_a_backslash_dot_dot_spelling_keeps_the_real_gate_and_guarded_verdicts():
+    policy = path_policy.load_policy(ROOT / "config" / "protected-paths.json")
+    gate = policy.classify(REPO, [".github/actions/x\\..\\..\\..\\action.yml"])
+    guarded = policy.classify(REPO, ["supabase/migrations/20261130000000_a\\..\\..\\..\\b.sql"])
+    assert (gate.gate, gate.machinery, guarded.afk_bucket, guarded.risk_floor) == (
+        True,
+        True,
+        "guarded",
+        "HIGH",
+    )
+
+
 def test_matches_come_back_as_the_callers_strings_in_input_order():
     paths = ["z/b.py", ".\\Z\\a.py", "y.py", "z/c.py"]
     assert path_policy.matched_paths(paths, ["z/**"]) == ("z/b.py", ".\\Z\\a.py", "z/c.py")

@@ -52,16 +52,20 @@ def prod_areas_from_paths(paths: tuple[str, ...], areas: dict[str, tuple[str, ..
     `config/plan_review.yaml`: area name -> globs in the dialect of
     :mod:`agents.path_policy`. Each path counts toward the first area, in
     config order, whose globs match it; a path matching no area (tests, docs,
-    root markdown that is not a rules file) adds none. Shared by every caller
-    that derives `prod_areas` from a path list (a real diff, or the
-    interactive lane's estimate) — one implementation, not a copy per caller.
+    root markdown that is not a rules file) adds none. A path spelt with `..`
+    counts the first area of each of its `forms`, so resolving adds an area
+    and never moves the path out of the one its spelling names (#2145).
+    Shared by every caller that derives `prod_areas` from a path list (a real
+    diff, or the interactive lane's estimate) — one implementation, not a
+    copy per caller.
     """
     hit = set()
     for path in paths:
-        for name, globs in areas.items():
-            if path_policy.matched_paths((path,), globs):
-                hit.add(name)
-                break
+        for spelling in path_policy.forms(path):
+            for name, globs in areas.items():
+                if path_policy.spelling_matches(spelling, globs):
+                    hit.add(name)
+                    break
     return len(hit)
 
 
@@ -79,7 +83,14 @@ def _is_documentation_path(path: str) -> bool:
     """Deliberately narrow: `docs/**`, plus root-level markdown that is not a
     rules file. Everything else — `.claude/**` skills and hooks above all —
     is agent behavior or code, and exempting it would be a real hole.
+    Documentation relaxes the classification, so the path as given and every
+    path-policy spelling of it must each read as documentation (#2145):
+    `docs/../AGENTS.md` is `AGENTS.md`, and `x/../README.md` stays outside the root.
     """
+    return all(_is_documentation_spelling(p) for p in (path, *path_policy.forms(path)))
+
+
+def _is_documentation_spelling(path: str) -> bool:
     if path.startswith("docs/"):
         return True
     if "/" in path:

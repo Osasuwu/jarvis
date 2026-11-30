@@ -208,9 +208,26 @@ def _clean(text):
     return text.replace("\r", "\\r").replace("\n", "\\n")
 
 
-def _is_test_file(path):
+def _test_spellings(path):
+    """Whether the path as given and each path-policy spelling of it reads as a test file.
+    `x/../tests/a.py` is under `tests/` once resolved, and `tests/test_\\..\\..\\a.py` is under
+    it as given (#2145, review of #2261)."""
+    return [_is_test_spelling(p) for p in (path, *path_policy.forms(path))]
+
+
+def _is_test_spelling(path):
     base = path.rsplit("/", 1)[-1]
     return path.startswith("tests/") or any(fnmatch.fnmatchcase(base, p) for p in _TEST_BASENAMES)
+
+
+def _is_test_file(path):
+    """In the test set by any spelling: the set test weakening inspects only widens."""
+    return any(_test_spellings(path))
+
+
+def _left_the_test_set(path):
+    """Outside the test set by any spelling, for a rename's new name: also only widens."""
+    return not all(_test_spellings(path))
 
 
 def path_tier(paths, repo, host_root):
@@ -360,7 +377,7 @@ def test_weakening(files):
     for f in files:
         name = f["filename"]
         old_name = f.get("previous_filename")
-        if old_name and _is_test_file(old_name) and not _is_test_file(name):
+        if old_name and _is_test_file(old_name) and _left_the_test_set(name):
             reasons.append(f"test file renamed out of the test set: {_clean(old_name)}")
             continue
         if not _is_test_file(name):

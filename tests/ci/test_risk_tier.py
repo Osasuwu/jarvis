@@ -524,6 +524,12 @@ def test_two_production_areas_read_medium_through_the_classifier(base):
     assert _computed(base, files) == ("MEDIUM", ["classifier ordinal 2"])
 
 
+def test_a_dot_dot_spelling_into_another_paths_area_still_reads_two_areas(base):
+    # #2145 review of #2261: `scripts\..\agents\a.py` still counts `scripts` as spelt.
+    files = [_file("scripts\\..\\agents\\a.py"), _file("agents/b.py")]
+    assert _computed(base, files) == ("MEDIUM", ["classifier ordinal 2"])
+
+
 def test_lockfile_lines_do_not_count_toward_churn(base):
     """#2200: 100 counted lines plus 1000 lockfile lines stay under the 400-line churn bar."""
     files = [
@@ -856,6 +862,30 @@ def test_a_test_function_moved_to_another_file_does_not(base):
 def test_a_removed_test_function_in_a_non_test_named_file_under_tests_reads_high(base):
     files = [_file("tests/helpers.py", patch="@@ -1,2 +0,0 @@\n-def test_old():\n-    pass")]
     assert _computed(base, files) == ("HIGH", ["test function removed: test_old"])
+
+
+def test_a_test_file_spelt_with_dot_dot_is_still_a_test_file(base):
+    # #2145 row 38: the path is resolved before `tests/` is compared.
+    files = [_file("x/../tests/helpers.py", patch="@@ -1,2 +0,0 @@\n-def test_old():\n-    pass")]
+    assert _computed(base, files) == ("HIGH", ["test function removed: test_old"])
+
+
+@pytest.mark.parametrize("path", ["tests/../scripts/x.py", "tests/test_\\..\\..\\helpers.py"])
+def test_a_path_spelt_under_tests_stays_a_test_file_whatever_its_dot_dots(base, path):
+    # #2145 review of #2261: resolving widens the test set and never narrows it.
+    files = [_file(path, patch="@@ -1,2 +0,0 @@\n-def test_old():\n-    pass")]
+    assert _computed(base, files) == ("HIGH", ["test function removed: test_old"])
+
+
+def test_a_rename_out_of_tests_through_a_backslash_dot_dot_reads_high(base):
+    # `tests\..\x.py` folds to `tests/../x.py`, a test file in one form only: still out.
+    files = [
+        _file("tests\\..\\x.py", patch=None, status="renamed", previous_filename="tests/test_a.py")
+    ]
+    assert _computed(base, files) == (
+        "HIGH",
+        ["test file renamed out of the test set: tests/test_a.py"],
+    )
 
 
 def test_a_test_file_renamed_out_of_the_test_set_reads_high(base):

@@ -36,9 +36,9 @@ most: jarvis neither configures nor reads them back.
 |---|---|---|---|---|---|
 | absence-read-as-success | 6 | 2 | 0 | 4 | 12 |
 | claims-from-plausibility | 4 | 6 | 4 | 2 | 16 |
-| pattern-matched-boundaries | 0 | 10 | 0 | 10 | 20 |
+| pattern-matched-boundaries | 1 | 9 | 0 | 10 | 20 |
 | irreversible-effects | 1 | 3 | 0 | 8 | 12 |
-| **total** | 11 | 21 | 4 | 24 | 60 |
+| **total** | 12 | 20 | 4 | 24 | 60 |
 
 ## Matrix
 
@@ -81,7 +81,7 @@ most: jarvis neither configures nor reads them back.
 | 35 | pattern-matched-boundaries | Classifier: let a model judge each action against what the user asked | Native auto-mode classifier only; jarvis configures and checks none of it | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 36 | pattern-matched-boundaries | Facade: give the agent a narrow command instead of the general program | jarvis-private `scripts/secrets/with-secrets.ps1` for secrets only | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 37 | pattern-matched-boundaries | Program: match the program that will run, by its full path and its contents | none | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
-| 38 | pattern-matched-boundaries | Paths: resolve the path before comparing it | `agents/path_policy.py` `_normalise` folds backslashes, a leading `./` and case; `..` is not resolved | partial | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
+| 38 | pattern-matched-boundaries | Paths: resolve the path before comparing it | `agents/path_policy.py` matches each path in two `forms`, the old fold and the path with `.`, `..` and doubled slashes resolved, and a glob matches when either does, so resolving never drops a match (a `\` is a filename character on Linux). The other prefix checks on a changed path read both forms on their fail-closed side: the plan classifier's docs-only needs every form, risk-tier's test set takes any. code-gate's cosmetic check reads any `..` path as code (`tests/infrastructure/test_path_policy.py`, `tests/plan_review/test_plan_classifier.py`, `tests/ci/test_risk_tier.py`) | covered | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 39 | pattern-matched-boundaries | CI: read the platform's parsed field, not the pull request's text | require-linked-issue in `.github/workflows/pr-body-check.yml` counts a same-repo closing keyword on a PR into the default branch only when GitHub's `closingIssuesReferences` holds it, and links every issue that field holds; `Refs`, foreign closing keywords and PRs into other branches stay a text read, outside comments and code; code-gate reads `draft` from the API | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 40 | pattern-matched-boundaries | Classification: send an unclassified path to the strict tier | `.github/scripts/risk_tier.py` `path_tier` fails closed on a missing list; a path outside the `guarded` bucket sets no floor, and its tier comes from the classifier (churn, areas, docs-only) and test weakening | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
 | 41 | pattern-matched-boundaries | Calibration: record what a rule would block before it blocks, and aim it at its target only | Per change, not as a rule: risk-tier floor changes were backtested on merged PRs first (`docs/research/risk-tier-backtest-*.md`); `.github/workflows/shadow-review.yml` runs a candidate review beside code-gate without a check | accepted | [#2145](https://github.com/Osasuwu/jarvis/issues/2145) |
