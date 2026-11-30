@@ -63,6 +63,7 @@ packages = ["agents"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+xfail_strict = true
 # Pin prepend import mode (today's pytest default) explicitly: tests/ has no
 # __init__.py (only its subdirs do), so prepend puts tests/ on sys.path and the
 # root conftest.py's sys.path setup reaches every subdir. Keeps working if
