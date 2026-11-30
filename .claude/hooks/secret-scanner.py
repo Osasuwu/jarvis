@@ -132,6 +132,10 @@ def extract_memory_text(tool_input: dict) -> str:
 # it is text already on disk, and blocking there would make an existing
 # secret unremovable by the one tool that could remove it.
 FILE_WRITE_TOOLS = ("Edit", "Write", "NotebookEdit")
+
+# Tools that run a shell command from `command` (#2145): before, a PowerShell or terminal
+# command reached no matcher, and would have fallen into the GitHub branch below.
+SHELL_TOOLS = ("Bash", "PowerShell", "mcp__terminal__run_in_terminal")
 _FILE_WRITE_KEYS = ("content", "new_string", "new_source")
 
 # This scanner's own test files exist to hold secret-SHAPED fixtures; scanning
@@ -257,7 +261,7 @@ def main():
 
     findings = []
 
-    if tool_name == "Bash":
+    if tool_name in SHELL_TOOLS:
         command = extract_bash_command(tool_input)
         if not command:
             sys.exit(0)

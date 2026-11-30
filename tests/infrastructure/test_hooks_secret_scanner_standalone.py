@@ -44,6 +44,17 @@ def test_blocks_bash_command_with_secret():
     assert "hookSpecificOutput" in result.stdout
 
 
+def test_blocks_powershell_and_terminal_commands_with_secret():
+    """Both shell tools take the Bash branch, not the GitHub one (#2145)."""
+    for tool in ("PowerShell", "mcp__terminal__run_in_terminal"):
+        payload = {
+            "tool_name": tool,
+            "tool_input": {"command": "$env:AWS_KEY = '" + _FAKE_AWS_KEY + "'"},
+        }
+        result = _run_hook(payload)
+        assert result.returncode == 2, (tool, result.stdout + result.stderr)
+
+
 def test_blocks_file_write_with_secret():
     payload = {
         "tool_name": "Write",

@@ -143,6 +143,39 @@ def block(file_path: str, classification: str | None = None):
     sys.exit(2)
 
 
+# Tools that run a shell command from `command` (#2145).
+SHELL_TOOLS = ("Bash", "PowerShell", "mcp__terminal__run_in_terminal")
+
+
+def shell_names_protected(command: str) -> str | None:
+    """The protected file a shell command names, or None.
+
+    A text match, not a parse: the command may only read the file, so the caller asks
+    instead of denying (#2145). Case and backslashes are folded as ``normalize_path`` does.
+    """
+    text = command.replace("\\", "/").lower()
+    for name in sorted(T2_CANONICAL):
+        if name in text:
+            return name
+    return None
+
+
+def ask(command_names: str):
+    """Output ask JSON and exit 0, so the harness puts the call to a person."""
+    result = {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": (
+                f"This command names the protected file '{command_names}'. A shell write "
+                "reaches it with no Edit/Write call to block, so a person decides (#2145)."
+            ),
+        }
+    }
+    json.dump(result, sys.stdout)
+    sys.exit(0)
+
+
 def main():
     raw = sys.stdin.read()
     if not raw.strip():
@@ -155,6 +188,12 @@ def main():
 
     tool_input = data.get("tool_input", {})
     if not isinstance(tool_input, dict):
+        sys.exit(0)
+
+    if data.get("tool_name", "") in SHELL_TOOLS:
+        named = shell_names_protected(str(tool_input.get("command", "")))
+        if named:
+            ask(named)
         sys.exit(0)
 
     file_path = tool_input.get("file_path", "")
