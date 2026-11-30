@@ -366,7 +366,27 @@ def test_check_tiebreak_cannot_clear_a_missing_primary_verdict_file(tmp_path: Pa
     assert capsys.readouterr().err == f"{g}: missing verdict file\n"
 
 
-# AC7:absent or schema-invalid verdict, after exactly one re-run, is treated
+def test_check_primary_objection_keeps_blocking_unless_every_matching_ruling_resolves_it(
+    tmp_path: Path, capsys
+) -> None:
+    goal = {"critic": "goal-fit", "objections": [_blocking(_DISPUTED, "empty input crashes")]}
+    tiebreak = {
+        "critic": "tiebreak",
+        "objections": [
+            {"description": _DISPUTED, "resolution": "step 2 already rejects it"},
+            _blocking(_DISPUTED, "nothing rejects it"),
+        ],
+    }
+    g, _, t = paths = _panel(tmp_path, goal, tiebreak)
+
+    assert _check(paths) == 1
+    assert capsys.readouterr().err == (
+        f"{g}: unresolved blocking objection (goal-fit): {_DISPUTED}: empty input crashes\n"
+        f"{t}: unresolved blocking objection (tiebreak): {_DISPUTED}: nothing rejects it\n"
+    )
+
+
+# AC7: absent or schema-invalid verdict, after exactly one re-run, is treated
 # as an unresolved blocking objection — fail-closed, never fail-open.
 
 
