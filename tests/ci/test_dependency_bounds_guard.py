@@ -13,9 +13,6 @@ pyproject.toml, refreshed via the already-configured weekly Dependabot job
 closed the moment a bare `>=`-only spec (or a spec with no operator at all,
 which pip treats as fully unconstrained) reappears in the file.
 
-The `mcp-memory/requirements.txt` and `mcp-memory/pyproject.toml` manifests
-this guard used to also scan were retired along with `mcp-memory/` (#1801).
-
 `[build-system] requires` is intentionally out of scope: those are
 build-backend deps (setuptools/wheel), not the runtime-resolution surface the
 outage came from, and they are not reinstalled on every `pip install -e .`

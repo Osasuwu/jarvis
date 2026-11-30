@@ -42,7 +42,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Full history: the lane pin guard checks the pin is an ancestor of origin/main and
+      # Full history: the pin guard checks the pin is an ancestor of origin/main and
       # skips on a shallow clone (#2087), so a depth-1 checkout would make it fail-open.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

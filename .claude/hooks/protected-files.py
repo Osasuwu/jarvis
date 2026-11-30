@@ -1,15 +1,10 @@
 """PreToolUse hook: block writes to protected files (standalone, project-level).
 
-Standalone counterpart to ``scripts/protected-files.py`` (#1792): this copy
-carries zero imports from ``scripts/lib``, ``hook-resolver``, or
-``principal`` so it runs unmodified as a project-scoped hook in CI/Actions,
-where none of those repo-internal seams exist. Consequently it is NOT
-principal-aware — unlike the user-level hook, it always blocks both
-canonical and mirror protected files, with no "live principal" bypass. This is
-an intentional fail-closed trade-off for the CI surface; see the PR
-description for the accepted consequence (it also blocks the live principal's
-local interactive edits to canonical files via this project hook, even
-though the still-unchanged user-level hook alone would allow them).
+Stdlib only, so it runs unmodified as a project-scoped hook anywhere,
+CI/Actions included (#1792). It is not principal-aware: it always blocks both
+canonical and mirror protected files, with no "live principal" bypass — a
+deliberate fail-closed choice, which also blocks the principal's own
+interactive edits to those files through this hook.
 
 See ``docs/security/agent-boundaries.md`` for the full protected-file
 policy this classification is drawn from.
@@ -32,10 +27,8 @@ T2_CANONICAL = {
 }
 
 # User-level MIRROR paths (relative to ``~/.claude/``). Canonical source for
-# these lives in the operator's private repo (#1923): ``skills/`` arrives via a
-# junction, ``settings.json`` via a manual copy. Kept for conceptual parity with the
-# user-level hook even though a project-scoped hook observing a ``~/.claude/*``
-# path is unlikely in practice.
+# these lives in the operator's private repo (#1923). A project-scoped hook
+# rarely sees a ``~/.claude/*`` path, but one that does is blocked.
 _USER_LEVEL_PROTECTED_FILES = {
     "settings.json",
     "SOUL.md",
@@ -100,10 +93,9 @@ def is_protected(file_path: str) -> bool:
 def should_block(file_path: str) -> bool:
     """Standalone block decision — no principal awareness.
 
-    Returns ``True`` iff the path is protected (canonical or mirror). Unlike
-    the user-level hook, there is no live-principal bypass: this project
-    hook runs the same way in CI/Actions and in an interactive session, and
-    it must fail closed in both.
+    Returns ``True`` iff the path is protected (canonical or mirror). There is
+    no live-principal bypass: the hook runs the same way in CI/Actions and in
+    an interactive session, and fails closed in both.
     """
     return classify(file_path) is not None
 

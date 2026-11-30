@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agents import path_policy
 from agents.plan_review_config import load_plan_review_config
 
 _REPO_CONFIG = Path(__file__).resolve().parents[2] / "config" / "plan_review.yaml"
@@ -73,31 +72,11 @@ def test_repo_config_schema_v2_class_3_is_real_hitl_criteria() -> None:
     }
 
 
-def test_repo_config_covers_supabase_as_a_shared_surface() -> None:
-    """docs/reference/mcp-and-environment.md: 'mcp-memory/server.py, .mcp.json,
-    and the Supabase schema are shared surfaces — consumers sit outside this
-    repo ... breakage is invisible from inside it.' (moved here from
-    docs/context/invariants.md by #1791's AGENTS.md rebuild — the invariant
-    itself didn't survive the cut to exactly two invariants, but the fact it
-    documents still governs this test's assertion.) A Supabase migration path
-    must trip a shared_surface_globs match,
-    same as mcp-memory/** (#1685 review finding: the glob list omitted
-    supabase/** entirely, so a real supabase/migrations/*.sql change fell
-    through class-2 classification unnoticed)."""
-    cfg = load_plan_review_config(_REPO_CONFIG)
-    sample_path = "supabase/migrations/20260415082814_create_credential_registry.sql"
-    assert path_policy.matched_paths([sample_path], cfg.class_2.shared_surface_globs) == (
-        sample_path,
-    )
-
-
 def test_repo_config_reads_its_shared_surface_from_the_guarded_bucket() -> None:
     """#2067: the shared-surface globs are jarvis's `guarded` bucket in
-    config/protected-paths.json, not a second list kept in sync by hand.
-    REVIEW.md joined the bucket in #2211 (#2204)."""
+    config/protected-paths.json, not a second list kept in sync by hand."""
     cfg = load_plan_review_config(_REPO_CONFIG)
     assert cfg.class_2.shared_surface_globs == (
-        "supabase/**",
         "config/repos.conf",
         "REVIEW.md",
     )
@@ -115,7 +94,6 @@ def test_repo_config_names_jarvis_production_areas_in_config_order() -> None:
         "ci",
         "claude",
         "config",
-        "supabase",
         "rules",
         "tooling",
     ]

@@ -30,7 +30,7 @@ NO_LINK = (
 NOTICE_NO_ISSUE = "require-linked-issue bypassed: [no-issue] — fix-inline drive-by per #428."
 PASSED_NO_LOOKUP = {"failed": [], "notices": [], "lookups": []}
 BLOCKED = {"failed": [NO_LINK], "notices": [], "lookups": []}
-# D14 (#2055): the lane's machine user gets no [no-issue] / refactor: bypass.
+# D14 (#2055): the bot account gets no [no-issue] / refactor: bypass.
 BOT_BLOCKED = {
     "failed": [
         "require-linked-issue: osasuwu-bot PRs get no [no-issue] or refactor: bypass "
@@ -116,7 +116,7 @@ def run(
         timeout=30,
         check=False,
         env={
-            **{k: v for k, v in os.environ.items() if k != "LANE_BOT_LOGIN"},
+            **{k: v for k, v in os.environ.items() if k != "BOT_LOGIN"},
             **(_step().get("env") or {} if step_env is None else step_env),
             "LINK_PARSE_RETRY_MS": "0",  # the re-read waits 10 s in CI; not in a test
         },
@@ -334,10 +334,10 @@ def test_refactor_outside_the_title_prefix_does_not_bypass():
     assert wrong == {}
 
 
-# --- D14 (#2055): the lane bot links an issue, always ----------------------------------------
+# --- D14 (#2055): the bot account links an issue, always ----------------------------------------
 
 
-def test_lane_bot_gets_no_no_issue_or_refactor_bypass():
+def test_bot_account_gets_no_no_issue_or_refactor_bypass():
     """AC1-3: every bypass a human may use is refused to osasuwu-bot, in any login case."""
     cases = [
         ("Drive-by.\n\n[no-issue]\n", "fix: x", "osasuwu-bot"),
@@ -350,7 +350,7 @@ def test_lane_bot_gets_no_no_issue_or_refactor_bypass():
     assert wrong == {}
 
 
-def test_lane_bot_linking_an_issue_passes_without_a_bypass_notice():
+def test_bot_account_linking_an_issue_passes_without_a_bypass_notice():
     """AC4: the link is what passes it — the [no-issue] line and refactor: title are ignored."""
     result = run(
         "Closes #42\n\n[no-issue]\n", title="refactor: x", author="osasuwu-bot", closing=(J42,)
@@ -358,11 +358,11 @@ def test_lane_bot_linking_an_issue_passes_without_a_bypass_notice():
     assert result == {"failed": [], "notices": [], "lookups": ["Osasuwu/jarvis#42"]}
 
 
-def test_missing_lane_bot_login_fails_closed():
+def test_missing_bot_login_fails_closed():
     """AC7: without the login the deny rule cannot apply, so no bypass is granted to anyone."""
     expected = {
         "failed": [
-            "require-linked-issue: LANE_BOT_LOGIN is empty; the step must set it so the "
+            "require-linked-issue: BOT_LOGIN is empty; the step must set it so the "
             "D14 deny rule (#2055) can apply."
         ],
         "notices": [],
@@ -413,7 +413,7 @@ def test_priority_critical_applied_by_another_human_bypasses_with_notice():
     assert wrong == {}
 
 
-def test_lane_bot_applied_priority_critical_does_not_bypass():
+def test_bot_account_applied_priority_critical_does_not_bypass():
     """AC2: the bot labelling its own PR (the #2082 replay) or a human's PR gets no bypass."""
     bot_pr = run(
         "urgent", labels=CRITICAL, author="osasuwu-bot",

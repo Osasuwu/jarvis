@@ -144,7 +144,6 @@ _FILE_WRITE_KEYS = ("content", "new_string", "new_source")
 # a real leaked key would otherwise hide.
 SELF_TEST_BASENAMES = (
     "test_secret_scanner.py",
-    "test_secret_scrubber.py",
     "test_hooks_secret_scanner_standalone.py",
     "test_hooks_protected_files_standalone.py",
 )

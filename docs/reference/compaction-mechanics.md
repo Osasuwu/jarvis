@@ -1,7 +1,5 @@
 # Claude Code Compaction Mechanics & Resilience
 
-**Related**: #1204 (preserving prohibiting rules through compaction)
-
 ## How Auto-Compaction Works
 
 Claude Code auto-compacts long sessions automatically as you approach the context window limit. When compaction triggers:
@@ -75,13 +73,9 @@ But it **cannot**:
 }
 ```
 
-## Preserving Rules Through Compaction (#1204, superseded)
+## Preserving rules through compaction
 
-**Problem**: Prohibiting rules and standing orders ("don't touch X", "never do Y") die during compaction because they're part of the session history, not the persistent system state.
-
-**Original solution (#1204/#1536, removed)**: `pre-compact-backup.py` used to keyword-scan CLAUDE.md files and re-inject a "Prohibiting Rules & Standing Orders" section into the snapshot. This duplicated a more reliable mechanism that had shipped five days earlier (#1417/#1418, see below) and was removed as dead weight (2026-08-25).
-
-**Current solution**: root `AGENTS.md` is read natively by Claude Code (>= v2.1.277) because the repo has no `CLAUDE.md` (#1955; until then it rode a bare `@AGENTS.md` line in a project `CLAUDE.md` shim, #1417/#1418, rebuilt by #1791). Project instruction files are assembled into the prompt at launch and are never subject to compaction's summarization or the hook's own best-effort extraction. **Open question:** the Claude Code memory docs promise re-read-after-`/compact` for project-root `CLAUDE.md`, and do not say whether a natively-read `AGENTS.md` takes the same path; #1955 did not verify it. If a rule is observed to vanish after compaction, that is the first suspect. This is strictly more reliable than the old keyword-scan-into-snapshot approach: no heuristic matching, no dependency on the PreCompact hook running, no risk of the recovery payload's size budget dropping the section.
+Prohibiting rules and standing orders ("don't touch X", "never do Y") said only in chat die at compaction: they are session history, not persistent state. Root `AGENTS.md` is read natively by Claude Code (>= v2.1.277) because the repo has no `CLAUDE.md` (#1955). Project instruction files are assembled into the prompt at launch and are never subject to compaction's summarization. **Open question:** the Claude Code memory docs promise re-read-after-`/compact` for project-root `CLAUDE.md`, and do not say whether a natively-read `AGENTS.md` takes the same path; #1955 did not verify it. If a rule is observed to vanish after compaction, that is the first suspect.
 
 Rules that need to survive compaction belong in `AGENTS.md` (or another bare-`@import`ed file), not in prose elsewhere.
 
@@ -97,7 +91,6 @@ guidance to repo authors, not as user-level linking *into* a specific repo.
 
 ## Related
 
-- **Phase 1**: #278 — PreCompact hook + snapshot capture (shipped 2026-04-21)
-- **Phase 2**: #279 — session-context recovery injection (shipped 2026-04-21)
-- **Phase 3**: #280 — /end Supabase-authoritative (shipped 2026-04-21)
-- **Superseded**: #1204/#1536 — prohibiting-rules extraction into snapshot (removed 2026-08-25 in favor of #1417/#1418's bare `@import`)
+- The user-level plugin's `post-compact-reminder.py` (a SessionStart `compact` hook) re-states
+  what the summary must not drop; it lives in the private dotfiles repo, not here.
+- Post-compact replay of skill bodies: [`mcp-and-environment.md`](mcp-and-environment.md).

@@ -4,7 +4,7 @@ Pull-only detail for AGENTS.md → *Development process*.
 
 ## Design RFC / proposal / debate
 
-Goes to **GitHub Discussions, not an issue and not a PR.** Approval = thread resolution by the task initiator (user if user-started; orchestrator/PM if agent-started). Stable post-decision artifacts may land in `docs/design/` via direct commit; no PR ceremony.
+Goes to **GitHub Discussions, not an issue and not a PR.** Approval = thread resolution by the task initiator (user if user-started; orchestrator/PM if agent-started). The decision lands in `docs/decisions/` with the PR of the work it belongs to.
 
 ## Fix > track for trivial reversible (#428)
 
@@ -17,22 +17,27 @@ The `Fix > track` rule does **not** override the rest of the development process
 
 ## Checking the code-review verdict before merging
 
-The Claude code-review bot reviews every PR (via `code-review.yml`). It posts as an
-**issue-comment**, not a PR review, so it does NOT appear in the Reviews tab:
+The code-review bot posts nothing on the PR. Its findings are the `review-evidence-<attempt>`
+artifacts of the Code Review run for the head SHA, one per run attempt, and the `code-gate` check
+is the verdict read from them:
 
 ```bash
-gh api --paginate repos/Osasuwu/jarvis/issues/NUMBER/comments
+gh run list --workflow code-review.yml --commit <head sha> --json databaseId,conclusion
+gh run download <run id> --pattern 'review-evidence-*'
 ```
 
-Use `--paginate` so a comment past the first page isn't missed. Address valid findings with code
-changes, or explain why no change is needed — don't assume the Reviews tab is the only place
-feedback lands.
+Address valid findings with code changes, or explain in the PR why no change is needed.
 
-## Linking a sub-issue to a parent epic via API
+## Linking a sub-issue to a parent
 
-See [`.github/github-process-runbook.md`](../../.github/github-process-runbook.md) → *5. Parent/Epic
-Rules* for the `gh api .../sub_issues` call and the `-F` (not `-f`) integer-ID gotcha — not
-duplicated here to avoid the two drifting apart.
+```bash
+# The internal ID, not the issue number
+CHILD_ID=$(gh api repos/OWNER/REPO/issues/CHILD_NUMBER --jq '.id')
+gh api repos/OWNER/REPO/issues/PARENT_NUMBER/sub_issues --method POST -F sub_issue_id="$CHILD_ID"
+```
+
+Use `-F`, not `-f`: the ID must go as an integer. A parent is not auto-closed; the principal
+closes it once its children are done.
 
 ## Deliberate simplifications carry a `ceiling:` marker
 

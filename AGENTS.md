@@ -1,8 +1,7 @@
 # AGENTS.md — Jarvis
 
 Process rules for agents working in this repo. Identity lives in `config/SOUL.md`; domain model
-lives in `CONTEXT.md`; this file is the *rules* leg. Rebuilt from scratch for milestone #70 —
-short on purpose. If something you need isn't here, it's either in `CONTEXT.md`, in a
+lives in `CONTEXT.md`; this file is the *rules* leg. Short on purpose. If something you need isn't here, it's either in `CONTEXT.md`, in a
 `docs/reference/*.md` file, or genuinely missing — flag it rather than guessing.
 
 ## Project
@@ -34,12 +33,12 @@ hardcoded on a shared code path.
 
 Merging is gated by seven required CI checks on the default branch: `code-gate` (the code-review verdict),
 `require-linked-issue`, `pytest`, `gitleaks`, `ruff`, `waiting-human-review`, and `risk-tier` (the PR's `Risk:`
-line and diff; a HIGH+ PR whose author lacks the releasing role (admin, not a `Bot` account, not the lane's bot login)
+line and diff; a HIGH+ PR whose author lacks the releasing role (admin, not a `Bot` account, not the bot account)
 stays red until a holder of that role approves the head SHA) — branch-protection enforced, no cooperation needed from you.
 `waiting-human-review` is the merge hold: red while any review request is pending (whatever the reviewer's role), while
 the label is present (no role is read; it is how a hold is placed when no review can be requested), or after the hold was
-last released by a non-human actor, and being a required check it blocks merge outright, including via auto-merge. The
-retired `status:owner-queue` label no longer exists; draft remains the manual hold: GitHub will not merge a draft.
+last released by a non-human actor, and being a required check it blocks merge outright, including via auto-merge. Draft
+remains the manual hold: GitHub will not merge a draft.
 `~/.claude/plugins/marketplaces/jarvis-private/reference/merge-gates.md`'s admin-merge carve-outs
 (review-blind PRs, a sanctioned stop-gap merge for a false-failing gate) are the only sanctioned ways
 around a stuck gate; never normalize a bypass for a gate that's merely inconvenient.

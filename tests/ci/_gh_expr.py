@@ -1,7 +1,7 @@
 """Evaluator for the subset of GitHub Actions expression syntax the workflow guards use.
 
-Shared by the concurrency guards (test_agent_dispatch_concurrency_guard.py for
-lane.yml, test_code_review_concurrency_guard.py for code-review.yml). They evaluate
+Used by the concurrency guard (test_code_review_concurrency_guard.py for
+code-review.yml). It evaluates
 the expressions actually written in the workflow file, so a rewrite that keeps the
 behaviour passes and one that breaks it fails.
 """

@@ -33,8 +33,6 @@ Group by family, not by ad-hoc naming. jarvis's current families:
   unattended edit at all. (`class:2`/`class:3`/`tier:1-auto`/`tier:2-review`/`tier:3-human`/
   `unsafe-for-afk` are retired names from an earlier scheme — don't copy them into a new
   repo's label set even if you still see them on older issues here.)
-- **`agent:dispatch`** — the AFK lane's trigger: applied to a classified issue, `agent-dispatch.yml` picks the issue up and its `intake` job decides whether it runs
-  (the `sandcastle` label it replaced is retired; it survives only as a marker on old issues)
 - **`draft`** — rough idea, not ready for triage
 - **`decision-made`** — research done, decision documented in the issue
 - Dependabot auto-labels (don't hand-create, they appear on first Dependabot PR):
@@ -72,7 +70,7 @@ Minimum viable gate set, each as its own workflow file under `.github/workflows/
 | `gitleaks` | `gitleaks.yml` | Secret committed. On a PR the scan reads every non-merge commit from the base branch's fetched tip to the PR's head SHA (`origin/<base>..head`), commits behind a merge's second parent included, however many commits the PR has, and none the base branch already has (#2253); an empty range is red (#2222). A push to `main` is scanned by gitleaks-action over the push's first-parent commits |
 | `ruff` | `ruff.yml` | A `ruff check .` violation (rule groups pinned in `pyproject.toml` `[tool.ruff.lint].select`) or `ruff format --check .` drift, repo-wide |
 | `waiting-human-review` | `waiting-human-review.yml` | Red while any review request is pending (to a user or a team, whatever the reviewer's role), while the `waiting-human-review` label is present (with or without a request; no role is read), or when the hold was last released by a non-human actor (the label goes back on) |
-| `risk-tier` | `pr-body-check.yml` (job `risk-tier`; the action `.github/actions/risk-tier`, script `.github/scripts/risk_tier.py`). A host repo adds the job per `lane-host-setup.md` | Red on a missing/malformed/duplicate `Risk:` line for every author, and on a HIGH/CRITICAL PR by a non-admin author (the lane's bot, Dependabot, a write collaborator) until an APPROVED review at the current head SHA from a holder of the releasing role (admin, not a bot) sits on it. An admin-authored HIGH/CRITICAL PR is green, with its tier in the summary (#2088). Tier = max(declared line, base-commit protected paths, test weakening, classifier). Grammar and rules: `.github/scripts/risk_tier.md` |
+| `risk-tier` | `pr-body-check.yml` (job `risk-tier`; the action `.github/actions/risk-tier`, script `.github/scripts/risk_tier.py`). A host repo adds the job per `pinned-actions.md` | Red on a missing/malformed/duplicate `Risk:` line for every author, and on a HIGH/CRITICAL PR by a non-admin author (a bot, Dependabot, a write collaborator) until an APPROVED review at the current head SHA from a holder of the releasing role (admin, not a bot) sits on it. An admin-authored HIGH/CRITICAL PR is green, with its tier in the summary (#2088). Tier = max(declared line, base-commit protected paths, test weakening, classifier). Grammar and rules: `.github/scripts/risk_tier.md` |
 
 These seven required checks (`code-gate`, `require-linked-issue`, `pytest`, `gitleaks`,
 `waiting-human-review`, `risk-tier`, `ruff`) are the set enforced on jarvis's `main` (read back
@@ -97,8 +95,7 @@ event's payload snapshot may not yet reflect GitHub clearing the submitting revi
 whose hold was last released by a non-human actor (the label goes back on) fails this required
 check and cannot merge, including via auto-merge. The check reads no role or team size; the
 label is how a hold is placed when no review can be requested (GitHub refuses a request to the
-PR's own author). The retired `status:owner-queue` label used to be the advisory
-version of this same hold; draft status remains the manual hold for a PR that isn't ready for
+PR's own author). Draft status remains the manual hold for a PR that isn't ready for
 auto-merge to evaluate at all.
 
 ### The `code-gate` rule: "Review evidence" (#1964)
@@ -107,7 +104,7 @@ Two workflows, split so a PR can never change the rule that judges it:
 
 - **`code-review.yml` produces evidence, decides nothing.** The review job checks out the *base*
   SHA only, then runs the review steps of the composite action `.github/actions/code-review`
-  (#2205; team repos call the same action, `docs/reference/lane-host-setup.md`). PR head content
+  (#2205; team repos call the same action, `docs/reference/pinned-actions.md`). PR head content
   is fetched through the API into `.pr-head/`. The reviewer's sole
   write grant is `Edit(/${{ github.workspace }}/.review/findings.json)` — absolute once expanded,
   so a reviewer that `cd`s still writes the seeded file (#2179). Deterministic base steps then validate the
@@ -483,13 +480,11 @@ body).
   GitHub's bot-recursion-prevention silently suppresses **native** linked-issue auto-close for
   *any* automated (bot or App) merge — even a GitHub App token merging doesn't restore it.
   Two ways out. Either queue auto-merge with a **user** PAT, so the merge is attributed to a
-  person and native auto-close fires (jarvis does this: the lane, `lane.yml`, queues
-  `gh pr merge --auto` with `AGENT_DISPATCH_PAT`). Or, if merges must be bot/App-authored, both
+  person and native auto-close fires. Or, if merges must be bot/App-authored, both
   of these are required: (1) mint and use a GitHub App token for the merge step so the PR's
   `pull_request: closed` event itself isn't suppressed, and (2) add a second workflow triggered
   on `pull_request: closed` that explicitly closes each issue in the PR's
   `closingIssuesReferences` — the deterministic close path that replaces native auto-close.
-  (jarvis ran that as `pr-merged.yml` until #1796 deleted it.)
 - **Draft is the manual hold** — a PR stays in draft while it's not ready for auto-merge to
   even consider it; flip to ready only once gates should start evaluating.
 - **`waiting-human-review`** (#1892, required as of #1893) is the developer-count-agnostic
@@ -498,8 +493,7 @@ body).
   request; no role or team size is read), or when the hold was last released by a non-human
   actor (the label goes back on). The label is how a hold is placed when no review can be
   requested (GitHub refuses a request to the PR's own author). Being a required
-  check, a red `waiting-human-review` blocks merge outright, including via auto-merge. The
-  `status:owner-queue` label it replaced is retired — the label no longer exists in the repo.
+  check, a red `waiting-human-review` blocks merge outright, including via auto-merge.
 
 ### Free-plan / private-repo caveats
 

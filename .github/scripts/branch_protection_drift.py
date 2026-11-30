@@ -168,10 +168,10 @@ SCANNED_ROOTS = SCANNED_FILES + SCANNED_DIRS
 # (unmatched_known_stale), so the entry has to leave in the PR that fixes or moves its line.
 KNOWN_STALE = ()
 
-# Scanned files whose claims describe what a host repo of the AFK lane should require, not what
+# Scanned files whose claims describe what a repo calling the pinned actions should require, not what
 # jarvis requires (#2123). Their claims are listed as info and never compared to jarvis's live set
 # or the documented binding.
-HOST_SCOPED_FILES = ("docs/reference/lane-host-setup.md",)
+HOST_SCOPED_FILES = ("docs/reference/pinned-actions.md",)
 
 _TOKEN = r"\**`(?P<name>[^`\n]+)`\**"
 _REQ = r"\**required\**"

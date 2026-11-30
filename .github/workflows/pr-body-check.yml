@@ -17,10 +17,10 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        # D14 (#2055): the lane's machine user is named here, not in the script, so the
+        # D14 (#2055): the bot account is named here, not in the script, so the
         # script's literals stay a bypass list that never names it (bot-bypass guard (c)).
         env:
-          LANE_BOT_LOGIN: osasuwu-bot
+          BOT_LOGIN: osasuwu-bot
         with:
           script: |
             const repo = { owner: context.repo.owner, repo: context.repo.repo };
@@ -35,24 +35,24 @@ jobs:
               core.notice(`require-linked-issue bypassed: ${name} — ${why}`);
             };
 
-            // D14 (#2055): the lane bot gets no [no-issue] / refactor: bypass, so an agent PR
+            // D14 (#2055): the bot account gets no [no-issue] / refactor: bypass, so an agent PR
             // always links its issue. Without the login the deny rule cannot apply: fail closed.
-            const laneBot = (process.env.LANE_BOT_LOGIN || '').trim().toLowerCase();
-            if (!laneBot) {
-              core.setFailed('require-linked-issue: LANE_BOT_LOGIN is empty; the step must set it so the D14 deny rule (#2055) can apply.');
+            const botLogin = (process.env.BOT_LOGIN || '').trim().toLowerCase();
+            if (!botLogin) {
+              core.setFailed('require-linked-issue: BOT_LOGIN is empty; the step must set it so the D14 deny rule (#2055) can apply.');
               return;
             }
 
             // Bot bypass: dependabot/renovate cannot author linked issues. Paperwork-only — pytest, gitleaks, meta-tests still gate.
             const author = (pr.user && pr.user.login) || '';
-            const isLaneBot = author.toLowerCase() === laneBot;
+            const isBotAccount = author.toLowerCase() === botLogin;
             if (author === 'dependabot[bot]' || author === 'renovate[bot]') {
               bypass('bot author', `${author} cannot author linked issues.`);
               return;
             }
 
             // Hotfix escape: priority:critical bypasses the linked-issue requirement only when
-            // a human other than the PR author applied it (#2082) — the lane bot has write
+            // a human other than the PR author applied it (#2082) — the bot account has write
             // access and could otherwise label its own PR past the gate. The labeller is the
             // actor of the most recent `labeled` event for the label (the events list is
             // oldest first, so a bot re-apply after a human's supersedes it). No verified
@@ -74,7 +74,7 @@ jobs:
               const login = (labeller && labeller.login) || '';
               if (!refused && !login) {
                 refused = 'no labeled event names who applied it';
-              } else if (!refused && (labeller.type !== 'User' || login.toLowerCase() === laneBot)) {
+              } else if (!refused && (labeller.type !== 'User' || login.toLowerCase() === botLogin)) {
                 refused = `applied by bot account ${login}`;
               } else if (!refused && login.toLowerCase() === author.toLowerCase()) {
                 refused = `applied by the PR author ${login}`;
@@ -90,7 +90,7 @@ jobs:
             // own or as the title's last token (the squash commit title, matching the
             // commit-msg convention in .pre-commit-config.yaml, #329). Anywhere else it
             // is prose about the marker, not the directive (#1967).
-            if (!isLaneBot && (/^\s*\[no-issue\]\s*$/im.test(body) || /(?:^|\s)\[no-issue\]\s*$/i.test(title))) {
+            if (!isBotAccount && (/^\s*\[no-issue\]\s*$/im.test(body) || /(?:^|\s)\[no-issue\]\s*$/i.test(title))) {
               bypass('[no-issue]', 'fix-inline drive-by per #428.');
               return;
             }
@@ -99,7 +99,7 @@ jobs:
             // bypasses the requirement. Refactors are usually structural cleanup with
             // no parent feature/bug issue; the [no-issue] marker is redundant paperwork
             // for this class. Same posture as #428 but auto-detected from title prefix.
-            if (!isLaneBot && /^refactor(\([^)]*\))?:/i.test(title)) {
+            if (!isBotAccount && /^refactor(\([^)]*\))?:/i.test(title)) {
               bypass('refactor: title prefix', 'structural cleanup without a parent issue.');
               return;
             }
@@ -194,7 +194,7 @@ jobs:
               core.setFailed(errors.join('\n'));
               return;
             }
-            if (links.size === 0 && isLaneBot) {
+            if (links.size === 0 && isBotAccount) {
               core.setFailed(`require-linked-issue: ${author.toLowerCase()} PRs get no [no-issue] or refactor: bypass (D14, #2055); link an issue with "Closes #N" or "Refs #N".`);
               return;
             }
@@ -266,10 +266,10 @@ jobs:
   # Trust model: the protected-path list (`config/`) comes from the PR's *base* branch, so a
   # PR cannot shorten it. The classifier comes from the jarvis commit pinned below, and the
   # pin is chosen by the PR's own copy of this file: a PR that edits the pin runs the new pin
-  # on itself. What constrains the pin is the guard in tests/ci/test_lane_distribution_guard.py
+  # on itself. What constrains the pin is the guard in tests/ci/test_jarvis_pin_guard.py
   # (one 40-hex SHA, an ancestor of origin/main). `.github/**` has no HIGH floor since #2200
   # (only `guarded` paths do), and a HIGH hold never binds an admin author anyway; see
-  # docs/reference/lane-host-setup.md -> *Residual*. The PR is read through the API as data.
+  # docs/reference/pinned-actions.md -> *Residual*. The PR is read through the API as data.
   # Not pull_request_target (D11/D11b).
   risk-tier:
     runs-on: ubuntu-latest
@@ -285,7 +285,7 @@ jobs:
       cancel-in-progress: true
     # The classifier runs from jarvis at the pinned commit (D7), never from this
     # repo's base checkout; the action reads only `config/` from the base. Same
-    # SHA as the lane callers. Pin-bump procedure: docs/reference/lane-host-setup.md.
+    # SHA as the other pinned callers. Pin-bump procedure: docs/reference/pinned-actions.md.
     steps:
       - uses: Osasuwu/jarvis/.github/actions/risk-tier@98e1924f04b52418cdfcdf2c16f64dde825a96b6
         with:

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "jarvis-agent"
 version = "0.5.0"
-description = "Jarvis — universal personal AI agent built on Claude Code + MCP"
+description = "Jarvis — single-principal AI agent for software work, built on Claude Code"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -20,25 +20,16 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
 ]
-# Every dependency below carries an explicit upper bound (next major, or <1
-# while still pre-1.0) — #1296, precedent: the 2026-07-28 mcp 2.0 outage
-# (#1292/#1294) where an unbounded `mcp>=1.0.0` turned every CI run red the
-# instant a breaking major shipped, with no PR/merge needed to trigger it.
-# Bounds are lifted by Dependabot's weekly constraint-bump PRs (already
-# configured for this file in .github/dependabot.yml) once that PR's own CI
-# run proves the new major resolves cleanly — not by hand ahead of time.
-# tests/ci/test_dependency_bounds_guard.py fails closed if a bare `>=`-only
-# spec is reintroduced here.
-dependencies = [
-  "python-dotenv>=1.2.4,<2",
-]
+# Every dependency carries an explicit upper bound (next major, or <1 while
+# still pre-1.0): an unbounded spec turns CI red the moment a breaking major
+# ships. Dependabot's weekly constraint-bump PRs lift a bound once their own CI
+# proves the new major resolves. tests/ci/test_dependency_bounds_guard.py fails
+# closed on a bare `>=`-only spec.
+dependencies = []
 
 [project.optional-dependencies]
 # agents/ package: the plan-review pipeline (plan_lock/plan_classifier/
 # plan_review_config/critic_verdict/plan_assumptions/implement_plan_gate).
-# The reactive-core agent stack (orchestrator/wake_driver/task_dispatch/
-# sandcastle/Ollama+Supabase bridges) that motivated psycopg/ollama/supabase/
-# httpx/psutil/apprise was demolished in #1802.
 agents = [
   # config-file parsing for agents/plan_review_config.py.
   "pyyaml>=6.0.3,<7",
@@ -50,7 +41,6 @@ full = [
 # Development
 dev = [
   "pytest>=9.2.0,<10",
-  "pytest-asyncio>=1.4.1.post1,<2",
   "ruff>=0.17.4,<1",
 ]
 
@@ -65,28 +55,18 @@ Issues = "https://github.com/Osasuwu/jarvis/issues"
 exclude-newer = "7 days"
 
 [tool.setuptools]
-# `agents/` package (the plan-review pipeline) lives at repo root, not under
-# `src/` (now empty — its former contents were retired in #1801/#1802).
-# Explicit declaration so `pip install -e ".[agents]"` installs it correctly,
-# rather than silently skipping it.
+# The `agents/` package (the plan-review pipeline) lives at the repo root.
+# Declared explicitly so `pip install -e ".[agents]"` installs it.
 package-dir = {"agents" = "agents"}
 packages = ["agents"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", ".", "tests/_support"]
-asyncio_mode = "auto"
-# Pin prepend import mode (today's pytest default) explicitly. tests/ has no
-# __init__.py (only its domain subdirs do), so prepend inserts tests/ onto
-# sys.path and every test imports the root `conftest` as a top-level module
-# (`from conftest import FakeRunner`, #980) regardless of which subdir it lives
-# in. Shared test doubles moved out of the collected tree into tests/_support/
-# (renamed off the `test_` prefix so they are not themselves collected) and are
-# imported by bare name via the pythonpath entry above:
-#   `from supabase_stubs import FakeClient`  (was test_utils, #980)
-#   `from record_decision_doubles import make_client`  (was test_record_decision_helpers)
-# If pytest ever changes its default to importlib, this keeps those imports
-# working. (#978 round-3 MINOR 6; #980; #868.)
+pythonpath = ["."]
+# Pin prepend import mode (today's pytest default) explicitly: tests/ has no
+# __init__.py (only its subdirs do), so prepend puts tests/ on sys.path and the
+# root conftest.py's sys.path setup reaches every subdir. Keeps working if
+# pytest's default ever moves to importlib.
 addopts = "--import-mode=prepend"
 
 [tool.ruff]
@@ -94,14 +74,11 @@ line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-# Layer A of the #1816 code gate: lint group 1 only (deterministic,
-# exit-code-only, zero PR comments). Groups 2-4 (BLE001/S110/SIM105, E501,
-# S603/S607) are follow-up cleanup slices — see #1816's issue body.
+# Deterministic, exit-code-only lint (the `ruff` required check). Wider rule
+# groups (BLE001/S110/SIM105, E501, S603/S607) are not enabled yet (#1816).
 select = ["F", "B", "E722"]
 
 [tool.ruff.format]
-# Ruff 0.16 formats Python blocks inside markdown; 0.14 did not. Prose docs
-# and SKILL.md files carry illustrative snippets that are deliberately
-# elided or abbreviated, so reformatting them is churn at best and
-# misleading at worst. Keep the formatter to actual source (#1909).
+# Ruff formats Python blocks inside markdown. Prose docs carry deliberately
+# elided snippets, so the formatter stays on actual source (#1909).
 exclude = ["*.md"]

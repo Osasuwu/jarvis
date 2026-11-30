@@ -2,10 +2,8 @@
 parser that rejects malformed plans (issue #1685), and the ``publish``
 command that writes a locked plan into an issue body (#2008).
 
-Consumers: interactive ``/implement`` and the AFK lane publish through
-``python -m agents.plan_lock publish``; lane intake
-(``.github/scripts/lane_intake.py``) admits an ``afk:2-plan`` issue only
-when :func:`verify_lock` passes.
+Consumers: ``/implement`` publishes through ``python -m agents.plan_lock
+publish``, which re-reads the body and requires :func:`verify_lock`.
 
 Canonicalization: CRLF -> LF, then strip trailing whitespace from every
 line, so a digest is stable across line-ending and trailing-whitespace
@@ -48,8 +46,7 @@ class ParsedPlan:
 
 
 # Public: the heading/next-heading section-scoping recipe consumed by
-# `## Plan` section replacement logic (formerly agents.plan_section,
-# demolished with reactive-core in #1802).
+# `## Plan` section replacement logic.
 HEADING_RE = re.compile(r"^##\s*Plan\s*$", re.MULTILINE)
 # A level-1 or level-2 heading ends the section; deeper headings inside it
 # are malformed (``sub_heading``), not a boundary.
@@ -170,7 +167,7 @@ def verify_lock(text: str) -> bool:
     """Verify a ``## Plan`` section's declared ``lock:`` value (#1687).
 
     True iff the declared lock equals :func:`compute_lock` for the same
-    text. Every consumer (lane intake, :func:`publish`'s round trip) verifies
+    text. Every consumer (:func:`publish`'s round trip included) verifies
     through this function.
 
     Propagates :class:`MalformedPlanError` from :func:`parse_plan` — a
@@ -253,8 +250,7 @@ def _fetch_body(issue: str, repo: str | None) -> str:
 def publish(issue: str, plan_text: str, *, repo: str | None = None) -> str:
     """Write ``plan_text`` into ``issue``'s body as a locked ``## Plan``; return the lock.
 
-    The one publish path for interactive ``/implement`` and the AFK lane
-    (D5, #2008). Replaces the body's existing ``## Plan`` or appends one,
+    The one publish path for ``/implement`` (D5, #2008). Replaces the body's existing ``## Plan`` or appends one,
     writes the body back, then re-fetches it and requires :func:`verify_lock`
     and the published lock to hold on what GitHub stored. Never touches
     labels or comments — ``agent:dispatch`` is applied separately and last.

@@ -56,7 +56,7 @@ def prod_areas_from_paths(paths: tuple[str, ...], areas: dict[str, tuple[str, ..
     counts the first area of each of its `forms`, so resolving adds an area
     and never moves the path out of the one its spelling names (#2145).
     Shared by every caller that derives `prod_areas` from a path list (a real
-    diff, or the interactive lane's estimate) — one implementation, not a
+    diff, or `/implement`'s estimate) — one implementation, not a
     copy per caller.
     """
     hit = set()
@@ -158,8 +158,8 @@ def classify(config: PlanReviewConfig, change: ChangeSet) -> int:
 def label_for(cls: int) -> str | None:
     """Map a :func:`classify` ordinal to its board label (#1707).
 
-    Class 1 is positive, not labelless: lane intake refuses an issue carrying
-    neither ``afk:1-auto`` nor ``afk:2-plan`` (D6, #2038).
+    Class 1 is positive, not labelless: an issue carries exactly one class
+    label (D6, #2038).
     """
     return {1: "afk:1-auto", 2: "afk:2-plan", 3: "afk:3-human"}.get(cls)
 
@@ -170,8 +170,7 @@ def classify_task_row(config: PlanReviewConfig, row: dict[str, Any]) -> int:
     The entry point for a caller holding a ``task_queue``-shaped dict rather
     than a :class:`ChangeSet` — today `agents/implement_plan_gate.py`
     (`evaluate_trigger`); `risk_tier.classifier_tier` calls :func:`classify`
-    directly. Same ``scope_files`` key convention as the reactive-core modules
-    this classified for before they were demolished in #1802. Callers never
+    directly. Callers never
     re-derive the threshold conditions themselves; they read a task row and
     call this function.
     Missing fields default to the least-alarming values rather than

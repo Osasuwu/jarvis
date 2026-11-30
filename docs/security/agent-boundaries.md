@@ -1,41 +1,37 @@
 # Agent Sandbox Boundaries
 
-Date: 2026-04-15 (revised 2026-04-23 for Federation & Delegation Phase 0 — #341; revised 2026-04-26 for principal-aware permissions — #426; isatty fallback removed in #429)
-Scope: Permission rules for **all principals** running Claude — interactive principal (`live`), autonomous loop, subagent, and a supervised session launched by another.
+Last revised: 2026-11-30
+Scope: Permission rules for **all principals** running Claude — interactive principal (`live`), unattended run, subagent or worker session, and a supervised session launched by another.
 
-## Principal model (#426, #429)
+## Principal model
 
-Permissions depend on **who is running Claude**. Four principals — detection formerly lived in `scripts/principal.py`, retired in #1800 along with the rest of the custom install/harness scaffolding; the principal model below stays as documented intent, not a currently-enforced code path:
+Permissions depend on **who is running Claude**. The model below is stated intent: no code detects
+the principal today, and the only rows enforced in code are the T2 file rows (see below).
 
-| Principal | Signal | Trust |
+| Principal | Who | Trust |
 |---|---|---|
-| `live` | Default when no `JARVIS_PRINCIPAL` and no headless env | Highest — principal watches, can correct in seconds |
-| `autonomous` | `JARVIS_PRINCIPAL=autonomous` (set by scheduler/cron launchers) **or** `CLAUDE_CODE_NON_INTERACTIVE`/`CLAUDE_CODE_HEADLESS` | Low — corrections take hours |
-| `subagent` | `JARVIS_PRINCIPAL=subagent` (auto-injection in /delegate is future work) | Medium — isolated worktree, parent reviews diff |
-| `supervised` | `JARVIS_PRINCIPAL=supervised` (no launcher sets it today; reserved for a session launched under a supervisor's grant) | Delegated — permissions ⊆ supervisor's grant |
-
-Detection chain (#429):
-1. Explicit env `JARVIS_PRINCIPAL` — primary
-2. Claude Code headless env vars → `autonomous`
-3. Default → `live`
-
-**Contract for autonomous entry points**: launchers that run Claude headless (the reactive-core executor, any cron/task wrapper) MUST set `JARVIS_PRINCIPAL` explicitly. The resident scheduler service that formerly demonstrated this via NSSM `AppEnvironmentExtra=JARVIS_PRINCIPAL=autonomous` was retired in #743 (replaced by the event-driven `agents/wake_driver.py`); when wake_driver gets a service launcher it carries the same contract. wake_driver itself owns no decisions and spawns nothing directly — the executor that spawns `claude -p` is the headless launcher bound by this rule.
-
-The earlier "default-safe to autonomous" design (#426) was reverted in #429 because hook subprocesses always have piped stdin, so an `isatty()` fallback would mis-classify every interactive session as autonomous. Today's autonomous launchers explicitly set the env; future ones must do the same.
+| `live` | An interactive session the principal is watching | Highest — principal watches, can correct in seconds |
+| `autonomous` | An unattended run (a scheduled task, the scheduled CI fixer) | Low — corrections take hours |
+| `subagent` | A subagent or `/orchestrate` worker session in its own worktree | Medium — isolated worktree, parent reviews diff |
+| `supervised` | A session launched under a supervisor's grant (no launcher does this today) | Delegated — permissions ⊆ supervisor's grant |
 
 ### Permission matrix (action × principal)
 
-Action tier model: T0 = auto, T1 = owner queue, T2 = blocked. It was shared with `agents/safety.py` (`AUTO` / `OWNER_QUEUE` / `BLOCKED`), which was demolished with reactive-core in #1802; the tiers stay as the intent of the matrix below, not as code.
+Action tier model: T0 = auto, T1 = owner queue, T2 = blocked.
 
 | Action ↓ × Principal → | **live** | **autonomous** | **subagent** | **supervised** |
 |---|---|---|---|---|
-| **T0** narrow GitHub labels (`priority:*`, `area:*`, `needs-*`, `status:ready`); status updates; memory_store with `tag=auto-generated`; comment own PR; close issue with evidence; open jarvis tracking issue | ✅ act | ✅ act | ✅ act | ✅ act |
-| **T1** code edit own repo; open PR; merge LOW-risk own PR per skill policy; `/implement` work; workflow files; drive-by fixes | ✅ act | ⚠️ no autonomous T1 route; work is handed to an `/orchestrate` session *(the AFK lane is frozen)* | ✅ in worktree, no merge | ✅ within the supervisor's grant |
-| **T2-canonical** repo-side sources of truth — see "Repo-level" table below | ⚠️ harness asks (hook exits 0) | ❌ block | ❌ block, escalate to `/implement` | ❌ block |
-| **T2-mirror** `~/.claude/*` files kept in sync by hand from this repo — see "User-level" table below | ❌ block (edit the repo source, then copy by hand) | ❌ block | ❌ block | ❌ block |
+| **T0** narrow GitHub labels (`priority:*`, `area:*`, `needs-*`, `status:ready`); status updates; write memory files; comment own PR; close issue with evidence; open jarvis tracking issue | ✅ act | ✅ act | ✅ act | ✅ act |
+| **T1** code edit own repo; open PR; merge LOW-risk own PR per skill policy; `/implement` work; workflow files; drive-by fixes | ✅ act | ⚠️ only the scheduled CI fixer, within `docs/reference/scheduled-ci-fixer-prompt.md`, and it never merges; other T1 work goes to an `/orchestrate` session | ✅ in worktree, no merge | ✅ within the supervisor's grant |
+| **T2-canonical** repo-side sources of truth — see "Repo-level" table below | ❌ block (edit outside Claude's file tools, through a PR) | ❌ block | ❌ block, escalate to `/implement` | ❌ block |
+| **T2-mirror** user-level files under `~/.claude/` — see "User-level" table below | ❌ block (edit the source in its git clone) | ❌ block | ❌ block | ❌ block |
 | **T2-secret** `.env*` values; force push to main/master; impersonation; outbound to other humans (PR comments to others, Telegram, email) | ❌ always block | ❌ block | ❌ block | ❌ block |
 
-Currently enforced in code: only **T2** rows, via `.claude/hooks/protected-files.py` — a standalone, non-principal-aware, fail-closed successor to the retired `scripts/protected-files.py` (#1800). T1 routing is not code: T1 work is principal-driven through `/implement`, and unattended T1 work goes through `/orchestrate`, where an interactive session hands issues to subagent workers that run `/implement`. The AFK lane (`agent-dispatch.yml`) is frozen (`docs/decisions/2026-Q4.md`, 2026-10-17).
+Enforced in code: only the T2-canonical and T2-mirror rows, via `.claude/hooks/protected-files.py`,
+which blocks every principal alike. T2-secret rests on the controls listed in `threat-model.md`.
+T1 routing is not code: T1 work is principal-driven through `/implement`, and unattended T1 work
+goes through `/orchestrate`, where an interactive session hands issues to worker sessions that run
+`/implement`.
 
 ## Protected Files
 
@@ -43,7 +39,7 @@ This table is the **single source of truth** — skills reference it rather than
 
 ### Policy
 
-All code changes go through PRs with CI + code review — that is the primary safety gate. File-level blocking is reserved for the narrow surface where a subagent edit could leak secrets into git history *before* review sees it (i.e. weakening the scanners themselves), plus the enforcement scripts themselves (a non-live principal that can modify them can bypass the rest). Repo-level copies of everything else — `config/SOUL.md`, `CLAUDE.md` — may be edited in feature branches; the review process rejects anything wrong. Note: user-level mirrors under `~/.claude/` are still blocked for all principals (no PR process there; see "User-level" table below).
+All code changes go through PRs with CI + code review — that is the primary safety gate. File-level blocking is reserved for the narrow surface where a subagent edit could leak secrets into git history *before* review sees it (i.e. weakening secret scanning). The scanner hooks themselves (`.claude/hooks/secret-scanner.py`, `.claude/hooks/protected-files.py`) are not on the list: a change to them is caught only by PR review. Repo-level sources of everything else — `config/SOUL.md`, `AGENTS.md` — may be edited in feature branches; the review process rejects anything wrong. User-level files under `~/.claude/` are blocked for all principals (no PR process there; see "User-level" table below).
 
 Redrobot follows the same policy: no file-level protection; CI + PR review is sufficient.
 
@@ -53,21 +49,23 @@ Redrobot follows the same policy: no file-level protection; CI + PR review is su
 |------|-----|
 | `.gitleaks.toml` | Secret scanning config — weakening this allows secrets into git history before review |
 | `.pre-commit-config.yaml` | Pre-commit hooks — same class as .gitleaks.toml |
-| `scripts/secret-scanner.py` | The scanner itself — same blast radius |
 
-### User-level (kept under `~/.claude/` in sync by hand — no installer, per #1800)
+### User-level (under `~/.claude/`)
 
-Editing these changes behaviour for **every Claude Code session on the device**, across all projects — strictly broader blast radius than the repo-level copies.
+Editing these changes behaviour for **every Claude Code session on the device**, across all projects — strictly broader blast radius than the repo-level files.
 
 | File | Why |
 |------|-----|
-| `~/.claude/settings.json` | User-level hooks — run in every session on this device |
-| `~/.claude/SOUL.md` | User-level identity — loaded via a **bare, line-start** `@SOUL.md` import in `~/.claude/CLAUDE.md` (#1328; the import only actually resolved from #1426 — before that it sat mid-prose and delivered nothing) |
-| `~/.claude/skills/*/SKILL.md` | User-level skill definitions — available in every project |
+| `~/.claude/settings.json` | User-level hooks and permissions — apply in every session on this device |
+| `~/.claude/SOUL.md` | On the hook's list; the current layout loads `SOUL.md` from the plugin checkout instead (below) |
+| `~/.claude/skills/*/SKILL.md` | On the hook's list; the current layout loads skills from the plugin checkout instead (below) |
 
-The source of truth for these files lives outside `~/.claude/`: `config/SOUL.md` is the template in this repo; user-level skills and the reference `settings.json` live in the operator's private dotfiles repo (#1923). `~/.claude/skills` is a directory junction into that repo's clone and `settings.json` is copied by hand. There is no installer — edit through the clone's own path and commit there; the hook blocks the `~/.claude/` path so edits land where git tracks them.
+User-level `CLAUDE.md`, `SOUL.md` and skills are loaded from the `jarvis-private` plugin's
+marketplace checkout, which `~/.claude/CLAUDE.md` imports; they are edited in a clone of
+`jarvis-private` and pushed, never in the checkout. The reference `settings.json` also lives in
+`jarvis-private` and is copied to each device by hand.
 
-Enforced via PreToolUse hook: `.claude/hooks/protected-files.py` (covers both surfaces; user-level paths anchored to `Path.home() / ".claude"` or `$JARVIS_CLAUDE_HOME` override). Unlike the retired `scripts/protected-files.py` (#426's principal-aware bypass for the `live` principal), this standalone successor always blocks — it carries no principal-detection seam, so both canonical and mirror files block for every principal (#1800).
+Enforced via PreToolUse hook: `.claude/hooks/protected-files.py` (covers both tables; user-level paths anchored to `Path.home() / ".claude"` or the `$JARVIS_CLAUDE_HOME` override). It has no principal detection, so both tables block for every principal.
 
 ## Branch Rules
 
@@ -77,9 +75,10 @@ Enforced via PreToolUse hook: `.claude/hooks/protected-files.py` (covers both su
 
 ## Memory Rules
 
-- Agents CAN: store project/decision memories, record outcomes
-- Agents CANNOT: delete memories without principal confirmation (soft delete provides safety net)
-- Secret scanner blocks credential values in memory_store
+- Memory is markdown files in the project's memory directory, in a private git store synced across devices
+- Agents CAN: write, curate and prune memory files and append to the decision journal, by the rules in the user-level `CLAUDE.md`
+- A deleted or overwritten memory file is restored from the store's git history
+- The secret scanner blocks credential values in memory files written with Edit/Write in sessions opened in this repo
 
 ## Scope Rules
 

@@ -11,7 +11,7 @@ description: >-
   reference a team repo's copy is diffed against is this file,
   .github/scripts/code_gate_verdict.py and .github/scripts/github_client.py at
   one full commit SHA of the default branch; see
-  docs/reference/lane-host-setup.md.
+  docs/reference/pinned-actions.md.
 
 inputs:
   claude-code-oauth-token:

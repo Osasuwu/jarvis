@@ -97,13 +97,13 @@ most: jarvis neither configures nor reads them back.
 | 51 | irreversible-effects | Reach: replace stored publish tokens with short-lived, workflow-bound trusted publishing | none; jarvis publishes no package | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 52 | irreversible-effects | Reversibility: protect branches and tags against force-push and deletion | Classic protection blocks force-push and deletion on main; `.github/scripts/branch_protection_drift.py` `find_history_drift` reads both back daily, and under the job token confirms them only through a ruleset, which is not applied yet; no tag ruleset (both written out in `docs/reference/github-repo-setup.md`, *Rulesets*) | partial | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 53 | irreversible-effects | Reversibility: keep work in a remote repository, and do not rely on session checkpoints for shell deletes | Prompt only; memory-sync pushes memory at Stop | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
-| 54 | irreversible-effects | Reversibility: keep backups outside the identity's reach, and verify the recovery path | Device clones of each repo; no backup of the Supabase database; no recovery drill | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
-| 55 | irreversible-effects | Reversibility: turn on deletion protection and versioning on the resource | Git history versions the repos; ref deletion protection is row 52; Supabase has neither | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
+| 54 | irreversible-effects | Reversibility: keep backups outside the identity's reach, and verify the recovery path | Device clones of each repo; no recovery drill | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
+| 55 | irreversible-effects | Reversibility: turn on deletion protection and versioning on the resource | Git history versions the repos; ref deletion protection is row 52 | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 56 | irreversible-effects | Approval: ask at the tool call, in a prompt that names the effect | Native permission prompt; merge-push-guard asks on redrobot tier-1 merges | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 57 | irreversible-effects | Approval: deny the irreversible kinds with a hook at the tool-call boundary | merge-push-guard denies default-branch pushes and admin merges; stack-merge-guard denies a `--delete-branch` merge of a stack root; no general destructive-command hook | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 58 | irreversible-effects | Approval: show the plan before the apply, and make a person read it | Plan-review stage (`agents/plan_lock.py`), with no interactive backstop | partial | [#1681](https://github.com/Osasuwu/jarvis/issues/1681) |
 | 59 | irreversible-effects | Approval: require a reviewer on the protected environment that holds the credential | `code-gate-verdict` and `untrusted-review` environments have a branch policy, no required reviewer | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
-| 60 | irreversible-effects | Approval: hold the change behind a required check until a person reads it | `.github/scripts/waiting_human_review.py` (required `waiting-human-review`) and `.github/scripts/risk_tier.py` `evaluate` (HIGH+ red until an admin who is not a `Bot` account or the lane's bot approves the head SHA) | covered | [#2111](https://github.com/Osasuwu/jarvis/issues/2111) |
+| 60 | irreversible-effects | Approval: hold the change behind a required check until a person reads it | `.github/scripts/waiting_human_review.py` (required `waiting-human-review`) and `.github/scripts/risk_tier.py` `evaluate` (HIGH+ red until an admin who is not a `Bot` account or the bot account approves the head SHA) | covered | [#2111](https://github.com/Osasuwu/jarvis/issues/2111) |
 
 ## Accepted gaps
 
@@ -135,7 +135,7 @@ that declines one answers them.
   reviewer is the only reader. The decline stands until the user re-weighs it (2026-11-29 entry
   for #2143 in `docs/decisions/2026-Q4.md`). (3) Cost of the check: a name-similarity test needs a list of popular names and a
   distance threshold, both of which flag legitimate packages with close names, and it adds a
-  network call to a required check. Reopens with a lookalike incident, or when an unattended lane
+  network call to a required check. Reopens with a lookalike incident, or when an unattended run
   starts adding dependencies.
 - **20**: An advisory lookup (OSV `MAL-` entries) on every PR. (1) Incident: none in jarvis;
   weighed anyway as a leaked-secret catastrophe. (2) Cost of a miss: the version has to be older
@@ -143,7 +143,7 @@ that declines one answers them.
   turns `uv sync --locked` red. A lock change is no longer held for a person by its path (row 18,
   since #2200). (3) Cost of the check: a
   network call in a required check that, on an OSV outage, either reddens every PR or passes
-  silently, plus a new workflow to maintain. Reopens when `package.json` gains a dependency (npm
+  silently, plus a new workflow to maintain. Reopens when the repo gains an npm dependency (npm
   gets none of uv's checks), or on an incident. A PR check cannot cover a package an agent
   installs in a session (`pip install`, `uvx`, `npx`); that is the device's boundary (rows 32,
   47).
@@ -169,7 +169,7 @@ that declines one answers them.
   guards' targets, merges and default-branch pushes among them, since for the agent no
   server-side hold backs merge-push-guard up (row 35's entry). (3) Cost of the check: resolving
   `PATH` and hashing binaries on every shell
-  call, on three devices with different paths, re-pinned at every `git` or `gh` update. Reopens
+  call, on every device with its own paths, re-pinned at every `git` or `gh` update. Reopens
   on the first incident.
 - **39**: The closing half reads the parsed field (`closingIssuesReferences`, read over GraphQL
   and re-read twice when an expected issue is missing). The rest stays a text read because GitHub
@@ -196,7 +196,7 @@ that declines one answers them.
   that step. The sessions open the operator's own repos and redrobot, whose `.claude/` settings
   are reviewed in PRs. Reopens when sessions start opening repositories nobody on the team
   reviews (an outside contributor's checkout, a cloned third-party repo).
-- **45**: Managed settings sit outside every repo, on each of the three devices, applied by hand
+- **45**: Managed settings sit outside every repo, on each device, applied by hand
   and with no PR trail, and would bind the operator as well as the agent. What they would lock,
   the hooks' own files, is row 43 (#1076). Reopens when #1076 finds that the agent can rewrite the
   settings that register the hooks and no repo-side guard can stop it.
@@ -204,7 +204,7 @@ that declines one answers them.
   devices run Claude Code. Reopens with row 49.
 - **48**: A container with an egress firewall is a change of working environment, as in row 49:
   every session would move into it, with the tools and credentials it needs. Reopens with row 49,
-  or when an unattended lane runs commands on a device.
+  or when an unattended run executes commands on a device.
 - **49**: The Claude Code sandbox runs on macOS, Linux and WSL2; on native Windows, commands run
   unsandboxed (code.claude.com/docs/en/sandboxing), and jarvis's devices run Claude Code on native
   Windows. Closing the row means moving every session into WSL2, a change of working environment,
@@ -219,12 +219,10 @@ that declines one answers them.
   had in seven months.
 - **54**: Every repo has full clones on the devices, which no GitHub token reaches; the operator
   `gh` token carries `repo` and `workflow` but not `delete_repo` (read 2026-11-16), so it cannot
-  delete a repository. Not covered: the Supabase database (free tier: no backup taken by jarvis,
-  no point-in-time recovery on that plan), and no one has restored from a clone to prove the path.
-  Reopens if Supabase comes to hold state that exists nowhere else and gates work.
+  delete a repository. Not covered: no one has restored from a clone to prove the path. Reopens if
+  jarvis comes to hold state outside git (a database) that exists nowhere else and gates work.
 - **55**: The resources jarvis writes are git repositories: history is the versioning, and ref
   deletion is row 52. Repository deletion needs `delete_repo`, which the token lacks (row 54).
-  Supabase has no deletion protection or versioning on the free tier; same reopening as row 54.
 - **56**: The prompt is the harness's own and names the tool and its input, not the effect; jarvis
   cannot change its text. A jarvis hook that asks would be a second prompt on the same call. The
   cases where the effect matters most are denied outright (row 57) or held server-side (row 52,

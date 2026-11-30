@@ -1,4 +1,4 @@
-"""Interactive `/implement` lane's plan-gate trigger evaluation (#1688).
+"""`/implement`'s plan-gate trigger evaluation (#1688).
 
 Ex-ante half of two-point plan-review classification (decision `d34dd65a`):
 runs off whatever files-to-touch and estimated churn are known before any
@@ -6,7 +6,7 @@ code edit exists. It is best-effort, so it does not need to be exact; the
 ex-post half is the `risk-tier` check on the real diff.
 
 Reuses `agents.plan_classifier.classify_task_row` — the one named policy
-entry point every consumer (interactive lane, drain, container pick) calls
+entry point every consumer calls
 per its own docstring — and `prod_areas_from_paths` for
 deriving `prod_areas` from an estimated file list, with the areas the
 config's `class_2.prod_areas` defines for the repo (#2200). No second

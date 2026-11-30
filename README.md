@@ -1,6 +1,6 @@
 # Jarvis
 
-Personal AI agent built on [Claude Code](https://claude.ai/code) + [MCP](https://modelcontextprotocol.io/).
+Personal AI agent built on [Claude Code](https://claude.ai/code).
 
 > **Jarvis — a personal agent for everything it can reach: work, study, daily life, hobbies.**
 
@@ -8,134 +8,79 @@ Many separate systems connected to one brain: what Jarvis knows about its princi
 rules, and its ability to get a tool it does not have. It grows organically, with no roadmap.
 What is fixed, decided and still an experiment: [`docs/VISION.md`](docs/VISION.md).
 
-## Quick Start
+## Quick start
 
 ```bash
 git clone https://github.com/Osasuwu/jarvis.git
 cd jarvis
 ```
 
-Then follow [`docs/setup.md`](docs/setup.md) for the full walkthrough — Python env,
-`.env` secrets, Supabase schema, MCP registration, plugin install (~15 minutes).
+Then follow [`docs/setup.md`](docs/setup.md): Python env, `~/.claude/` plugin, MCP servers, CI
+secrets.
 
-After setup, open in Claude Code — session context (git, PRs, issues, CI, risks, goals) loads automatically via the SessionStart hook.
+> **Cost of entry:** Claude Code requires a paid Claude.ai plan (Pro, Max, or Team) or Anthropic
+> API billing — there is no free tier.
 
-### Prerequisites
+Prerequisites: Claude Code, Python 3.11+ with [`uv`](https://docs.astral.sh/uv/), the
+[GitHub CLI](https://cli.github.com); Node.js 18+ only for the optional `obsidian` MCP server.
 
-> **Cost of entry:** Claude Code requires a paid Claude.ai plan (Pro, Max, or Team) or Anthropic API billing — there is no free tier. Budget this before cloning.
-
-- [Claude Code](https://claude.ai/code) installed and authenticated
-- Python 3.11+
-- Node.js 18+ (for MCP servers via `npx`)
-- [Supabase](https://supabase.com) account (free tier)
-- [GitHub CLI](https://cli.github.com) (optional, for GitHub MCP)
-
-## Architecture
+## How it fits together
 
 ```
-You (any device)
+You (desktop, laptop, phone via Remote Control)
   |
-  |-- Claude Code CLI / Desktop / Web
-  |     |
-  |     |-- ~/.claude/skills/      12 universal slash commands (user-level, CWD-agnostic)
-  |     |-- ~/.claude/SOUL.md      personality (auto-loaded)
-  |     |-- ~/.claude/settings.json    hooks (SessionStart, PreToolUse, ...)
-  |     |-- ~/.claude/projects/<project>/memory/    native memory (per-machine, file-based)
-  |     |-- MCP servers registered via `claude mcp add --scope user` (github, obsidian, ...)
-  |     |
-  |     |-- jarvis/AGENTS.md       project rules (read natively by Claude Code)
-  |     |-- jarvis/.claude/        project-scoped extras (e.g. /sprint-report)
-  |     |
-  |-- Telegram (via Claude Code Channels, optional)
-
-Supabase DB -- not memory (memory is native/file-based, see below)
-  |-- comm_patterns, credential_registry, audit_log, review_debt, goals, ...
-  |-- (task_queue / events: aspirational shape, no live producer since the
-  |    reactive-core agent stack was demolished in #1802 -- see supabase/schema.sql)
+  |-- Claude Code (CLI / desktop app / web)
+  |     |-- user-level plugin from a private dotfiles repo:
+  |     |     skills, subagents, hooks, CLAUDE.md + SOUL.md (imported by ~/.claude/CLAUDE.md)
+  |     |-- native file-based memory, synced through that private repo
+  |     |-- MCP servers registered per device (github, obsidian)
+  |     |-- this repo: AGENTS.md (rules), CONTEXT.md (domain model), .claude/ (project hooks)
+  |
+  |-- GitHub Actions on this repo: the seven required merge checks, the code reviewer,
+  |   risk-tier, and the pinned actions other repos call
 ```
 
-The custom installer (`install.ps1` / `install.sh` / `scripts/install/installer.py`)
-that used to sync a repo-side config tree into `~/.claude/` was retired in #1800 —
-Claude Code's own hooks, MCP registrations, and settings live at user level
-directly now, not as a build artifact of a repo-side installer. User-level skills
-are not in this repo (#1923): each operator keeps them in their own private dotfiles
-repo; see [`docs/setup.md`](docs/setup.md) for how to wire `~/.claude/` up
-manually (MCP registration, plugin list, skills).
+Most of Jarvis's behaviour — skills such as `/implement`, `/triage`, `/orchestrate`,
+`/research`, `/weekly-release` — lives in the operator's private dotfiles repo, delivered as a
+Claude Code plugin, not here. This repo holds the project rules, the CI gates and their scripts,
+the plan-review grammar (`agents/`), and the scripts the skills call.
 
-**Design principle:** Claude Code native first -- skills, hooks, subagents, and native auto-memory; custom Python is justified on merit (see [`docs/reference/native-first-substrate.md`](docs/reference/native-first-substrate.md)).
+**Design principle:** Claude Code native first — skills, hooks, subagents, native memory; custom
+code is justified on merit ([`docs/reference/native-first-substrate.md`](docs/reference/native-first-substrate.md)).
 
-## What's Working
+## Memory
 
-| Component | Description |
-|-----------|-------------|
-| **Native memory** | File-based, per project, under `~/.claude/projects/<project>/memory/`. No server, no sync. |
-| **Core skills** | `/implement`, `/research`, `/end` (`--quick` for fast exit). |
-| **SOUL.md personality** | Auto-loaded every session via hook. Opinionated, direct, bilingual (RU/EN) |
-| **Goal-aware decisions** | Jarvis knows priorities and pushes back when a task conflicts with active goals |
-| **Dispatch pipeline** | Issue -> `agent:dispatch` label -> `agent-dispatch.yml` caller -> `lane.yml` workflow (`intake` refusal job) -> `claude-code-action` -> PR queued for auto-merge |
-| **Setup guide** | [`docs/setup.md`](docs/setup.md) -- manual walkthrough, validates prerequisites |
+Native and file-based: `MEMORY.md` is the always-loaded index (one line per fact, pointing at a
+topic file), and `decisions.md` is the dated decision journal. There is no memory service and no
+recall tool — reading a file is the recall. A project's memory can live in a git-synced store so
+every device reads the same files.
 
-## Skills
-
-| Skill | Trigger | What it does |
-|-------|---------|-------------|
-| `/implement` | "реализуй #42", "implement #X" | Issue → branch → inline implementation → PR (main session does the work) |
-| `/research` | "research X", "compare A vs B" | Web research with source validation |
-| `/end` | End of session | Behavioral reflection, decision log, memory save, commit. With `--quick`: checkpoint + commit only (~30 sec). |
-
-## Memory System
-
-Memory is native and file-based, per project, under `~/.claude/projects/<project>/memory/`:
-`MEMORY.md` is the always-loaded index (one line per fact, pointing at a topic file), and
-`decisions.md` is the dated decision journal. There is no memory service and no recall tool --
-reading a file is the recall. The old Supabase-backed `mcp-memory` MCP server was retired in
-[#1801](https://github.com/Osasuwu/jarvis/issues/1801) in favor of this (per
-[#1790](https://github.com/Osasuwu/jarvis/issues/1790)); it is per-machine, not synced across
-devices.
-
-Memory types: `user`, `project`, `decision`, `feedback`, `reference`
-
-## Capabilities
-
-There is no fixed capability list. [`docs/VISION.md`](docs/VISION.md) §4 maps each area as
-EXTERNAL, DECIDED, EXPERIMENT or open; live work is in
-[GitHub milestones](https://github.com/Osasuwu/jarvis/milestones).
-
-## Project Structure
+## Repository layout
 
 ```
 jarvis/
-  AGENTS.md              <- agent rules (read natively by Claude Code)
-  config/
-    SOUL.md              <- personality definition
-    repos.conf           <- repos to scan
-  .claude/
-    skills/              <- project-scoped slash commands (sprint-report)
-    agents/              <- plan-review critic panel (planner, critic-goal-fit,
-                            critic-state-fit, critic-tiebreak, coding)
-    settings.json        <- project hooks
-  supabase/
-    schema.sql           <- declarative target shape (goals, comm_patterns,
-                            credential_registry, audit_log, review_debt, ...)
-    migrations/          <- apply-order DDL history
-  docs/                  <- vision, architecture, guides
+  AGENTS.md          <- agent rules (read natively by Claude Code)
+  CONTEXT.md         <- domain model: glossary, architectural shape
+  REVIEW.md          <- the code reviewer's rules
+  config/            <- SOUL.md template, repos.conf, protected-paths.json, plan_review.yaml
+  agents/            <- plan-review grammar and path policy (Python package)
+  scripts/           <- scripts the skills and routines call (weekly release, scheduled CI, ...)
+  .github/           <- workflows, required checks, pinned actions
+  .claude/           <- project hooks (secret scanner, protected files) and plan-review subagents
+  tests/             <- see tests/README.md
+  docs/              <- VISION, setup, reference, decisions, ADRs, security
 ```
 
-## Using on Multiple Devices
+## What's next
 
-1. Clone the repo
-2. Follow [`docs/setup.md`](docs/setup.md)
-3. Open in Claude Code
-4. (Optional) Register scheduled automation (daily briefs, risk radar, etc.) via the scheduled-tasks MCP tools
-
-Memory does **not** sync across devices today — it's native/file-based and per-machine (see [Memory System](#memory-system) above). All config lives in the repo.
+[`docs/VISION.md`](docs/VISION.md) §4 maps each area as EXTERNAL, DECIDED, EXPERIMENT or open;
+live work is in [GitHub milestones](https://github.com/Osasuwu/jarvis/milestones).
 
 ## Contributing
 
-Contributions welcome. See [open issues](https://github.com/Osasuwu/jarvis/issues) and [milestones](https://github.com/Osasuwu/jarvis/milestones) for current priorities.
-
-Issues: [GitHub Issues](https://github.com/Osasuwu/jarvis/issues)
+See [open issues](https://github.com/Osasuwu/jarvis/issues) and
+[milestones](https://github.com/Osasuwu/jarvis/milestones).
 
 ## License
 
-MIT -- see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
