@@ -14,6 +14,16 @@ rejected when the quote is not a substring of that file, so a critic cannot
 invent a constraint and attribute it to a record.
 
 CLI: ``python -m agents.critic_verdict check <verdict.json> [...]`` (#2018).
+
+``check`` judges the panel's files together (#2270). A verdict whose ``critic`` is
+``"tiebreak"`` holds rulings on the objections the two primary critics disputed. A
+tiebreak objection rules on every primary objection whose ``description`` equals its
+own once both are stripped of surrounding whitespace and have ``\\r\\n``/``\\r`` turned
+into ``\\n``; there is no other normalisation and no extra schema field. A primary
+unresolved blocking objection is cleared only when at least one tiebreak objection
+rules on it and every one that does carries a ``resolution``. A blocking tiebreak
+objection always blocks, and a file that is missing, unparseable or schema-invalid
+blocks whatever the tiebreak says.
 """
 
 from __future__ import annotations
@@ -159,8 +169,20 @@ def planner_actor(run_id: str) -> str:
     return f"planner:{run_id}"
 
 
-def check_file(path: str) -> list[str]:
-    """Every reason the verdict file at ``path`` blocks, or ``[]`` when it does not.
+TIEBREAK_CRITIC = "tiebreak"
+
+
+def _ruling_key(description: str) -> str:
+    """How a tiebreak objection is matched to the primary objection it rules on (#2270).
+
+    Both descriptions are stripped of surrounding whitespace and have ``\r\n``/``\r``
+    turned into ``\n``; nothing else is normalised, so a paraphrase matches nothing.
+    """
+    return description.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def _load_verdict(path: str) -> Verdict | str:
+    """The validated verdict at ``path``, or the reason the file blocks on its own.
 
     Fail-closed like ``resolve_verdict(..., retried=True)``: a missing, unparseable or
     schema-invalid file blocks. The file is read as UTF-8 whatever the locale (#2018).
@@ -168,44 +190,89 @@ def check_file(path: str) -> list[str]:
     try:
         text = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
-        return ["missing verdict file"]
+        return "missing verdict file"
     except (OSError, UnicodeDecodeError) as exc:
-        return [f"unreadable verdict file: {exc}"]
+        return f"unreadable verdict file: {exc}"
     try:
         raw = json.loads(text)
     except json.JSONDecodeError as exc:
-        return [f"not valid JSON: {exc}"]
+        return f"not valid JSON: {exc}"
     if not isinstance(raw, dict):
-        return ["verdict is not a JSON object"]
+        return "verdict is not a JSON object"
     try:
-        verdict = validate_verdict(raw)
+        return validate_verdict(raw)
     except InvalidVerdictError as exc:
-        return [f"schema-invalid verdict: {exc}"]
-    return [
-        f"unresolved blocking objection ({verdict.critic}): {o.description}: {o.rationale}"
-        for o in verdict.objections
-        if o.is_unresolved()
-    ]
+        return f"schema-invalid verdict: {exc}"
+
+
+def _unresolved_reason(critic: str, objection: Objection) -> str:
+    return (
+        f"unresolved blocking objection ({critic}): {objection.description}: {objection.rationale}"
+    )
+
+
+def check_file(path: str) -> list[str]:
+    """Every reason the verdict file at ``path`` blocks on its own, or ``[]``.
+
+    Judges the one file, with no tiebreak rulings applied; ``check_files`` judges a panel.
+    """
+    verdict = _load_verdict(path)
+    if isinstance(verdict, str):
+        return [verdict]
+    return [_unresolved_reason(verdict.critic, o) for o in verdict.objections if o.is_unresolved()]
+
+
+def check_files(paths: list[str]) -> list[tuple[str, str]]:
+    """Every ``(file, reason)`` the panel's verdict files block on, in file and objection order.
+
+    Tiebreak rulings (verdicts whose ``critic`` is ``TIEBREAK_CRITIC``) apply across the
+    files: a primary objection is cleared when at least one tiebreak objection matches it
+    by ``_ruling_key`` and every one that does carries a ``resolution``. A tiebreak's own
+    unresolved objections and every file-level reason always block (#2270).
+    """
+    loaded = [(path, _load_verdict(path)) for path in paths]
+
+    resolved_by_ruling: dict[str, bool] = {}
+    for _, verdict in loaded:
+        if isinstance(verdict, Verdict) and verdict.critic == TIEBREAK_CRITIC:
+            for o in verdict.objections:
+                key = _ruling_key(o.description)
+                resolved_by_ruling[key] = resolved_by_ruling.get(key, True) and (
+                    o.resolution is not None
+                )
+    cleared = {key for key, resolved in resolved_by_ruling.items() if resolved}
+
+    findings: list[tuple[str, str]] = []
+    for path, verdict in loaded:
+        if isinstance(verdict, str):
+            findings.append((path, verdict))
+            continue
+        for o in verdict.objections:
+            if not o.is_unresolved():
+                continue
+            if verdict.critic != TIEBREAK_CRITIC and _ruling_key(o.description) in cleared:
+                continue
+            findings.append((path, _unresolved_reason(verdict.critic, o)))
+    return findings
 
 
 def main(argv: list[str] | None = None) -> int:
     """``python -m agents.critic_verdict check <verdict.json> [...]``.
 
-    Exits 0 when no file blocks; otherwise prints ``<file>: <reason>`` per finding on
-    stderr and exits 1.
+    Judges the files as one panel (``check_files``; the tiebreak matching rule is in the
+    module docstring). Exits 0 when nothing blocks; otherwise prints ``<file>: <reason>``
+    per finding on stderr and exits 1.
     """
     parser = argparse.ArgumentParser(prog="python -m agents.critic_verdict")
     sub = parser.add_subparsers(dest="command", required=True)
-    check_cmd = sub.add_parser("check", help="fail when any critic verdict file blocks")
+    check_cmd = sub.add_parser("check", help="fail when the critic verdict files block")
     check_cmd.add_argument("files", nargs="+", help="verdict JSON files")
     args = parser.parse_args(argv)
 
-    blocked = False
-    for path in args.files:
-        for reason in check_file(path):
-            print(f"{path}: {reason}", file=sys.stderr)
-            blocked = True
-    return 1 if blocked else 0
+    findings = check_files(args.files)
+    for path, reason in findings:
+        print(f"{path}: {reason}", file=sys.stderr)
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":
