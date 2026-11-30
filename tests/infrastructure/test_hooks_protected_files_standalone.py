@@ -51,6 +51,25 @@ def test_blocks_mirror_path_with_no_principal_bypass(tmp_path, monkeypatch):
     assert result.returncode == 2, result.stdout + result.stderr
 
 
+def test_shell_command_naming_a_protected_file_asks():
+    """A shell write has no file_path, so the command text is read (#2145)."""
+    commands = {
+        "Bash": "echo x > .gitleaks.toml",
+        "PowerShell": "Set-Content -Path .\\.Pre-Commit-Config.yaml -Value x",
+        "mcp__terminal__run_in_terminal": "sed -i s/a/b/ .gitleaks.toml",
+    }
+    for tool, command in commands.items():
+        result = _run_hook({"tool_name": tool, "tool_input": {"command": command}})
+        assert result.returncode == 0, (tool, result.stdout + result.stderr)
+        decision = json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
+        assert decision == "ask", (tool, decision)
+
+
+def test_shell_command_naming_no_protected_file_passes_silently():
+    result = _run_hook({"tool_name": "PowerShell", "tool_input": {"command": "git status"}})
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 def test_allows_non_protected_path():
     payload = {"tool_input": {"file_path": "src/some_module.py"}}
     result = _run_hook(payload)

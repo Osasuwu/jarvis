@@ -55,11 +55,14 @@ def test_edit_write_matcher_wires_both_scripts():
     raise AssertionError("no Edit|Write|NotebookEdit matcher found in .claude/settings.json")
 
 
-def test_bash_matcher_wires_secret_scanner_only():
+def test_shell_matcher_wires_both_scripts_for_every_shell_tool():
+    """Each tool that runs a shell command reaches both hooks (#2145)."""
     settings = _load_settings()
     for entry in settings["hooks"]["PreToolUse"]:
-        if entry["matcher"] == "Bash":
+        if entry["matcher"] == "Bash|PowerShell|mcp__terminal__run_in_terminal":
             scripts = {_COMMAND_RE.match(h["command"]).group(1) for h in entry["hooks"]}
-            assert scripts == {"secret-scanner.py"}
+            assert scripts == {"secret-scanner.py", "protected-files.py"}
             return
-    raise AssertionError("no Bash matcher found in .claude/settings.json")
+    raise AssertionError(
+        "no Bash|PowerShell|mcp__terminal__run_in_terminal matcher found in .claude/settings.json"
+    )
