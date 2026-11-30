@@ -16,13 +16,6 @@ yarn-error.log*
 .env
 .env.local
 .env.*.local
-.sandcastle/.env
-.sandcastle/runtime/
-.sandcastle/worktrees/
-.sandcastle/hfcache/
-
-# Reactive-core per-task git worktrees (#1390 AC3)
-.reactive/worktrees/
 
 # Logs
 *.log
@@ -44,25 +37,17 @@ Thumbs.DB
 # AGENTS.md read (#1955); see tests/ci/test_context_extraction_guard.py
 CLAUDE.local.md
 
-# env_sync / MCP bootstrap runtime artifacts (#1312)
 .claude/logs/
 .claude/mcp-failures.jsonl
-.claude/mcp-failures.reported.json
 
-# Device-specific config (auto-generated per machine)
+# Per-device config, written by hand (`routine_host` marks the one device that runs routines)
 config/device.json
 
-# Generated self-review reports (runtime artifacts - keep skill definitions)
-reports/self-review-*.md
-
-# Ad-hoc smoke-test / one-shot script artifacts
+# Ad-hoc scratch artifacts
 .tmp/
 .scratch/
-scripts/.smoke-markers/
-scripts/.dispatcher_smoke_state.json
-.smoke-recall-baseline.json
 
-# Legacy Python (may remain locally)
+# Python
 __pycache__/
 *.py[cod]
 .venv/
@@ -71,5 +56,3 @@ __pycache__/
 .ruff_cache/
 htmlcov/
 *.egg-info/
-
-docs/proxy-network-plan.md

@@ -8,13 +8,9 @@ input for scripts/weekly_release_engine.py's assemble_release_body). The pure
 decision core lives in weekly_release_engine.py (#1572); this module only
 does gh/repos.conf I/O.
 
-Deliberately built on the SAME injectable I/O callables as gather_common.py
-(RunGhFn, QuerySupabaseFn, NowFn) and reuses its default gh/Supabase
-implementations rather than introducing a parallel seam — those callables
-were originally defined in status_gather.py and shared via that module
-(#1586) until status_gather.py itself was retired (#1801), at which point
-they moved to gather_common.py. repos.conf is read through a new
-ReadReposConfEntriesFn seam because none of gather_common.py's existing
+Built on the injectable I/O callables of gather_common.py (RunGhFn, NowFn)
+and their default gh implementation. repos.conf is read through its own
+ReadReposConfEntriesFn seam because none of gather_common.py's
 callables expose token data — parse_repos_conf is documented as "must never
 change shape" (#1059) — and repos_conf.py's own docstring names the
 weekly-release skill as the intended consumer of parse_repos_conf_entries.
@@ -34,7 +30,6 @@ from typing import Any, Callable
 from scripts.gather_common import (
     NowFn,
     Provenance,
-    QuerySupabaseFn,
     RunGhFn,
     _default_run_gh,
     resolve_jarvis_home,
@@ -438,7 +433,6 @@ def gather(
     # Injectable I/O callbacks (defaults = real implementations)
     read_repos_conf_entries_fn: ReadReposConfEntriesFn | None = None,
     run_gh_fn: RunGhFn | None = None,
-    query_supabase_fn: QuerySupabaseFn | None = None,
     now_fn: NowFn | None = None,
 ) -> WeeklyReleaseGatherResult:
     """Gather per-repo weekly-release state for every repos.conf entry
@@ -447,7 +441,7 @@ def gather(
     Args:
         jarvis_home: Root path of the jarvis repo. If empty, resolve from
                      $JARVIS_HOME, then `git rev-parse --show-toplevel`,
-                     then CWD (same precedence as status_gather.gather()).
+                     then CWD.
         now: ISO-8601 UTC anchor for compute_window()'s `now` input; empty
              defaults to now_fn()'s current time. Kept as an explicit string
              so callers driving compute_window() off the same instant this
@@ -455,9 +449,6 @@ def gather(
         read_repos_conf_entries_fn: Callable to read repos.conf with tokens
                                      (default: file I/O + parse_repos_conf_entries).
         run_gh_fn: Callable to run repo-scoped gh commands (default: subprocess).
-        query_supabase_fn: Callable for Supabase REST queries (default: httpx).
-                            Unused by this slice's gather logic but accepted
-                            for seam symmetry with status_gather/morning_gather.
         now_fn: Callable returning epoch seconds (default: time.time).
 
     Returns:
@@ -466,7 +457,6 @@ def gather(
     _read_entries = read_repos_conf_entries_fn or _default_read_repos_conf_entries
     _run_gh = run_gh_fn or _default_run_gh
     _now_fn = now_fn or time.time
-    del query_supabase_fn  # seam symmetry only, not used by this slice
 
     gather_start = _now_fn()
     gathered_at = datetime.fromtimestamp(gather_start, tz=timezone.utc).isoformat()
@@ -490,7 +480,7 @@ def gather(
         return result
 
     if not entries:
-        # #1671: mirrors status_gather.py's empty/unreadable handling —
+        # #1671: empty/unreadable handling —
         # distinct from "parsed fine, zero releases=weekly rows" below.
         result.errors.append("repos.conf is empty, unreadable, or not found")
         result.provenance[WeeklyReleaseSourceKind.REPOS_CONF] = Provenance(

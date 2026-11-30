@@ -102,7 +102,7 @@ def forms(path: str) -> tuple[str, ...]:
     `./` dropped) and the resolved path, once each. A reader that widens on a match asks
     whether *any* form matches, and one that relaxes on a match asks whether *every* form does.
     So resolving adds matches and never drops one: on Linux `\\` is a filename character, and
-    `a\\..\\..\\b.sql` under `supabase/` must stay under `supabase/` (#2145, review of #2261)."""
+    `a\\..\\..\\b.sql` under `docs/` must stay under `docs/` (#2145, review of #2261)."""
     folded = path.replace("\\", "/")
     if folded.startswith("./"):
         folded = folded[2:]

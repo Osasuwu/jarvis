@@ -242,12 +242,7 @@ def test_load_protected_paths_real_config_has_both_repos():
     config = load_protected_paths(repo_root / "config" / "protected-paths.json")
     assert "Osasuwu/jarvis" in config
     assert "SergazyNarynov/redrobot" in config
-    # .mcp.json dropped in #1800 — hasn't existed at repo root since
-    # commit b807d3d (MCP registration moved to user level).
-    # mcp-memory/** dropped in #1801 — the directory no longer exists,
-    # the memory stack having been retired along with its Supabase tables.
-    assert "supabase/**" in config["Osasuwu/jarvis"]["guarded"]
-    # CLAUDE.md dropped in #1955 (file deleted); AGENTS.md is the rules file.
+    assert "config/repos.conf" in config["Osasuwu/jarvis"]["guarded"]
     assert "AGENTS.md" in config["Osasuwu/jarvis"]["hitl"]
     assert any(
         p.startswith("redrobot/driver/") for p in config["SergazyNarynov/redrobot"]["guarded"]
@@ -331,24 +326,6 @@ def test_real_config_jarvis_hitl_file_is_class_3():
     assert verdict.cls == 3
     assert verdict.label == "afk:3-human"
     assert verdict.matched_files == ("AGENTS.md",)
-
-
-def test_real_config_jarvis_supabase_path_is_class_2():
-    """supabase/** is a shared surface (consumers outside this repo) —
-    recoverable via a locked plan, not a categorical security boundary.
-    (mcp-memory/** carried the equivalent class-2 guard before #1801 retired
-    the directory; supabase/** is the sole surviving guarded entry for jarvis.)
-    """
-    repo_root = Path(__file__).resolve().parents[2]
-    config = load_protected_paths(repo_root / "config" / "protected-paths.json")
-    verdict = classify_static_paths(
-        ["supabase/schema.sql"],
-        repo="Osasuwu/jarvis",
-        config=config,
-    )
-    assert verdict.cls == 2
-    assert verdict.bucket == "guarded"
-    assert verdict.label == "afk:2-plan"
 
 
 def test_real_config_jarvis_repos_conf_is_class_2():

@@ -2,7 +2,7 @@
 
 The PR body's `Risk:` line is a merge hold: the check goes red on a bad line, floors the tier by
 the diff, and holds a non-admin author's HIGH/CRITICAL until a holder of the releasing role
-(admin, not a Bot account, not the lane's bot) approves the current head (#2088). These tests run the real script against a fake GitHub API and the real workflow
+(admin, not a Bot account, not the bot account) approves the current head (#2088). These tests run the real script against a fake GitHub API and the real workflow
 file; expected values are literals.
 """
 
@@ -33,7 +33,6 @@ def _load(name):
 
 
 risk_tier = _load("risk_tier")
-lane_publish = _load("lane_publish")
 gate = _load("code_gate_verdict")
 
 REPO = "Osasuwu/jarvis"
@@ -282,13 +281,6 @@ def test_every_documented_grammar_row_is_parsed_as_documented():
     assert wrong == []
 
 
-def test_documented_tier_rows_parse_to_the_same_tier_in_the_lenient_lane_parser():
-    one_liners = [(ex, v) for ex, v in _doc_rows() if v in risk_tier.SEVERITY and "\n" not in ex]
-    assert len(one_liners) >= 7
-    wrong = [ex for ex, v in one_liners if lane_publish.parse_risk(ex) != v]
-    assert wrong == []
-
-
 def test_the_unfilled_pr_template_line_is_malformed_not_missing():
     template = (_root / ".github" / "PULL_REQUEST_TEMPLATE.md").read_text(encoding="utf-8")
     assert risk_tier.parse_declared(template) == (None, "malformed")
@@ -351,7 +343,7 @@ def test_a_path_in_a_bucket_other_than_guarded_sets_no_floor(base, path):
 # The real list, read from this checkout: its `guarded` members floor at HIGH, and members of
 # `machinery`, `gate` and `hitl` do not (#2200). Each path's bucket is asserted first, so a
 # path dropped from its bucket fails here instead of passing as LOW for the wrong reason.
-REAL_GUARDED = ["supabase/migrations/x.sql", "config/repos.conf", "REVIEW.md"]
+REAL_GUARDED = ["config/repos.conf", "REVIEW.md"]
 REAL_UNFLOORED = {
     ".gitleaksignore": "machinery",
     "SECURITY.md": "machinery",
@@ -439,15 +431,15 @@ def test_an_empty_or_malformed_host_entry_reads_high_not_low(base, entry, reason
     assert reason in reasons[0]
 
 
-# A host that has not adopted the lane has no protected list: every diff is HIGH and the check
-# output says why and where the fix is (D2, D7; docs/reference/lane-host-setup.md).
+# A host with no protected list: every diff is HIGH and the check
+# output says why and where the fix is (D2, D7; docs/reference/pinned-actions.md).
 def test_a_host_without_a_protected_list_reads_high_with_the_reason(base):
     (base / "config" / "protected-paths.json").unlink()
     assert _computed(base, [_file("scripts/x.py")]) == (
         "HIGH",
         [
             "config/protected-paths.json not found at the base commit: every diff is HIGH "
-            "until the host adds it (D2, docs/reference/lane-host-setup.md)"
+            "until the host adds it (D2, docs/reference/pinned-actions.md)"
         ],
     )
 
@@ -460,7 +452,7 @@ def test_a_host_list_without_an_entry_for_the_repo_reads_high_naming_the_repo(ba
         "HIGH",
         [
             "config/protected-paths.json has no entry for Osasuwu/jarvis at the base commit: "
-            "every diff is HIGH until the host adds it (D2, docs/reference/lane-host-setup.md)"
+            "every diff is HIGH until the host adds it (D2, docs/reference/pinned-actions.md)"
         ],
     )
 
@@ -560,7 +552,7 @@ def test_a_repo_without_configured_areas_reads_high(base):
         "HIGH",
         [
             "plan_review.yaml has no class_2.prod_areas entry for owner/elsewhere: "
-            "fail closed (docs/reference/lane-host-setup.md)"
+            "fail closed (docs/reference/pinned-actions.md)"
         ],
     )
 
@@ -610,7 +602,7 @@ def test_a_comment_only_edit_on_a_protected_path_drops_to_low_and_says_so(base):
         "LOW",
         [f"comment-only exemption: protected path(s) {SCRIPT} changed in comments only"],
     )
-    # `supabase/**` is the guarded bucket here and the classifier's shared surface too.
+    # `supabase/**` is the guarded bucket here.
     guarded = "supabase/functions/f.py"
     assert _with_sources(base, {guarded: (CODE, after)}) == (
         "LOW",
@@ -721,9 +713,9 @@ def test_a_path_in_the_reason_cannot_start_a_workflow_command(base):
         [f"comment-only exemption: protected path(s) {shown} changed in comments only"],
     )
     code = (CODE, CODE.replace(b"return 1", b"return 2"))
-    assert _with_sources(base, {path: code}) == (  # supabase/** is the shared surface too
+    assert _with_sources(base, {path: code}) == (
         "HIGH",
-        [f"guarded path(s): {shown}", "classifier ordinal 2"],
+        [f"guarded path(s): {shown}"],
     )
 
 
@@ -1010,7 +1002,7 @@ def test_an_admin_approval_on_the_current_head_releases_a_high_pr(high):
     ],
     ids=[
         "old head",
-        "the lane's bot",
+        "the bot account",
         "a Bot account",
         "not admin",
         "changes requested later",
@@ -1141,7 +1133,7 @@ def test_an_unreadable_author_permission_counts_as_not_admin(base, permissions):
 @pytest.mark.parametrize(
     "author",
     [("ci-app", "Bot"), ("osasuwu-bot", "User"), ("Osasuwu-Bot", "User")],
-    ids=["a Bot account", "the lane's bot", "the lane's bot, other case"],
+    ids=["a Bot account", "the bot account", "the bot account, other case"],
 )
 def test_an_admin_bot_author_does_not_skip_the_hold(base, author):
     verdict, _ = _authored(base, author, {author[0]: "admin"})
@@ -1175,7 +1167,7 @@ def _main_env(monkeypatch, host):
         "GITHUB_REPOSITORY": REPO,
         "PR_NUMBER": "7",
         "HEAD_SHA": HEAD,
-        "LANE_BOT_LOGIN": "osasuwu-bot",
+        "BOT_LOGIN": "osasuwu-bot",
         "RISK_TIER_HOST_ROOT": str(host),
         "GITHUB_TOKEN": "t0ken",
     }
@@ -1214,14 +1206,14 @@ def test_main_reads_the_protected_list_from_the_host_root(monkeypatch, capsys, t
 
 def test_main_without_a_bot_login_fails_naming_the_variable(monkeypatch, capsys, base):
     _main_env(monkeypatch, base)
-    monkeypatch.setenv("LANE_BOT_LOGIN", "")
+    monkeypatch.setenv("BOT_LOGIN", "")
     api = FakeGitHub(files=[_file("scripts/x.py")])
     with pytest.raises(SystemExit) as exit_info:
         risk_tier.main(make_client=lambda token: api)
     assert exit_info.value.code == 1
     assert capsys.readouterr().out.strip() == (
-        "::error::risk-tier: LANE_BOT_LOGIN is empty; the calling workflow must pass the lane's "
-        "bot login"
+        "::error::risk-tier: BOT_LOGIN is empty; the calling workflow must pass the bot account's "
+        "login"
     )
 
 
@@ -1307,7 +1299,7 @@ def test_the_action_runs_the_classifier_from_its_own_pinned_checkout():
     # `$GITHUB_ACTION_PATH` is the action's repo at the pinned SHA: the host's tree is never run.
     assert step["run"] == 'python "$GITHUB_ACTION_PATH/../../scripts/risk_tier.py"'
     assert step["env"]["RISK_TIER_HOST_ROOT"] == "${{ github.workspace }}/.risk-tier-host"
-    assert step["env"]["LANE_BOT_LOGIN"] == "${{ inputs.bot-login }}"
+    assert step["env"]["BOT_LOGIN"] == "${{ inputs.bot-login }}"
     assert step["env"]["HEAD_SHA"] == "${{ github.event.pull_request.head.sha }}"
     assert step["shell"] == "bash"
 

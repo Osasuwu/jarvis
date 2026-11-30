@@ -486,7 +486,7 @@ def test_the_agents_md_merge_rule_sentence_extracts_exactly_the_seven_checks():
     text = (
         "Merging is gated by seven required CI checks on the default branch: `code-gate` (the code-review verdict),\n"
         "`require-linked-issue`, `pytest`, `gitleaks`, `ruff`, `waiting-human-review`, and `risk-tier` (the PR's `Risk:`\n"
-        "line and diff; a HIGH+ PR whose author lacks the releasing role (admin, not a `Bot` account, not the lane's bot login)\n"
+        "line and diff; a HIGH+ PR whose author lacks the releasing role (admin, not a `Bot` account, not the bot account)\n"
         "stays red until a holder of that role approves the head SHA) — branch-protection enforced, no cooperation needed from you.\n"
     )
     assert _names(text) == [
@@ -640,10 +640,9 @@ def test_the_real_docs_claim_exactly_these_required_checks():
         ("docs/reference/github-repo-setup.md", "risk-tier"),
         ("docs/reference/github-repo-setup.md", "ruff"),
         ("docs/reference/github-repo-setup.md", "waiting-human-review"),
-        ("docs/reference/lane-host-setup.md", "risk-tier"),
-        ("docs/reference/lane-host-setup.md", "risk-tier"),
-        ("docs/reference/lane-host-setup.md", "risk-tier"),
-        ("docs/reference/vendored-plugin-pins.md", "code-gate"),
+        ("docs/reference/pinned-actions.md", "risk-tier"),
+        ("docs/reference/pinned-actions.md", "risk-tier"),
+        ("docs/reference/pinned-actions.md", "risk-tier"),
         ("docs/security/threat-model.md", "pytest"),
     ]
 
@@ -694,10 +693,10 @@ def test_run_fails_on_a_claimed_check_that_is_not_required_live(capsys):
 
 
 def test_run_lists_a_host_scoped_claim_as_info_and_does_not_fail_on_it(capsys):
-    # #2123: lane-host-setup.md says what a host repo should require, not what jarvis requires.
+    # #2123: pinned-actions.md says what a host repo should require, not what jarvis requires.
     live = _live(**{"code-gate": 3969106})
     doc = '<!-- required-checks-binding -->\n```json\n{"code-gate": 3969106}\n```\n'
-    host = "docs/reference/lane-host-setup.md"
+    host = "docs/reference/pinned-actions.md"
     assert drift.run(doc, lambda: live, [(host, 9, "ghost")]) == 0
     out = capsys.readouterr().out
     assert f"info: {host}:9: `ghost` host-scoped, not checked against jarvis's live set" in out

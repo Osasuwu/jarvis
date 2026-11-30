@@ -18,8 +18,8 @@ Case variants and backslash paths are left out here: on main `fnmatch.fnmatch` f
 Windows only, so their recorded answer depended on the OS. `agents/path_policy.py` now pins
 both (case-insensitive, backslashes normalised); its own tests cover them.
 
-Rows that changed with the move, each a drift fix #2067 names: `supabase` (bare) classifier
-1 -> 2; `config/repos.conf` to_tickets none -> guarded and path_tier LOW -> HIGH;
+Rows that changed with the move, each a drift fix #2067 names:
+`config/repos.conf` to_tickets none -> guarded and path_tier LOW -> HIGH;
 `agents/plan_lock.py` and `agents/path_policy.py` path_tier LOW -> HIGH; gate machinery for
 `.github/actions` (bare), `agents/path_policy.py` and `config/protected-paths.json`
 False -> True. Added since: `.github/scripts/github_client.py`, which the verdict job
@@ -67,8 +67,6 @@ EXPECTED = {
     ".pre-commit-config.yaml": (HITL, NONE, "LOW", "LOW", 1, False),
     ".claude/settings.json": (HITL, NONE, "LOW", "LOW", 1, False),
     # jarvis guarded, which is also the plan classifier's shared-surface list
-    "supabase/sub/f.py": (GUARDED, NONE, "HIGH", "LOW", 2, False),
-    "supabase": (GUARDED, NONE, "HIGH", "LOW", 2, False),
     "config/repos.conf": (GUARDED, NONE, "HIGH", "LOW", 2, False),
     # jarvis machinery
     ".github/sub/f.py": (NONE, NONE, "LOW", "LOW", 1, False),

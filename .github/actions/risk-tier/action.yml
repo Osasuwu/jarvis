@@ -6,11 +6,11 @@ description: >-
   the PR's base commit. A host without that file gets HIGH on every diff. The
   CI reviewer's tier raise is read from the host's code-review.yml evidence
   (#2202): the calling job needs `actions: read`; see
-  docs/reference/lane-host-setup.md.
+  docs/reference/pinned-actions.md.
 
 inputs:
   bot-login:
-    description: Login of the lane bot account (D1); its approval never releases a hold.
+    description: Login of the bot account (D1); its approval never releases a hold.
     required: true
 
 runs:
@@ -47,6 +47,6 @@ runs:
         GITHUB_REPOSITORY: ${{ github.repository }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        LANE_BOT_LOGIN: ${{ inputs.bot-login }}
+        BOT_LOGIN: ${{ inputs.bot-login }}
         RISK_TIER_HOST_ROOT: ${{ github.workspace }}/.risk-tier-host
       run: python "$GITHUB_ACTION_PATH/../../scripts/risk_tier.py"

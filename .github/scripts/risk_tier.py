@@ -26,9 +26,9 @@ Verdict, in order:
 3. final tier = max(computed, declared, the CI reviewer's raise from its review evidence,
    #2202); red while the head's code review has not completed. LOW and MEDIUM pass;
 4. HIGH and CRITICAL pass when the live PR's author holds the releasing role: `admin`
-   permission, not a `Bot` account, not the lane's bot (#2088). Every other author's HIGH or
+   permission, not a `Bot` account, not the bot account (#2088). Every other author's HIGH or
    CRITICAL PR passes only with an APPROVED review on the current head SHA from a holder of
-   the releasing role (`admin` permission) who is not a `Bot` account and not the lane's bot.
+   the releasing role (`admin` permission) who is not a `Bot` account and not the bot account.
 
 Stdlib plus `agents.plan_classifier` / `agents.plan_review_config` (PyYAML) and
 `agents.path_policy` (the protected-list reader and its glob dialect, #2067), all read from
@@ -84,7 +84,7 @@ SEVERITY = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 HOLD_TIERS = ("HIGH", "CRITICAL")
 GRAMMAR = "Risk: LOW|MEDIUM|HIGH|CRITICAL — <reason>"
 DOC = ".github/scripts/risk_tier.md"
-HOST_SETUP_DOC = "docs/reference/lane-host-setup.md"
+HOST_SETUP_DOC = "docs/reference/pinned-actions.md"
 EXEMPTION = "comment-only exemption"
 # A Dependabot PR carries upstream release notes, not a Risk line, so its body is not read and
 # its declared tier is fixed (#2059). HIGH: only a releasing-role holder's head-SHA approval
@@ -235,7 +235,7 @@ def path_tier(paths, repo, host_root):
 
     `hitl`, `machinery` and `gate` set no floor (#2200); their paths reach the tier through the
     classifier and test weakening like any other path. A host with no list, or none for this repo, is HIGH on every diff: the reason names the
-    fix (D2, D7), so a host that has not finished enabling the lane reads it in the check.
+    fix (D2, D7), so a host that has not finished its setup reads it in the check.
     """
     tier, reasons, _ = _path_floor(paths, repo, host_root)
     return tier, reasons
@@ -725,11 +725,11 @@ def _make_client(token):
 
 
 def main(make_client=None):
-    bot = os.environ.get("LANE_BOT_LOGIN", "")
+    bot = os.environ.get("BOT_LOGIN", "")
     if not bot:
         print(
-            "::error::risk-tier: LANE_BOT_LOGIN is empty; the calling workflow must pass the "
-            "lane's bot login"
+            "::error::risk-tier: BOT_LOGIN is empty; the calling workflow must pass the "
+            "bot account's login"
         )
         sys.exit(1)
     host_root = os.environ.get("RISK_TIER_HOST_ROOT")

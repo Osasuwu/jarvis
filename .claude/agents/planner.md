@@ -75,19 +75,18 @@ invoking caller should override it with the config value.
 ## Lock line
 
 The lock is a sha256 this role's tools cannot compute, so the **caller**
-(the `/implement` main agent or the AFK lane, which has a shell) adds it
+(the `/implement` main agent, which has a shell) adds it
 after consensus. It writes the returned `## Plan` text to a file and runs
 `python -m agents.plan_lock publish <issue> --plan-file <file> [--repo <owner/name>]`.
 `publish` computes the lock, replaces the issue body's `## Plan` section
 with the locked one, reads the body back and fails unless it verifies. It is
-the single publish path for both lanes.
+the single publish path.
 
 The section's grammar is strict: only `- ` step lines, blank lines and the
 one `lock:` line may sit between `## Plan` and the next `#`/`##` heading.
 Prose, a sub-heading, a second `## Plan` heading or a second `lock:` line
-makes the plan malformed, and `publish` refuses it. Lane intake refuses an
-`afk:2-plan` issue whose plan section is missing, malformed or edited since
-the panel. Return the plan with its steps only.
+makes the plan malformed, and `publish` refuses it. Return the plan with its
+steps only.
 
 ## Tools allowed
 

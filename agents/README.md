@@ -1,12 +1,8 @@
 # agents/
 
 Plan-review pipeline — shared grammar and classification logic for the
-planner/critic subagents (`.claude/agents/planner.md`, `critic-*.md`) and lane
-intake (`.github/scripts/lane_intake.py`).
-
-The reactive-core agent stack (orchestrator, wake_driver, task_dispatch,
-sandcastle, Supabase/Ollama bridges) that used to live in this package was
-demolished in #1802 — see `git log -- agents/` for the retired modules.
+planner/critic subagents (`.claude/agents/planner.md`, `critic-*.md`) and
+`/implement`'s plan gate.
 
 | Module | Role |
 |--------|------|

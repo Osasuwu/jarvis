@@ -1,8 +1,4 @@
-"""Shared I/O types and defaults for status_gather.py and weekly_release_gather.py (#1662).
-
-Extracted out of status_gather.py (#1801) once status_gather.py itself was
-retired — weekly_release_gather.py still depends on these symbols.
-"""
+"""Shared I/O types and defaults for weekly_release_gather.py (#1662)."""
 
 from __future__ import annotations
 
@@ -48,9 +44,6 @@ class Provenance:
 # run_gh(repo, args) -> dict with {stdout, stderr, returncode}
 RunGhFn = Callable[[str, list[str]], dict]
 
-# query_supabase(url, key, table, params) -> list[dict] | None
-QuerySupabaseFn = Callable[[str, str, str, dict], list[dict] | None]
-
 # now_fn() -> float (epoch seconds)
 NowFn = Callable[[], float]
 
@@ -91,9 +84,7 @@ def resolve_jarvis_home(jarvis_home: str = "") -> str:
 
     `git rev-parse` keys off the *current* repo, so a call from another repo
     (e.g. redrobot) would resolve to the wrong toplevel and degrade the
-    gather. `$JARVIS_HOME` pins the jarvis root regardless of CWD. Shared by
-    status_gather.gather() and weekly_release_gather.gather() (#1662 review —
-    the two gathers had drifted into a verbatim-duplicated inline block).
+    gather. `$JARVIS_HOME` pins the jarvis root regardless of CWD (#1662).
     """
     if jarvis_home:
         return jarvis_home

@@ -43,7 +43,7 @@ on:
 # `if` below is evaluated (#2044). A title/body edit that shared the PR's group
 # would cancel the running review and then skip its own job, leaving no evidence
 # and a false-red `code-gate`. So an `edited` event that does not change the base
-# gets a group unique to its own run (`github.run_id`), as lane.yml does (#1936).
+# gets a group unique to its own run (`github.run_id`) (#1936).
 # The condition here and the job `if` must stay in step:
 # tests/ci/test_code_review_concurrency_guard.py.
 concurrency:
@@ -98,8 +98,8 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}
 
       # Pinned by SHA with every other jarvis reference, all on one main commit
-      # (tests/ci/test_lane_distribution_guard.py); bump procedure and drift:
-      # docs/reference/lane-host-setup.md "Bumping the pin".
+      # (tests/ci/test_jarvis_pin_guard.py); bump procedure and drift:
+      # docs/reference/pinned-actions.md "Bumping the pin".
       - name: Review the PR
         uses: Osasuwu/jarvis/.github/actions/code-review@98e1924f04b52418cdfcdf2c16f64dde825a96b6
         with:

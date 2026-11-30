@@ -94,10 +94,12 @@ def test_resolving_dot_dot_never_drops_a_match_the_unresolved_path_had(path, glo
     assert path_policy.matched_paths([path], [glob]) == (path,)
 
 
-def test_a_backslash_dot_dot_spelling_keeps_the_real_gate_and_guarded_verdicts():
+def test_a_backslash_dot_dot_spelling_keeps_the_gate_and_guarded_verdicts():
     policy = path_policy.load_policy(ROOT / "config" / "protected-paths.json")
     gate = policy.classify(REPO, [".github/actions/x\\..\\..\\..\\action.yml"])
-    guarded = policy.classify(REPO, ["supabase/migrations/20261130000000_a\\..\\..\\..\\b.sql"])
+    # jarvis's real `guarded` bucket holds only exact files, so the glob case uses BUCKETS.
+    path = "supabase/migrations/20261130000000_a\\..\\..\\..\\b.sql"
+    guarded = path_policy.classify_buckets([path], BUCKETS)
     assert (gate.gate, gate.machinery, guarded.afk_bucket, guarded.risk_floor) == (
         True,
         True,

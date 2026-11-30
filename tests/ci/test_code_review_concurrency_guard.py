@@ -8,9 +8,8 @@ run is queued, before any job ``if``, so a title or body edit queued a run that
 cancelled the review in flight and then skipped its own job. The cancelled
 review uploaded no evidence and ``code-gate`` failed with evidence-none until
 the next push. ``/implement`` edits the PR body after CI as a matter of course,
-so this was hit on ordinary runs (2026-10-08, 2026-10-13). #1936 was the same
-class in lane.yml; the fix is the same: a run whose job will be skipped gets a
-group unique to its own run.
+so this was hit on ordinary runs (2026-10-08, 2026-10-13). The fix: a run whose
+job will be skipped gets a group unique to its own run.
 
 The invariant pinned here: **a run joins the PR's review group if and only if
 its review job runs**, and a new head still supersedes the review of the old

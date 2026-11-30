@@ -21,7 +21,6 @@ Please include:
 ## Scope
 
 This policy covers:
-- `supabase/` (schema and migrations for the Supabase-backed reactive core)
 - `.github/workflows/` (CI/CD pipelines)
 - Any credential or secret exposure
 - Dependency vulnerabilities

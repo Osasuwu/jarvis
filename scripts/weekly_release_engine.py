@@ -3,8 +3,7 @@
 Everything here is a pure function over plain dicts/dataclasses — no
 network, filesystem, or `gh` calls. The I/O adapter (window collection via
 `gh`, repos.conf traversal, GitHub releases API reads) lives in
-`scripts/weekly_release_gather.py`, mirroring the morning_engine.py /
-morning_gather.py split (#1586).
+`scripts/weekly_release_gather.py` (#1586).
 
 Covers: conventional-commit parsing, release-worthiness, semver
 classification, the fact-anchoring linter, goal-section format selection,
@@ -178,8 +177,7 @@ def format_goal_section(goals: list[dict]) -> str:
 
 # -- Goal-movement derivation (#1669) ------------------------------------------
 
-# `goal_list()` (formerly backed by the `mcp__memory__goal_list` tool,
-# retired in #1801) returns rendered markdown, not structured data - one
+# `goal_list()` returns rendered markdown, not structured data - one
 # `## <title>` block per goal, a `Slug: `<slug>`` line,
 # and a `**Progress (N%):**` checklist whose done items end in a
 # `(YYYY-MM-DD)` completion date. This module has no MCP access (pure core,

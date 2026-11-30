@@ -10,12 +10,13 @@ Pull-only detail for AGENTS.md → *Substrate rule*.
 
 ## Existing justified custom code
 
-`src/risk_radar.py` — the native options were awkward or incomplete for this, so it stays custom
-code on merit. (`mcp-memory/server.py` was a prior entry here; it was retired in #1801 in favor of
-native auto-memory, per #1790.)
+Claude Code has no primitive for a required CI check or a scheduled job that runs without a
+session, so these stay custom code on merit:
 
-## Relaxation history
+- `.github/scripts/` — the merge gates (`risk_tier.py`, `code_gate_verdict.py`,
+  `waiting_human_review.py`) and `pin_drift.py`.
+- `agents/` — the plan-review grammar and path policy the gates and `/implement` share.
+- `scripts/` — what the skills and routines call: the weekly release (`weekly_release_*.py`,
+  `notify_telegram.py`) and the scheduled CI reader and fixer.
 
-The substrate rule was relaxed 2026-05-20 from a prior near-prohibition on custom scripts/services
-to the current merit-based "native-first, not a ban" framing, covering any language — decision
-`d9be0390`.
+The rule is "native-first, not a ban", for any language — decision `d9be0390` (2026-05-20).

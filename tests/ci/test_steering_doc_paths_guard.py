@@ -32,15 +32,8 @@ _SUFFIX_RE = re.compile(r"(#.*|:\d+(-\d+)?)$")
 # Span text → why it may name a path that does not exist.
 DEAD_PATH_ALLOWLIST: dict[str, str] = {
     ".github/workflows/X-guard.yml": "placeholder in the naming-convention rule",
-    "docs/SIGNOFF.md": "lives in jarvis-oss, not this repo",
-    "docs/context/": "historical: folded into AGENTS.md by #1791",
-    "docs/context/glossary-index.md": "historical: deleted by #1418",
-    "docs/reference/mcp-slim-profile.md": "historical: named as deleted",
     "ci-meta.yml": "historical: deleted in #1835",
     "issue-checks.yml": "historical: deleted in #1835",
-    "pr-merged.yml": "historical: deleted in #1796",
-    "project-sync.yml": "historical: deleted in #1835",
-    "event-dispatch.yml": "historical: retired with the severity ladder (#70)",
     "schema-drift-check.yml": "historical: the original WORKFLOW_TEST_OVERRIDES case",
 }
 

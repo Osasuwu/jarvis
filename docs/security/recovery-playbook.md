@@ -14,19 +14,16 @@ git revert <commit-hash>
 
 ## Agent corrupted memory
 
+Memory is markdown files in the git-synced store at `~/.claude/memory-store`; every change is a
+commit, so an overwritten or deleted file comes back from history.
+
 ```bash
-# If memory was overwritten with bad content — soft delete was implemented,
-# but overwrite (store) doesn't create a backup of the old version.
-# Check audit_log for what changed:
-```
+# Find the commits that touched the file
+git -C ~/.claude/memory-store log --oneline -- memory/<owner>/<repo>/<file>.md
 
-```sql
-SELECT * FROM audit_log
-WHERE tool_name = 'memory_store' AND target = '<memory_name>'
-ORDER BY timestamp DESC LIMIT 5;
+# Restore it as it was before the bad commit
+git -C ~/.claude/memory-store checkout <good-commit> -- memory/<owner>/<repo>/<file>.md
 ```
-
-If memory was deleted: use `memory_restore(name=..., project=...)` within 30 days.
 
 ## Agent created bad PR
 
@@ -86,20 +83,4 @@ git merge --abort  # or git rebase --abort
 # Start fresh
 git checkout main && git pull
 git checkout -b feat/<N>-retry
-```
-
-## Supabase data issue
-
-```sql
--- Check recent audit log
-SELECT * FROM audit_log ORDER BY timestamp DESC LIMIT 20;
-
--- Find soft-deleted memories
-SELECT name, project, deleted_at FROM memories WHERE deleted_at IS NOT NULL;
-
--- Restore a specific memory
-UPDATE memories SET deleted_at = NULL WHERE name = '<name>' AND project = '<project>';
-
--- Manual cleanup of old soft-deleted
-SELECT cleanup_soft_deleted_memories(30);
 ```

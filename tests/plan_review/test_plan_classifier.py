@@ -137,7 +137,7 @@ def test_classify_task_row_is_the_named_policy_entry_point() -> None:
     """AC7: one named bundle every consumer calls, not ad-hoc re-derived
     conditions per caller. classify_task_row() reads a task_queue-shaped
     dict (``scope_files`` per the repo's existing convention) instead of
-    each of the three consumers (interactive lane, drain, container pick)
+    each consumer
     hand-rolling ChangeSet construction."""
     row = {
         "scope_files": ["mcp-memory/server.py"],

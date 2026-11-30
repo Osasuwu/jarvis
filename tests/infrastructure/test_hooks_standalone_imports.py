@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent.parent / ".claude" / "hooks"
-HOOK_FILES = ("secret-scanner.py", "protected-files.py", "device-info.py")
+HOOK_FILES = ("secret-scanner.py", "protected-files.py")
 
 _FORBIDDEN_MODULES = ("lib", "lib.harness", "hook_resolver", "hook-resolver", "principal")
 

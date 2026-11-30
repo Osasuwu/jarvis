@@ -56,7 +56,7 @@ def repo(tmp_path, monkeypatch):
     path = tmp_path / "repo"
     path.mkdir()
     _git(path, "init", "-q", "-b", "main")
-    for rel in ("AGENTS.md", "CONTEXT.md", "config/SOUL.md", "docs/architecture.md", TABLE_DOC):
+    for rel in ("AGENTS.md", "CONTEXT.md", "config/SOUL.md", TABLE_DOC):
         (path / rel).parent.mkdir(parents=True, exist_ok=True)
         (path / rel).write_text("placeholder\n", encoding="utf-8")
         _git(path, "add", rel)

@@ -1,4 +1,4 @@
-"""Tests for agents.implement_plan_gate — the interactive `/implement` lane's
+"""Tests for agents.implement_plan_gate — `/implement`'s
 ex-ante plan-gate trigger evaluation (#1688; ordinal vocabulary per #1707).
 
 Reuses agents.plan_classifier.classify_task_row (the one named policy entry
@@ -51,7 +51,7 @@ def test_shared_surface_path_trips_class_2_and_requires_plan():
 
 def test_config_driven_no_hardcoded_threshold():
     """AC6 in spirit: a config change (not a code change) flips the verdict —
-    proves this lane reads agents.plan_classifier's live config, not a copy."""
+    proves the gate reads agents.plan_classifier's live config, not a copy."""
     lowered = PlanReviewConfig(
         class_2=Class2Thresholds(
             shared_surface_globs=_CFG.class_2.shared_surface_globs,

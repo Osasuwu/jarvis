@@ -93,7 +93,7 @@ def _make_client(token):
 def main(make_client=None):
     repo = os.environ["GITHUB_REPOSITORY"]
     number = os.environ["PR_NUMBER"]
-    bot = os.environ.get("LANE_BOT_LOGIN") or DEFAULT_BOT_LOGIN
+    bot = os.environ.get("BOT_LOGIN") or DEFAULT_BOT_LOGIN
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
         event = json.load(fh)
     api = (make_client or _make_client)(os.environ["GITHUB_TOKEN"])

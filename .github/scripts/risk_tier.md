@@ -19,7 +19,7 @@ It runs on `pull_request` (opened, edited, reopened, synchronize) and on `pull_r
      and `gate` buckets set no floor (#2200): their paths reach the tier through test
      weakening and the classifier like any other path. A missing file, or no entry for the
      repo, is HIGH on every diff (D2), with a reason that points at
-     `docs/reference/lane-host-setup.md`;
+     `docs/reference/pinned-actions.md`;
    - **test weakening** — HIGH when the PR removes a test function that no file of the PR
      re-adds, removes a test file, touches a test file GitHub could not diff, or adds
      `pytest.mark.skip`, `skipif`, `xfail`, `pytest.skip(`, `pytest.xfail(`,
@@ -30,7 +30,7 @@ It runs on `pull_request` (opened, edited, reopened, synchronize) and on `pull_r
      whose basename is not in `risk_tier.LOCKFILES`; the area count uses this repo's
      `class_2.prod_areas` entry in `config/plan_review.yaml` (a path in no area adds none). A
      repo with no entry there is HIGH on every diff, with a reason that points at
-     `docs/reference/lane-host-setup.md`.
+     `docs/reference/pinned-actions.md`.
 
    Anything the check cannot read (the protected list, `config/plan_review.yaml`, a files
    listing shorter than the PR's `changed_files`) is HIGH: unreadable never reads as clean.
@@ -71,16 +71,16 @@ It runs on `pull_request` (opened, edited, reopened, synchronize) and on `pull_r
    While the code review of the head has not completed, the check is red, waiting for it.
 4. LOW and MEDIUM → green. HIGH and CRITICAL → green when **the PR's author holds the releasing
    role (admin)** (#2088): the author of the live PR object (`GET pulls/{n}`) is not a `Bot`
-   account, is not `LANE_BOT_LOGIN` (the caller's `bot-login`, compared case-insensitively;
+   account, is not `BOT_LOGIN` (the caller's `bot-login`, compared case-insensitively;
    empty fails the check), and `GET /repos/{repo}/collaborators/{login}/permission` says
    `admin`. The summary still names the tier and its reasons, followed by `<TIER> hold skipped:
    author <login> has admin permission`. An author whose permission cannot be read counts as
    not admin.
 
-   Every other author (the lane's bot, Dependabot, a `write` collaborator) → red until **a holder
-   of the releasing role (admin, not a `Bot` account, not `LANE_BOT_LOGIN`) has an APPROVED review
+   Every other author (the bot account, Dependabot, a `write` collaborator) → red until **a holder
+   of the releasing role (admin, not a `Bot` account, not `BOT_LOGIN`) has an APPROVED review
    on the current head SHA**: the reviewer's latest non-comment review is APPROVED, its
-   `commit_id` is the live head, the reviewer is not a `Bot` account and not `LANE_BOT_LOGIN`,
+   `commit_id` is the live head, the reviewer is not a `Bot` account and not `BOT_LOGIN`,
    and the same permission lookup says `admin`. A new push moves the head, so it re-reds; a
    dismissed or superseded review does not count. A bad `Risk:` line (step 1) stays red for every author, an admin included.
 
@@ -92,7 +92,7 @@ whose author, read from the live PR object of the API (`GET pulls/{n}`), has log
 `dependabot[bot]` **and** type `Bot`, the check does not read the body at all: the declared tier
 is fixed at **HIGH** and the summary says `declared HIGH (fixed: dependabot[bot] PR, body not
 read)`. Steps 2–4 run unchanged. A `Bot` author never qualifies for step 4's admin-author pass,
-so the PR holds until a holder of the releasing role (admin, not a `Bot` account, not the lane's bot)
+so the PR holds until a holder of the releasing role (admin, not a `Bot` account, not the bot account)
 approves its current head.
 
 - The match is on the API's author object, never on PR text. The `[bot]` suffix is reserved for
@@ -114,7 +114,7 @@ script's own checkout: the `.github/actions/risk-tier` composite action's downlo
 the pinned SHA (jarvis included, since #2013 PR2), so a host
 runs a reviewed classifier rather than whatever its own base holds (D7). The PR itself is read
 through the API as data and is never checked out, imported or executed. It is a `pull_request`
-workflow, not `pull_request_target` (D11/D11b). Host setup: `docs/reference/lane-host-setup.md`.
+workflow, not `pull_request_target` (D11/D11b). Host setup: `docs/reference/pinned-actions.md`.
 
 Reconciliation with the classifier's exempt short-circuit (docs-only, its one exempt criterion
 since #2200): the exemption lowers only the classifier ordinal. It never lowers the path floor, so a docs-only
@@ -132,15 +132,13 @@ Risk: LOW|MEDIUM|HIGH|CRITICAL — <reason>
 
 - Up to three spaces of indentation and an optional list marker `- ` or `* ` may precede it. A line indented four spaces or more (or by a tab) is an indented code block and is ignored.
 - `Risk` and the tier are case-insensitive; the tier is read as upper case.
-- The tier may be wrapped in `**` (bold). The *label* may not: `**Risk**:` is malformed. `__x__` bold is
-  not accepted either: the lenient parser in `lane_publish.py` cannot read it.
+- The tier may be wrapped in `**` (bold). The *label* may not: `**Risk**:` is malformed, and
+  `__x__` bold is not accepted.
 - The separator is an em dash (U+2014), an en dash (U+2013), `--` or `-`, with whitespace on both
   sides. The reason after it must be non-empty.
 - Lines inside ``` or ~~~ fences, inside `<!-- -->` comments and in `>` blockquotes are ignored.
 - A line that opens like a Risk line (`Risk:` after the optional marker) but does not match the
   rest is **malformed**, not ignored. Two such lines, well-formed or not, are **duplicate**.
-- The grammar is a subset of the lenient `parse_risk` in `lane_publish.py`: every accepted line
-  parses to the same tier there.
 
 `<br>` stands for a line break in the examples. The test `tests/ci/test_risk_tier.py` runs every
 row against the parser, so the table cannot drift from the code.
@@ -225,8 +223,7 @@ Residuals:
 ## Residual risks
 
 1. **A `pull_request` workflow runs the workflow file of the PR head.** A PR that edits
-   `.github/workflows/pr-body-check.yml` can alter this job. Mitigations: the worker's token
-   carries no `workflow` scope (D1), so the lane cannot push such a change, and fork PRs need a
+   `.github/workflows/pr-body-check.yml` can alter this job. Mitigation: fork PRs need a
    maintainer's approval to run. D11 rejected the alternative (`pull_request_target`) for the
    larger exposure it brings.
 2. **An admin-authored HIGH or CRITICAL PR merges without a second look.** That includes a PR an

@@ -3,12 +3,11 @@
 > Auto-discovered by external LLM tools via llms.txt convention.
 > Pointers only — see the target files for authoritative content.
 
+- [docs/VISION.md](docs/VISION.md): Project frame — what is fixed, decided, experimental or open
 - [AGENTS.md](AGENTS.md): Process rules — development workflow, merge gates, engineering posture, delegation
 - [config/SOUL.md](config/SOUL.md): Agent identity, personality, judgment calibration
 - [CONTEXT.md](CONTEXT.md): Domain glossary, invariants, architectural model
 - [README.md](README.md): Project overview and setup instructions
-- [Design doc](docs/design/jarvis-v2-redesign.md): Architecture, component model, data flow
-- [Research](docs/research/): Exploration notes and design studies (unfinished drafts)
+- [Decisions](docs/decisions/): Dated decision journal
+- [Research](docs/research/): Dated research reports
 - [ADRs](docs/adr/): Architecture Decision Records
-
-Authoritative decision log: native `decisions.md` journal under `~/.claude/projects/<project>/memory/` (machine-local, not in this repo).

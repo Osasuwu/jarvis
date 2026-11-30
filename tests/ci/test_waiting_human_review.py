@@ -163,9 +163,9 @@ def _main_env(monkeypatch, tmp_path, event, bot_login=None):
     monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
     monkeypatch.setenv("PR_NUMBER", "7")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(path))
-    monkeypatch.delenv("LANE_BOT_LOGIN", raising=False)
+    monkeypatch.delenv("BOT_LOGIN", raising=False)
     if bot_login:
-        monkeypatch.setenv("LANE_BOT_LOGIN", bot_login)
+        monkeypatch.setenv("BOT_LOGIN", bot_login)
 
 
 def _run_main(monkeypatch, tmp_path, pr, events, event, post_error=None, bot_login=None):
