@@ -287,6 +287,6 @@ jobs:
     # repo's base checkout; the action reads only `config/` from the base. Same
     # SHA as the other pinned callers. Pin-bump procedure: docs/reference/pinned-actions.md.
     steps:
-      - uses: Osasuwu/jarvis/.github/actions/risk-tier@98e1924f04b52418cdfcdf2c16f64dde825a96b6
+      - uses: Osasuwu/jarvis/.github/actions/risk-tier@e96665e5d0a9067e92fd8e6c68e94738c5a959ea
         with:
           bot-login: osasuwu-bot
