@@ -54,8 +54,9 @@ Routing table, existing justified exceptions, and the relaxation decision:
 ## Unattended runs
 
 Scheduled/unattended runs act only from a pre-approved whitelist of actions — no human is there to catch a bad call or an injection; the
-rest waits for an interactive session. One exception, the scheduled CI fixer (#2226): it may do what the affected repo's rules file lets
-an agent do alone, inside the limits of [`scheduled-ci-fixer-prompt.md`](docs/reference/scheduled-ci-fixer-prompt.md), and never merges.
+rest waits for an interactive session. Two named exceptions. The scheduled CI fixer (#2226) may do what the affected repo's rules file
+lets an agent do alone, inside the limits of [`scheduled-ci-fixer-prompt.md`](docs/reference/scheduled-ci-fixer-prompt.md), and never
+merges. The self-improve loop (#2276) acts only from its whitelist in [`agent-boundaries.md`](docs/security/agent-boundaries.md#self-improve-loop-whitelist).
 
 ## Engineering posture
 
