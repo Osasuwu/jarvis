@@ -93,7 +93,7 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 
 - **AFK class** — how far an issue can go without a human, one label: `afk:1-auto` (an agent can take it end to end), `afk:2-plan` (shared-surface or high-churn: an agent may edit only after a reviewed `## Plan`), `afk:3-human` (human in the loop throughout). Orthogonal to `status:*`. Written by `/to-tickets` and `/triage`; read by `/orchestrate` and `/triage`'s frontier. An issue can be `status:ready` and still not AFK-ready (no AC, unclassified, or `afk:3-human`).
 - **AFK-fit checklist** — the four questions `/to-tickets` applies to each slice at creation to pick its AFK class: (1) do the declared files intersect the protected zones in `config/protected-paths.json` (a `hitl` match ⇒ `afk:3-human`, `guarded` ⇒ `afk:2-plan`); (2) does the slice need session-loaded memory beyond what the AC carry; (3) is there a mid-execution judgment call with no programmatic acceptance test; (4) cross-cutting, multi-repo or external-state side effects. Helper: `scripts/to_tickets_afk_fit.py`; rubric: `/to-tickets` §3a.
-- **Plan review** — `/implement`'s step for an `afk:2-plan` / `afk:3-human` issue: the `planner` agent writes a checkable `## Plan`, the critic panel (goal-fit, state-fit, a tiebreak on disagreement) reviews it, and the plan locks before any edit. Agents: `.claude/agents/`; config: `config/plan_review.yaml`; code: `agents/`. The classifier in `agents/` is also what `risk-tier` runs.
+- **Plan review** — `/implement`'s step for an `afk:2-plan` / `afk:3-human` issue: the jarvis plugin's `jarvis:planner` agent writes a checkable `## Plan`, the critic panel (goal-fit, state-fit, a tiebreak on disagreement) reviews it, and the plan locks before any edit. Agents: jarvis-private `agents/` (the jarvis plugin), which runs a vendored copy of this repo's `agents/` and config; config: `config/plan_review.yaml`; code: `agents/`. The classifier in `agents/` is also what `risk-tier` runs.
 - **needs-human** — label that routes an issue to the human, never an assignee. `/triage`'s frontier lists it as its own bucket; `/orchestrate` does not pick it up.
 
 ### Workflow vocabulary
@@ -166,7 +166,7 @@ jarvis/
 │   ├── protected-paths.json  ← per-repo protected zones (AFK class, risk tier)
 │   ├── plan_review.yaml ← plan-review and classifier config
 │   └── scheduled-ci.conf
-├── .claude/             ← project-scoped: planner/critic agents, secret and protected-file hooks
+├── .claude/             ← project-scoped: secret and protected-file hooks
 ├── .github/
 │   ├── actions/         ← shared actions run at a pinned commit (risk-tier, code-review)
 │   ├── scripts/         ← the gate scripts the workflows run
