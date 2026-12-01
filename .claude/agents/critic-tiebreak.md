@@ -30,6 +30,12 @@ primary critics: no edits, no GitHub writes, no recorded decisions.
 - Every objection you rule on carries either a `resolution` or
   `blocking: true` + `rationale`, same schema as the primary critics
   (`agents.critic_verdict.Objection`).
+- **Copy each disputed objection's `description` exactly as the critic that
+  holds it blocking has it**, not the resolving critic's wording.
+  `python -m agents.critic_verdict check` matches your ruling to the blocking
+  objection by that description (surrounding whitespace and line endings
+  aside, nothing else); a description that differs clears nothing, and the
+  objection keeps blocking.
 - **Citing a decision**: an objection that rests on a locked or rejected
   decision — in the issue body, `decisions.md`, or any other record —
   carries `source_path` (the file you read it in, absolute or repo-relative)
