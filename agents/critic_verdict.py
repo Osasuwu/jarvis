@@ -6,7 +6,8 @@ blocker is malformed input, not a valid disposition (AC6). An absent or
 schema-invalid verdict, after exactly one re-run, is treated as an
 unresolved blocking objection: fail-closed, never fail-open (AC7).
 Consensus requires zero unresolved objections after at most one revision
-cycle (AC8).
+cycle (AC8), counted after the tiebreak rulings below apply, so
+``consensus_reached`` and ``check`` agree on the same panel (#2275).
 
 An objection that cites a locked or rejected decision carries ``source_path``
 and a verbatim ``source_quote`` (#1984); while unresolved, the objection is
@@ -23,7 +24,8 @@ into ``\\n``; there is no other normalisation and no extra schema field. A prima
 unresolved blocking objection is cleared only when at least one tiebreak objection
 rules on it and every one that does carries a ``resolution``. A blocking tiebreak
 objection always blocks, and a file that is missing, unparseable or schema-invalid
-blocks whatever the tiebreak says.
+blocks whatever the tiebreak says, as does a verdict ``resolve_verdict`` forced for a
+critic that never returned (``FORCED_CRITIC``).
 """
 
 from __future__ import annotations
@@ -128,9 +130,13 @@ def validate_verdict(raw: dict) -> Verdict:
     return Verdict(critic=critic, objections=objections)
 
 
+FORCED_CRITIC = "unknown"
+"""The ``critic`` of the verdict ``resolve_verdict`` forces for a critic that never returned."""
+
+
 def _forced_unresolved_verdict(reason: str) -> Verdict:
     return Verdict(
-        critic="unknown",
+        critic=FORCED_CRITIC,
         objections=(
             Objection(
                 description=f"verdict resolution failed: {reason}",
@@ -159,9 +165,18 @@ def resolve_verdict(raw: dict | None, *, retried: bool) -> Verdict | None:
 
 
 def consensus_reached(verdicts: list[Verdict], *, revisions: int) -> bool:
+    """True when no objection blocks after at most one revision.
+
+    Applies the tiebreak rulings the way ``check_files`` does (#2275), so the planner's
+    consensus and ``check`` agree on the same panel: a primary objection a tiebreak
+    resolves stops blocking. A verdict forced for a critic that never returned
+    (``FORCED_CRITIC``) blocks whatever the tiebreak says, as a missing file does in
+    ``check_files``.
+    """
     if revisions > 1:
         return False
-    return not any(v.has_unresolved_blocking() for v in verdicts)
+    cleared = _cleared_by_tiebreak(verdicts)
+    return not any(_still_blocks(v, o, cleared) for v in verdicts for o in v.objections)
 
 
 def planner_actor(run_id: str) -> str:
@@ -179,6 +194,38 @@ def _ruling_key(description: str) -> str:
     turned into ``\n``; nothing else is normalised, so a paraphrase matches nothing.
     """
     return description.replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
+def _cleared_by_tiebreak(verdicts: list[Verdict]) -> set[str]:
+    """The ``_ruling_key``s the tiebreak verdicts resolve (#2270).
+
+    A key is cleared only when every tiebreak objection with that key carries a
+    ``resolution``; one blocking ruling on it keeps it uncleared.
+    """
+    resolved_by_ruling: dict[str, bool] = {}
+    for verdict in verdicts:
+        if verdict.critic == TIEBREAK_CRITIC:
+            for o in verdict.objections:
+                key = _ruling_key(o.description)
+                resolved_by_ruling[key] = resolved_by_ruling.get(key, True) and (
+                    o.resolution is not None
+                )
+    return {key for key, resolved in resolved_by_ruling.items() if resolved}
+
+
+def _still_blocks(verdict: Verdict, objection: Objection, cleared: set[str]) -> bool:
+    """Whether ``objection`` of ``verdict`` blocks once the tiebreak rulings apply.
+
+    An unresolved objection blocks unless its ``_ruling_key`` is in ``cleared``. A
+    tiebreak's own blocking objection always blocks: its key is cleared only when every
+    ruling on it carries a ``resolution``, and it carries none. A forced verdict's
+    (``FORCED_CRITIC``) objection is never cleared.
+    """
+    if not objection.is_unresolved():
+        return False
+    if verdict.critic == FORCED_CRITIC:
+        return True
+    return _ruling_key(objection.description) not in cleared
 
 
 def _load_verdict(path: str) -> Verdict | str:
@@ -231,16 +278,7 @@ def check_files(paths: list[str]) -> list[tuple[str, str]]:
     unresolved objections and every file-level reason always block (#2270).
     """
     loaded = [(path, _load_verdict(path)) for path in paths]
-
-    resolved_by_ruling: dict[str, bool] = {}
-    for _, verdict in loaded:
-        if isinstance(verdict, Verdict) and verdict.critic == TIEBREAK_CRITIC:
-            for o in verdict.objections:
-                key = _ruling_key(o.description)
-                resolved_by_ruling[key] = resolved_by_ruling.get(key, True) and (
-                    o.resolution is not None
-                )
-    cleared = {key for key, resolved in resolved_by_ruling.items() if resolved}
+    cleared = _cleared_by_tiebreak([v for _, v in loaded if isinstance(v, Verdict)])
 
     findings: list[tuple[str, str]] = []
     for path, verdict in loaded:
@@ -248,11 +286,8 @@ def check_files(paths: list[str]) -> list[tuple[str, str]]:
             findings.append((path, verdict))
             continue
         for o in verdict.objections:
-            if not o.is_unresolved():
-                continue
-            if verdict.critic != TIEBREAK_CRITIC and _ruling_key(o.description) in cleared:
-                continue
-            findings.append((path, _unresolved_reason(verdict.critic, o)))
+            if _still_blocks(verdict, o, cleared):
+                findings.append((path, _unresolved_reason(verdict.critic, o)))
     return findings
 
 
