@@ -30,15 +30,17 @@ Action tier model: T0 = auto, T1 = owner queue, T2 = blocked.
 Enforced in code: only the T2-canonical and T2-mirror rows, via `.claude/hooks/protected-files.py`,
 which blocks every principal alike. T2-secret rests on the controls listed in `threat-model.md`.
 T1 routing is not code: T1 work is principal-driven through `/implement`, and unattended T1 work
-goes through `/orchestrate`, where an interactive session hands issues to worker sessions that run
-`/implement`.
+outside the two named exceptions goes through `/orchestrate`, where an interactive session hands
+issues to worker sessions that run `/implement`.
 
 ## Self-improve loop whitelist
 
 The self-improve loop is the weekly routine's registry of members, run unattended. It is the second
-named exception to the unattended-runs rule in `AGENTS.md`, beside the scheduled CI fixer. It takes
-only the allowed actions below and never the forbidden ones. Design, and the meaning of "the guard"
-and "the cap": `docs/decisions/2026-Q4.md`, "2026-11-30 — self-improve loop".
+named exception to the unattended-runs rule in `AGENTS.md`, beside the scheduled CI fixer. On top of
+the T0 row it takes only the allowed actions below, and never the forbidden ones. Outside
+jarvis-private it opens an issue only as the public-safe issue its PR into that repo needs. Design,
+and the meaning of "the guard" and "the cap": `docs/decisions/2026-Q4.md`, "2026-11-30 —
+self-improve loop".
 
 Allowed:
 
