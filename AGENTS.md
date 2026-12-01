@@ -24,10 +24,10 @@ hardcoded on a shared code path.
 - Consolidation PRs cite `Closes #N` for every absorbed issue, not just the umbrella
   ([`docs/reference/pr-issue-linkage.md`](docs/reference/pr-issue-linkage.md)).
 - Trivial/reversible/<30min/own-repo → fix inline, no tracking issue. Architectural, cross-cutting,
-  or user-visible-behavior change → open an issue first
-  ([`docs/reference/dev-process-details.md`](docs/reference/dev-process-details.md)).
+  or user-visible-behavior change → open an issue first ([`docs/reference/dev-process-details.md`](docs/reference/dev-process-details.md)).
 - Milestone naming/closing rules: [`docs/reference/milestone-hygiene.md`](docs/reference/milestone-hygiene.md).
 - Before merging, read `code-gate`; review findings live in the Code Review run's `review-evidence-<attempt>` artifacts (one per run attempt).
+- The plan-review modules `agents/{__init__,critic_verdict,implement_plan_gate,path_policy,plan_assumptions,plan_classifier,plan_lock,plan_review_config}.py`, `config/plan_review.yaml`, `config/protected-paths.json` and `tests/plan_review/**` are vendored into the jarvis plugin: after changing one, re-run `scripts/sync_plan_stage.py` in jarvis-private ([`agents/README.md`](agents/README.md)).
 
 ## Merge rules
 

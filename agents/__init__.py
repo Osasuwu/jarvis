@@ -1,8 +1,8 @@
-"""Jarvis plan-review pipeline — shared grammar for planner/critic subagents.
+"""Jarvis plan-review pipeline — plan-lock grammar, classification and critic verdicts.
 
-The plan-lock grammar and classification logic consumed by
-``.claude/agents/planner.md``, the ``critic-*`` subagents, ``/implement``'s plan
-gate and ``scripts/to_tickets_afk_fit.py``.
+Consumed by ``/implement``'s plan stage through the jarvis plugin's vendored copy
+(jarvis-private ``skills/implement/plan_stage/``), by CI's risk-tier
+(``.github/scripts/risk_tier.py``) and by ``scripts/to_tickets_afk_fit.py``.
 """
 
 __all__ = [
