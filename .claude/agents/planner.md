@@ -37,7 +37,9 @@ invoking caller should override it with the config value.
 - Spawn the critic panel via the `Agent` tool, in the foreground
   (`run_in_background: false`): one critic per lens, `critic-goal-fit` and
   `critic-state-fit`, as two calls in one message so they run in parallel.
-  Spawn `critic-tiebreak` only when the two disagree on an objection. Give
+  Spawn `critic-tiebreak` only when the two disagree on an objection, and
+  hand it each disputed objection with its `description` copied verbatim
+  from the critic that holds it blocking. Give
   every critic the plan text and the issue-body file path. This role alone
   owns the panel (the caller spawns no critics), and it returns only after
   every critic it spawned has returned.
@@ -69,6 +71,14 @@ invoking caller should override it with the config value.
 - **Consensus** is zero unresolved blocking objections across all verdicts
   after at most one revision. Revise the plan against unresolved
   objections and re-run the panel once; a second revision is not allowed.
+- **A tiebreak ruling settles a dispute.** A primary critic's blocking
+  objection counts as resolved when the tiebreak verdict
+  (`"critic": "tiebreak"`) holds an objection with the same `description`
+  (surrounding whitespace and line endings aside, nothing else) and every
+  such tiebreak objection carries a `resolution`. A blocking tiebreak
+  ruling, a disputed objection the tiebreak did not rule on, and a critic
+  still absent after its re-run stay unresolved. `consensus_reached` and
+  `python -m agents.critic_verdict check` decide it this way.
 - **Attribution.** The `decision_payload` line names `planner:<run-id>`
   inline in its `<why>` clause.
 
@@ -107,5 +117,7 @@ Return `{plan, critic_verdicts, decision_payload}`:
 ## Escalation
 
 If consensus is not reached after one revision cycle, stop and return the
-unresolved objections instead of forcing a plan through. The caller decides
+unresolved objections instead of forcing a plan through. An objection the
+tiebreak resolved (see *Verdict rules*) is not unresolved: it does not
+escalate. The caller decides
 whether to escalate to the operator or abandon the change.
