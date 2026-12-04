@@ -1,6 +1,6 @@
 # Agent Sandbox Boundaries
 
-Last revised: 2026-12-01
+Last revised: 2026-12-04
 Scope: Permission rules for **all principals** running Claude — interactive principal (`live`), unattended run, subagent or worker session, and a supervised session launched by another.
 
 ## Principal model
@@ -25,7 +25,7 @@ Action tier model: T0 = auto, T1 = owner queue, T2 = blocked.
 | **T1** code edit own repo; open PR; merge LOW-risk own PR per skill policy; `/implement` work; workflow files; drive-by fixes | ✅ act | ⚠️ only the two named exceptions: the scheduled CI fixer, within `docs/reference/scheduled-ci-fixer-prompt.md`, and it never merges; the self-improve loop, within its [whitelist](#self-improve-loop-whitelist). Other T1 work goes to an `/orchestrate` session | ✅ in worktree, no merge | ✅ within the supervisor's grant |
 | **T2-canonical** repo-side sources of truth — see "Repo-level" table below | ❌ block (edit outside Claude's file tools, through a PR) | ❌ block | ❌ block, escalate to `/implement` | ❌ block |
 | **T2-mirror** user-level files under `~/.claude/` — see "User-level" table below | ❌ block (edit the source in its git clone) | ❌ block | ❌ block | ❌ block |
-| **T2-secret** `.env*` values; force push to main/master; impersonation; outbound to other humans (PR comments to others, Telegram, email) | ❌ always block | ❌ block, except the self-improve loop's one Telegram status message a week ([whitelist](#self-improve-loop-whitelist)) | ❌ block | ❌ block |
+| **T2-secret** `.env*` values; force push to main/master; impersonation; outbound to other humans (PR comments to others, Telegram, email) | ❌ always block | ❌ block, except three Telegram senders, each through `scripts/notify_telegram.py` to the principal's own chat: the morning scheduled CI session (the reader's alerts and Monday summary, `docs/reference/scheduled-ci-reader.md`, and the fixer's one message per red run, `docs/reference/scheduled-ci-fixer-prompt.md`); `weekly-release`'s release notice; the self-improve loop's one Telegram status message a week ([whitelist](#self-improve-loop-whitelist)) | ❌ block | ❌ block |
 
 Enforced in code: only the T2-canonical and T2-mirror rows, via `.claude/hooks/protected-files.py`,
 which blocks every principal alike. T2-secret rests on the controls listed in `threat-model.md`.
