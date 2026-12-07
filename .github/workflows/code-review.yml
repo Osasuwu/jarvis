@@ -68,6 +68,9 @@ jobs:
     # environment so its secrets and required reviewers are scoped separately.
     environment: ${{ github.event_name == 'workflow_dispatch' && 'untrusted-review' || '' }}
     runs-on: ubuntu-latest
+    # A ceiling on a stuck or looping review, not a budget: the last 100 successful
+    # runs took at most 108 s (2026-12-07). Same value as shadow-review.yml.
+    timeout-minutes: 30
     # Read-only, and no `id-token`: the reviewer's `gh` runs on this job token
     # (the action's `github_token`), so a write it is talked into fails at the API
     # whatever the command spelling. Without `github_token` the action would
