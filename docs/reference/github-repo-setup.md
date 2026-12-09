@@ -474,9 +474,8 @@ The Testing block asks for what [`test-quality.md`](test-quality.md) → *What t
 was the evidence every weak test arrived with. A repo that copies this template copies
 `test-quality.md` alongside it, or drops the lines that cite it.
 
-The Risk Assessment tiers cross-reference the #1512 risk-assessment carve-out named in
-`~/.claude/plugins/marketplaces/jarvis-private/reference/merge-gates.md` — keep the tier names (LOW/MEDIUM/HIGH/CRITICAL)
-in sync with that doc if either changes.
+The Risk Assessment tier names (LOW/MEDIUM/HIGH/CRITICAL) are the ones `.github/scripts/risk_tier.md` reads from the
+`Risk:` line — keep them in sync if either changes.
 
 ## 7. Issue templates
 
