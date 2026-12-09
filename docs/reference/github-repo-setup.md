@@ -16,6 +16,21 @@ adapt, not a canon that must match byte-for-byte. The repo-baseline machinery
 been fully torn down (#1755) — this doc is now the only process for bringing a repo to
 baseline.
 
+## What a new repo copies
+
+A repo carries its own rules, hooks and gates (Osasuwu/jarvis-private#325). Copy these from
+jarvis and adapt them; the numbered sections below cover the rest of the setup.
+
+- **A rules file with its merge section** — `AGENTS.md` and its *Merge rules*: the checks that
+  gate a merge, the hold, and the admin-merge carve-outs.
+- **The test-quality rule file** — `docs/reference/test-quality.md`, with the rules file
+  pointing at it.
+- **Repo hooks in `.claude/`** — `.claude/settings.json` and the scripts it registers under
+  `.claude/hooks/` (jarvis: `secret-scanner.py` and `protected-files.py`; adapt the protected
+  list).
+- **The required CI checks** — the workflows in §3, the scripts and actions they run, and the
+  root `REVIEW.md` the review reads; then require the checks in branch protection (§3).
+
 ## 1. Labels
 
 Group by family, not by ad-hoc naming. jarvis's current families:
@@ -304,7 +319,7 @@ dispatches the review (`workflow_dispatch` with `pr_number` + `head_sha`, run in
 gate machinery (`code-review.yml`, `code-gate-verdict.yml`, `code_gate_verdict.py`,
 `github_client.py`, local actions, `agents/path_policy.py`, `config/protected-paths.json`),
 which merge only through the review-blind admin-merge carve-out in
-`~/.claude/plugins/marketplaces/jarvis-private/reference/merge-gates.md`, backed by a fresh-session `/code-review` posted against
+`AGENTS.md` → *Merge rules*, backed by a fresh-session `/code-review` posted against
 the final SHA.
 
 A review dispatched at a PR that does not exist, is closed or merged, or whose head has moved fails the
