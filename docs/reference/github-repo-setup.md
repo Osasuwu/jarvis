@@ -142,8 +142,8 @@ Two workflows, split so a PR can never change the rule that judges it:
   fails and the gate reads no evidence: red); `stamp` derives `blocking` and `findings` by the
   rule in `REVIEW.md` § What blocks, so the evidence keeps `schema: 1` and the verdict side is
   unchanged, and adds a `review` record (prompt `claims-v1`, the model, the full reply, how many
-  conflicts were dropped). It takes effect in jarvis when `code-review.yml`'s pin moves to a
-  commit that carries it; until then the old pin warns about the `model` input and ignores it.
+  conflicts were dropped). In jarvis, `code-review.yml` passes `model: opus` at a pin that
+  carries it.
 - **The rules are `REVIEW.md` on the base commit** (#2204). The prompt carries the workspace
   limits, the reply schema and the order of the checks (completeness, claims, recorded
   decisions); what each check looks for is in root `REVIEW.md`, which the reviewer
