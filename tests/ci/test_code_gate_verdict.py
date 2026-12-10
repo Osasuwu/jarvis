@@ -421,6 +421,15 @@ def _reply(**over):
             _reply(claims=[dict(CODE_WRONG, evidence=["src/retry.py:12"])]),
             ["claims[0].evidence must be a string"],
         ),
+        # A misspelt status or impact would quietly turn a code-wrong claim into a pass.
+        (
+            _reply(claims=[dict(CODE_WRONG, status="Contradicted")]),
+            ["claims[0].status 'Contradicted' is not one of verified, contradicted, unverified"],
+        ),
+        (
+            _reply(claims=[dict(CODE_WRONG, impact="code_wrong")]),
+            ["claims[0].impact 'code_wrong' is not one of code-wrong, description-only, unknown"],
+        ),
     ],
     ids=[
         "placeholder",
@@ -432,6 +441,8 @@ def _reply(**over):
         "hold-names-nothing",
         "bad-raise",
         "evidence-not-a-string",
+        "misspelt-status",
+        "misspelt-impact",
     ],
 )
 def test_an_invalid_reply_is_rejected_with_its_reason(tmp_path, reply, errors):
@@ -479,6 +490,19 @@ def test_a_conflict_may_cite_a_dated_entry_heading_but_not_the_file_title(tmp_pa
     errors, review = gate.validate_reply(_reply(conflicts=[dated, title]), root)
     assert errors == []
     assert (review["conflicts"], review["dropped_conflicts"]) == ([dated], 1)
+
+
+def test_a_conflict_with_a_grill_transcript_heading_is_dropped(tmp_path):
+    """Grill transcripts live under docs/decisions/grill/ but record no decision; only the
+    journal files at the top of docs/decisions do."""
+    root = _decisions(tmp_path)
+    grill = root / "grill" / "2026-12-08-search-task"
+    grill.mkdir(parents=True)
+    (grill / "transcript.md").write_text("## Q3 — which oracle\n\ntalk\n", "utf-8")
+    transcript = {"id": "grill/2026-12-08-search-task/transcript.md#Q3 — which oracle"}
+    errors, review = gate.validate_reply(_reply(conflicts=[transcript]), root)
+    assert errors == []
+    assert (review["conflicts"], review["dropped_conflicts"]) == ([], 1)
 
 
 @pytest.mark.parametrize(

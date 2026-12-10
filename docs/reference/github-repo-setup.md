@@ -145,7 +145,8 @@ Two workflows, split so a PR can never change the rule that judges it:
   conflicts were dropped). It takes effect in jarvis when `code-review.yml`'s pin moves to a
   commit that carries it; until then the old pin warns about the `model` input and ignores it.
 - **The rules are `REVIEW.md` on the base commit** (#2204). The prompt carries the workspace
-  limits and the findings schema; what to look for is in root `REVIEW.md`, which the reviewer
+  limits, the reply schema and the order of the checks (completeness, claims, recorded
+  decisions); what each check looks for is in root `REVIEW.md`, which the reviewer
   reads from its base checkout. A PR that edits `REVIEW.md` is therefore reviewed under the old
   rules; its new text is `.pr-head/REVIEW.md.pr`, data under review. `prepare` reads the blob
   SHA before the reviewer runs and fails the job when the base has no `REVIEW.md`; `stamp`

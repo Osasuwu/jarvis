@@ -296,14 +296,15 @@ def _decision_headings(path):
 
 
 def _conflict_exists(conflict_id, decisions_root):
-    """Does `<file under docs/decisions>#<## or ### heading>` name a recorded decision?"""
+    """Does `<journal file in docs/decisions>#<## or ### heading>` name a recorded decision?
+    Only the journal files at the top of the directory count: grill/ holds transcripts."""
     if not isinstance(conflict_id, str) or "#" not in conflict_id:
         return False
     rel, heading = conflict_id.split("#", 1)
     rel = rel.removeprefix(DECISIONS_DIR + "/")
     root = Path(decisions_root).resolve()
     path = (root / rel).resolve()
-    if root not in path.parents or path.suffix != ".md" or not path.is_file():
+    if path.parent != root or path.suffix != ".md" or not path.is_file():
         return False
     return heading.strip() in _decision_headings(path)
 
@@ -406,8 +407,21 @@ def validate_reply(reply, decisions_root):
         errors.extend(_finding_errors(reply.get("findings", []), "findings"))
     if isinstance(reply.get("claims", []), list):
         for i, claim in enumerate(reply.get("claims", [])):
-            if isinstance(claim, dict) and not isinstance(claim.get("evidence", ""), str):
+            if not isinstance(claim, dict):
+                continue
+            if not isinstance(claim.get("evidence", ""), str):
                 errors.append(f"claims[{i}].evidence must be a string")
+            # Rejected, not normalised: a misspelt `contradicted` or `code-wrong` would
+            # otherwise turn a blocking claim into a pass.
+            if claim.get("status") not in CLAIM_STATUSES:
+                errors.append(
+                    f"claims[{i}].status {claim.get('status')!r} is not one of "
+                    + ", ".join(CLAIM_STATUSES)
+                )
+            if "impact" in claim and claim["impact"] not in IMPACTS:
+                errors.append(
+                    f"claims[{i}].impact {claim['impact']!r} is not one of " + ", ".join(IMPACTS)
+                )
     if "raise" in reply:
         errors.extend(validate_raise(reply["raise"]))
     if errors:

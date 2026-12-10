@@ -228,15 +228,17 @@ runs:
              you would stand by the verdict without a person looking.
              take-fix, hold and close block the merge, and so do a
              contradicted code-wrong claim and a conflict; `REVIEW.md` § What
-             blocks says which class each one gets. A hold or close with no
-             fix, claim or conflict behind it names its problems in findings.
+             blocks says which class each one gets. A hold or close names its
+             problems in findings unless a fix, a contradicted code-wrong
+             claim or a conflict already names them.
              Every `class` MUST be one of exactly these class names:
              `regression`, `exception-handling`, `intent-vs-logic`,
              `breaking-contract`, `concurrency`, `requirement-semantics`,
              `design-modularity`, `performance`.
              Spell it exactly as given. A clean review writes
              {"verdict": "take", "sure": true, "reason": "...", "fixes": [],
-             "risks": [], "claims": [...], "conflicts": [], "findings": []}.
+             "risks": [], "claims": [], "conflicts": [], "findings": []},
+             with each claim it checked listed in claims.
 
              Optional, beside `findings`: when the diff carries more risk than
              the PR body's `Risk:` line declares, add the top-level key
@@ -397,15 +399,17 @@ runs:
              you would stand by the verdict without a person looking.
              take-fix, hold and close block the merge, and so do a
              contradicted code-wrong claim and a conflict; `REVIEW.md` § What
-             blocks says which class each one gets. A hold or close with no
-             fix, claim or conflict behind it names its problems in findings.
+             blocks says which class each one gets. A hold or close names its
+             problems in findings unless a fix, a contradicted code-wrong
+             claim or a conflict already names them.
              Every `class` MUST be one of exactly these class names:
              `regression`, `exception-handling`, `intent-vs-logic`,
              `breaking-contract`, `concurrency`, `requirement-semantics`,
              `design-modularity`, `performance`.
              Spell it exactly as given. A clean review writes
              {"verdict": "take", "sure": true, "reason": "...", "fixes": [],
-             "risks": [], "claims": [...], "conflicts": [], "findings": []}.
+             "risks": [], "claims": [], "conflicts": [], "findings": []},
+             with each claim it checked listed in claims.
 
              Optional, beside `findings`: when the diff carries more risk than
              the PR body's `Risk:` line declares, add the top-level key
