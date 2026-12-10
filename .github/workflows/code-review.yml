@@ -69,7 +69,7 @@ jobs:
     environment: ${{ github.event_name == 'workflow_dispatch' && 'untrusted-review' || '' }}
     runs-on: ubuntu-latest
     # A ceiling on a stuck or looping review, not a budget: the last 100 successful
-    # runs took at most 108 s (2026-12-07). Same value as shadow-review.yml.
+    # runs took at most 108 s (2026-12-07).
     timeout-minutes: 30
     # Read-only, and no `id-token`: the reviewer's `gh` runs on this job token
     # (the action's `github_token`), so a write it is talked into fails at the API
@@ -104,11 +104,10 @@ jobs:
       # (tests/ci/test_jarvis_pin_guard.py); bump procedure and drift:
       # docs/reference/pinned-actions.md "Bumping the pin".
       - name: Review the PR
-        uses: Osasuwu/jarvis/.github/actions/code-review@e96665e5d0a9067e92fd8e6c68e94738c5a959ea
+        uses: Osasuwu/jarvis/.github/actions/code-review@37661076e3d54afebd5ec4f24e8364025f7d339a
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           pr-number: ${{ env.PR_NUMBER }}
           head-sha: ${{ env.EXPECTED_HEAD_SHA }}
-          # Read only once the pin points at a commit whose action declares it
-          # (#2297); the old pin warns about the unexpected input and ignores it.
+          # The claims-check reviewer runs on Opus (#2297; REVIEW.md § What blocks).
           model: opus
