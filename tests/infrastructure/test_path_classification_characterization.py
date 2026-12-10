@@ -1,8 +1,9 @@
 """Characterization of every path reader against the real config (#2067).
 
 #2067 moves four readers of "which paths are dangerous" behind one module. This table pins
-what each reader answers for every entry of today's `config/protected-paths.json` buckets,
+what each reader answers for every entry of today's jarvis `config/protected-paths.json` buckets,
 `config/plan_review.yaml`'s shared-surface globs and `code_gate_verdict`'s gate-machinery set,
+plus redrobot's guarded paths as negative controls (below),
 so the move cannot change an answer silently: a row that differs is either a drift fix the
 issue names or a regression. The values were recorded from the readers on main before the
 move, not derived from the code under test.
@@ -15,7 +16,10 @@ Columns, per path:
   gate        — `code_gate_verdict.is_gate_machinery`
 
 The redrobot columns left with the redrobot entry (#2308): redrobot keeps its own
-`config/protected-paths.json`, and its own tests pin that list.
+`config/protected-paths.json`, and its own tests pin that list. The eight redrobot-path rows
+are no longer entries of this file. They stay as jarvis negative controls, paths no jarvis
+list holds, so a redrobot glob leaking into a jarvis bucket goes red; their redrobot answer
+(to_tickets guarded, path_tier HIGH) left with the columns.
 
 Case variants and backslash paths are left out here: on main `fnmatch.fnmatch` folded case on
 Windows only, so their recorded answer depended on the OS. `agents/path_policy.py` now pins
