@@ -141,9 +141,26 @@ MAX_HEAD_TOTAL_BYTES = 20 << 20
 #   unsafe-path  not staged: the path cannot be written under the data directory
 COVERAGE_FILE = "coverage.json"
 COVERAGE_REASONS = ("no-patch", "file-limit", "no-blob", "size-limit", "image", "unsafe-path")
-# 500 entries of at most 1024 characters keep the evidence under MAX_EVIDENCE_BYTES.
+# 500 entries of a path at most 1024 bytes long once JSON-escaped (the evidence is
+# written with `ensure_ascii`, where one non-ASCII character takes 6 or 12 bytes)
+# keep the evidence under MAX_EVIDENCE_BYTES.
 MAX_COVERAGE_ENTRIES = 500
 MAX_COVERAGE_PATH = 1024
+
+
+def _escaped_len(path):
+    """The length of `path` as the evidence writes it, JSON-escaped, quotes excluded."""
+    return len(json.dumps(path)) - 2
+
+
+def _cap_path(path):
+    """`path` cut to at most MAX_COVERAGE_PATH escaped bytes."""
+    size = 0
+    for i, ch in enumerate(path[:MAX_COVERAGE_PATH]):
+        size += _escaped_len(ch)
+        if size > MAX_COVERAGE_PATH:
+            return path[:i]
+    return path[:MAX_COVERAGE_PATH]
 
 
 class Verdict(NamedTuple):
@@ -306,7 +323,7 @@ def validate_coverage(cov):
         if not isinstance(e, dict) or set(e) != {"path", "reasons"}:
             return False
         path, reasons = e["path"], e["reasons"]
-        if not isinstance(path, str) or not path or len(path) > MAX_COVERAGE_PATH:
+        if not isinstance(path, str) or not path or _escaped_len(path) > MAX_COVERAGE_PATH:
             return False
         if not isinstance(reasons, list) or not reasons:
             return False
@@ -709,7 +726,9 @@ def _clean_verdict(records):
             code = "evidence-clean"
             return Verdict(True, code, f"{_EVIDENCE_MESSAGES[code]} {NO_COVERAGE_NOTE}")
         return _verdict("evidence-clean")
-    code = "evidence-unreviewed" if any(_read_nothing(c) for c in stored) else "evidence-partial"
+    code = (
+        "evidence-unreviewed" if any(_read_nothing(c) for c in incomplete) else "evidence-partial"
+    )
     unread = {}
     for c in incomplete:
         for e in c["unreviewed"]:
@@ -1493,7 +1512,7 @@ def coverage_record(files, unread):
     """The coverage record of one review input: `unread` is [(path, reasons)] in file
     order. Complete when no path is unread for a reason other than `image`."""
     stored = [
-        {"path": path[:MAX_COVERAGE_PATH], "reasons": reasons}
+        {"path": _cap_path(path), "reasons": reasons}
         for path, reasons in unread[:MAX_COVERAGE_ENTRIES]
     ]
     truncated = len(unread) - len(stored)

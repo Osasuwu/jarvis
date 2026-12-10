@@ -153,7 +153,7 @@ Two workflows, split so a PR can never change the rule that judges it:
   content but no patch from the files API, such as a binary, a diff too large to serve or a
   removed file with lines, so not in `changes.diff`; marked `(not in diff)` in `changes.txt`), `file-limit` (past the 200 staged files), `no-blob`,
   `size-limit` (the per-file or total byte budget), `image` and `unsafe-path`. At most 500 paths
-  are stored, each cut to 1024 characters; `truncated` counts the rest. A record is `complete`
+  are stored, each cut to 1024 bytes as the evidence escapes it; `truncated` counts the rest. A record is `complete`
   when nothing is left out but images: an image is listed, never read, and a code PR with a PNG
   stays `evidence-clean`. The verdict reads the record of every clean artifact it counts:
   - all complete → `evidence-clean`;

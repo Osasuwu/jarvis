@@ -2534,6 +2534,17 @@ def test_coverage_cuts_an_overlong_path_to_the_path_cap(tmp_path):
     assert gate.MAX_COVERAGE_PATH == 1024
 
 
+def test_coverage_caps_a_non_ascii_path_by_its_escaped_length(tmp_path):
+    """The evidence is written with JSON escapes, where `é` takes 6 bytes: the cap is
+    on that length, so 500 non-ASCII paths still fit MAX_EVIDENCE_BYTES."""
+    files, api = _head_files({"filename": "é" * 1024, "status": "modified", "changes": 2})
+    head = tmp_path / "head"
+    gate.write_head_data(api, "o/r", files, str(head))
+    cov = _coverage(head)
+    assert cov["unreviewed"][0]["path"] == "é" * 170
+    assert gate.validate_coverage(cov)
+
+
 # --- dispatch target (#1978 L2) -------------------------------------------
 
 
@@ -2892,6 +2903,10 @@ INVALID_COVERAGE = [
     _cov(unreviewed=[{"path": "a.py", "reasons": []}]),
     _cov(unreviewed=[{"path": "", "reasons": ["no-patch"]}]),
     _cov(unreviewed=[{"path": "a" * 1025, "reasons": ["no-patch"]}]),
+    _cov(unreviewed=[{"path": "é" * 171, "reasons": ["no-patch"]}]),  # 1026 escaped
+    _cov(unreviewed=[{"path": "a.bin", "reasons": ["size-limit", "no-patch"]}]),  # order
+    _cov(unreviewed=[{"path": "a.bin", "reasons": ["no-patch", "no-patch"]}]),  # twice
+    _cov(unreviewed=[{"path": "a.bin", "reasons": ["no-patch"], "note": "x"}]),  # extra key
     _cov(changed=-1),
     _cov(additions="10"),
     _cov(truncated=True),
@@ -4046,6 +4061,14 @@ def test_two_clean_runs_list_the_union_of_what_they_missed():
     second = _covered(_cov(unreviewed=_unread("a.bin", "b.bin")), id=1002)
     got = _ev([first, second])
     assert got.message.split("\n")[1:] == ["- `a.bin` — no-patch", "- `b.bin` — no-patch"]
+
+
+def test_a_complete_record_of_images_alone_does_not_make_a_partial_red():
+    """Only incomplete records feed the nothing-read floor: a complete record that
+    read nothing but images sits beside a partial one that read two paths."""
+    images = _cov(complete=True, changed=1, unreviewed=_unread("shot.png", reason="image"))
+    got = _ev([_covered(_cov()), _covered(images, id=1002)])
+    assert (got.green, got.code) == (True, "evidence-partial")
 
 
 def test_an_incomplete_record_beside_one_without_coverage_is_partial():
