@@ -417,6 +417,10 @@ def _reply(**over):
             _reply(**{"raise": {"tier": "CRITICAL", "reason": "x"}}),
             ["raise.tier 'CRITICAL' is not one of LOW, MEDIUM, HIGH"],
         ),
+        (
+            _reply(claims=[dict(CODE_WRONG, evidence=["src/retry.py:12"])]),
+            ["claims[0].evidence must be a string"],
+        ),
     ],
     ids=[
         "placeholder",
@@ -427,6 +431,7 @@ def _reply(**over):
         "finding-class",
         "hold-names-nothing",
         "bad-raise",
+        "evidence-not-a-string",
     ],
 )
 def test_an_invalid_reply_is_rejected_with_its_reason(tmp_path, reply, errors):

@@ -404,6 +404,10 @@ def validate_reply(reply, decisions_root):
             errors.append(f"fix {i} needs a file, an integer line and one of the 8 classes")
     if isinstance(reply.get("findings", []), list):
         errors.extend(_finding_errors(reply.get("findings", []), "findings"))
+    if isinstance(reply.get("claims", []), list):
+        for i, claim in enumerate(reply.get("claims", [])):
+            if isinstance(claim, dict) and not isinstance(claim.get("evidence", ""), str):
+                errors.append(f"claims[{i}].evidence must be a string")
     if "raise" in reply:
         errors.extend(validate_raise(reply["raise"]))
     if errors:
