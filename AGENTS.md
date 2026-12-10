@@ -35,13 +35,13 @@ Merging is gated by seven required CI checks on the default branch: `code-gate` 
 `require-linked-issue`, `pytest`, `gitleaks`, `ruff`, `waiting-human-review`, and `risk-tier` (the PR's `Risk:`
 line and diff; a HIGH+ PR whose author lacks the releasing role (admin, not a `Bot` account, not the bot account)
 stays red until a holder of that role approves the head SHA) — branch-protection enforced, no cooperation needed from you.
-`waiting-human-review` is the merge hold: red while any review request is pending (whatever the reviewer's role), while
-the label is present (no role is read; it is how a hold is placed when no review can be requested), or after the hold was
-last released by a non-human actor, and being a required check it blocks merge outright, including via auto-merge. Draft
-remains the manual hold: GitHub will not merge a draft.
-`~/.claude/plugins/marketplaces/jarvis-private/reference/merge-gates.md`'s admin-merge carve-outs
-(review-blind PRs, a sanctioned stop-gap merge for a false-failing gate) are the only sanctioned ways
-around a stuck gate; never normalize a bypass for a gate that's merely inconvenient.
+`waiting-human-review` is the merge hold, auto-merge included: red while a review request is pending (any role), while the
+label is present (the hold when no review can be requested), or after a non-human actor last released it. Draft also holds.
+Admin-merge is the only way past a stuck gate, never for a merely inconvenient one, in two cases: a **review-blind** PR (it
+touches the `gate` bucket of `config/protected-paths.json`; a fresh-session `/code-review` posted on the final SHA backs it)
+or a **false-failing gate** (the gate's bug, not the PR's: once, and a second time means fix the gate). The human runs it,
+never the agent (stop and name the case), once every other required check is green, and links the tracking issue (for a false
+failure, its root cause) in the merge comment: `gh pr merge <N> --admin --body "admin-merge: review-blind|false-failing-gate, tracking #N"`.
 
 ## Substrate rule
 
