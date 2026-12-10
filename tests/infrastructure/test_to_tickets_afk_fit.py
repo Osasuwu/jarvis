@@ -237,82 +237,15 @@ def test_intersects_protected_removed():
 # ── Smoke against the real config/protected-paths.json ──────────────────────
 
 
-def test_load_protected_paths_real_config_has_both_repos():
+def test_load_protected_paths_real_config_has_jarvis_and_no_redrobot():
+    """redrobot keeps its own `config/protected-paths.json` (#2308), which /to-tickets
+    Q1 reads first; a redrobot entry here would be a stale second source."""
     repo_root = Path(__file__).resolve().parents[2]
     config = load_protected_paths(repo_root / "config" / "protected-paths.json")
     assert "Osasuwu/jarvis" in config
-    assert "SergazyNarynov/redrobot" in config
+    assert "SergazyNarynov/redrobot" not in config
     assert "config/repos.conf" in config["Osasuwu/jarvis"]["guarded"]
     assert "AGENTS.md" in config["Osasuwu/jarvis"]["hitl"]
-    assert any(
-        p.startswith("redrobot/driver/") for p in config["SergazyNarynov/redrobot"]["guarded"]
-    )
-    assert config["SergazyNarynov/redrobot"]["hitl"] == []
-
-
-def test_real_config_redrobot_driver_path_is_class_2():
-    repo_root = Path(__file__).resolve().parents[2]
-    config = load_protected_paths(repo_root / "config" / "protected-paths.json")
-    verdict = classify_static_paths(
-        ["redrobot/driver/joint_controller.py"],
-        repo="SergazyNarynov/redrobot",
-        config=config,
-    )
-    assert verdict.cls == 2
-    assert verdict.label == "afk:2-plan"
-    assert verdict.matched_files == ("redrobot/driver/joint_controller.py",)
-
-
-def test_real_config_redrobot_planning_path_is_class_2_not_fail_open():
-    """Regression for #1684: redrobot guarded globs must carry the `redrobot/`
-    package prefix so real repo-relative safety-core paths actually match. The
-    original bug shipped `planning/**`, which no real path (`redrobot/planning/
-    strategist.py`) matched — Q1 silently fell through to AFK-safe (fail-open).
-    """
-    repo_root = Path(__file__).resolve().parents[2]
-    config = load_protected_paths(repo_root / "config" / "protected-paths.json")
-    verdict = classify_static_paths(
-        ["redrobot/planning/strategist.py"],
-        repo="SergazyNarynov/redrobot",
-        config=config,
-    )
-    assert verdict.cls == 2, "redrobot/planning/** must classify as class 2, not fail-open"
-    assert verdict.bucket == "guarded"
-    assert verdict.label == "afk:2-plan"
-
-
-def test_real_config_redrobot_prefixless_planning_no_longer_shadow_matches():
-    """The prefixless glob (`planning/**`) was the fail-open bug. A bare
-    `planning/...` path is not a real redrobot repo-relative path; guarding it
-    while missing the real `redrobot/planning/...` path is exactly the shadow
-    match #1684 removed. Assert the config no longer carries prefixless globs.
-    """
-    repo_root = Path(__file__).resolve().parents[2]
-    config = load_protected_paths(repo_root / "config" / "protected-paths.json")
-    guarded = config["SergazyNarynov/redrobot"]["guarded"]
-    assert "planning/**" not in guarded
-    assert "driver/**" not in guarded
-    assert "mujoco/**" not in guarded, "mujoco/** dropped per a7111a44 (tier 2, not plan-gated)"
-
-
-def test_real_config_redrobot_every_tier1_path_is_class_2():
-    """The two tests above pin `driver/` and `planning/` — the two zones #1684
-    happened to name. Tier 1 (decision a7111a44) has five entries, and a fix
-    that prefixed only the zones it was shown would leave the other three
-    falling through to AFK-safe, which is the same fail-open one file over.
-    """
-    repo_root = Path(__file__).resolve().parents[2]
-    config = load_protected_paths(repo_root / "config" / "protected-paths.json")
-    for path in (
-        "redrobot/driver/motor.py",
-        "redrobot/planning/policy.py",
-        "redrobot/experiments.py",
-        "tests/safety/test_limits.py",
-        "tests/experiments/test_rehearsal_guard.py",
-    ):
-        verdict = classify_static_paths([path], repo="SergazyNarynov/redrobot", config=config)
-        assert verdict.cls == 2, f"{path} should be class 2, got {verdict.cls}"
-        assert verdict.bucket == "guarded", path
 
 
 def test_real_config_jarvis_hitl_file_is_class_3():
