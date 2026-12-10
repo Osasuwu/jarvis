@@ -18,7 +18,11 @@ Everything host-specific is a caller input; secrets are passed by name. jarvis's
 
 The `risk-tier` action takes `bot-login`. The `code-review` action takes
 `claude-code-oauth-token` (the caller's `CLAUDE_CODE_OAUTH_TOKEN` secret: an action cannot read
-secrets), `pr-number` and `head-sha`, all required.
+secrets), `pr-number`, `head-sha` and `model` (the reviewer's model alias or ID, a plain name
+the action checks before use; jarvis passes `opus`), all required. `model` exists from the
+commit of #2297 on: a pin older than that ignores it with an "unexpected input" warning, and a
+host that bumps its pin past that commit must add `model` in the same change, or its first
+review step fails the job.
 
 Never `secrets: inherit`: it hands the host's whole secret store to the pinned callee.
 `tests/ci/test_jarvis_pin_guard.py` fails on it in jarvis's own workflows.
@@ -99,6 +103,7 @@ jobs:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           pr-number: ${{ github.event.pull_request.number }}
           head-sha: ${{ github.event.pull_request.head.sha }}
+          model: opus   # required from #2297 on: a pin past it fails the job without it
 ```
 
 The action's precondition is the caller's job: the workspace is the PR's base commit, so nothing

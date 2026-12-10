@@ -123,7 +123,8 @@ Two workflows, split so a PR can never change the rule that judges it:
   is fetched through the API into `.pr-head/`. The reviewer's sole
   write grant is `Edit(/${{ github.workspace }}/.review/findings.json)` — absolute once expanded,
   so a reviewer that `cd`s still writes the seeded file (#2179). Deterministic base steps then validate the
-  findings, enforce `blocking ⇔ findings non-empty`, check the tree is clean, stamp `sha` /
+  reply, derive `blocking` and `findings` from it (`blocking ⇔ findings non-empty`; the claims
+  reply below), check the tree is clean, stamp `sha` /
   `base_ref` and `rules` (the `REVIEW.md` blob SHA), and upload `review-evidence.json` as the artifact `review-evidence-<run_attempt>`
   (one per attempt, `overwrite: false`, 90-day retention). A re-run still deletes the earlier
   attempts' artifacts, so the verdict keeps a blocking result in its own ledger, not in the
@@ -133,8 +134,19 @@ Two workflows, split so a PR can never change the rule that judges it:
   superseded run (a push, a dispatch or a base change); a title/body edit gets a per-run group so
   it never cancels the review in flight (#2044). The PR comment is for humans only and is never
   parsed.
+- **The reply is a claims check; the script derives the blocking bit** (#2297). The reviewer
+  runs on the caller's `model` input (jarvis passes `opus`), `--max-turns 30` per attempt, and
+  writes a verdict (`take`/`take-fix`/`hold`/`close`), `sure`, its fixes, its claims (each
+  verified/contradicted/unverified with `path:line` evidence) and its conflicts with
+  headings of the journal files directly in `docs/decisions/`. `validate` refuses a malformed reply (the retry runs, then the job
+  fails and the gate reads no evidence: red); `stamp` derives `blocking` and `findings` by the
+  rule in `REVIEW.md` § What blocks, so the evidence keeps `schema: 1` and the verdict side is
+  unchanged, and adds a `review` record (prompt `claims-v1`, the model, the full reply, how many
+  conflicts were dropped). It takes effect in jarvis when `code-review.yml`'s pin moves to a
+  commit that carries it; until then the old pin warns about the `model` input and ignores it.
 - **The rules are `REVIEW.md` on the base commit** (#2204). The prompt carries the workspace
-  limits and the findings schema; what to look for is in root `REVIEW.md`, which the reviewer
+  limits, the reply schema and the order of the checks (completeness, claims, recorded
+  decisions); what each check looks for is in root `REVIEW.md`, which the reviewer
   reads from its base checkout. A PR that edits `REVIEW.md` is therefore reviewed under the old
   rules; its new text is `.pr-head/REVIEW.md.pr`, data under review. `prepare` reads the blob
   SHA before the reviewer runs and fails the job when the base has no `REVIEW.md`; `stamp`

@@ -209,7 +209,7 @@ def test_the_review_side_subcommands_run_from_the_script_alone(tmp_path):
     script = tmp_path / "code_gate_verdict.py"
     shutil.copy(_root / ".github" / "scripts" / "code_gate_verdict.py", script)
     findings = tmp_path / "findings.json"
-    findings.write_text(json.dumps({"blocking": False, "findings": []}), "utf-8")
+    findings.write_text(json.dumps({"verdict": "take", "sure": True}), "utf-8")
     run = subprocess.run(
         [sys.executable, "-I", str(script), "validate", "--findings", str(findings)],
         capture_output=True,
@@ -217,6 +217,15 @@ def test_the_review_side_subcommands_run_from_the_script_alone(tmp_path):
         cwd=tmp_path,
     )
     assert (run.returncode, run.stderr) == (0, "")
+    findings.write_text(json.dumps({"status": "unreviewed"}), "utf-8")
+    run = subprocess.run(
+        [sys.executable, "-I", str(script), "validate", "--findings", str(findings)],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+    )
+    assert run.returncode == 1
+    assert "invalid reply: verdict must be one of take, take-fix, hold, close" in run.stderr
 
 
 # --- is_untrusted_author / is_draft ---------------------------------------
@@ -344,6 +353,234 @@ def test_build_evidence_stamps_sha_base_and_the_rules_blob():
         "blocking": True,
         "findings": [{"class": "regression", "file": "a.py"}],
     }
+
+
+# --- the claims-check reply (#2297) ---------------------------------------
+
+DECISION_HEADING = "2026-12-09 — code-gate moves to the claims prompt"
+CODE_WRONG = {
+    "claim": "fixes the retry",
+    "status": "contradicted",
+    "evidence": "src/retry.py:12 still returns before the retry",
+    "impact": "code-wrong",
+}
+
+
+def _decisions(tmp_path):
+    root = tmp_path / "docs" / "decisions"
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "2026-Q4.md").write_text(
+        f"# Decisions Q4\n\n### {DECISION_HEADING}\n\nBody text.\n", "utf-8"
+    )
+    return root
+
+
+def _reply(**over):
+    reply = {
+        "verdict": "take",
+        "sure": True,
+        "reason": "does what it says",
+        "fixes": [],
+        "risks": [],
+        "claims": [],
+        "conflicts": [],
+    }
+    reply.update(over)
+    return reply
+
+
+@pytest.mark.parametrize(
+    "reply, errors",
+    [
+        # The seed a reviewer leaves when it never records a result.
+        (
+            {"status": "unreviewed"},
+            ["verdict must be one of take, take-fix, hold, close", "sure must be true or false"],
+        ),
+        # The old format: valid for the previous pin, not a claims-check reply (#2268 shape).
+        (
+            {"blocking": False, "findings": []},
+            ["verdict must be one of take, take-fix, hold, close", "sure must be true or false"],
+        ),
+        (_reply(verdict="approve"), ["verdict must be one of take, take-fix, hold, close"]),
+        (_reply(verdict="take-fix"), ["a take-fix verdict needs at least one fix"]),
+        (
+            _reply(fixes=[{"file": "a.py", "line": 3, "change": "x", "class": "style"}]),
+            ["fix 1 needs a file, an integer line and one of the 8 classes"],
+        ),
+        (
+            _reply(findings=[{"class": "nitpick", "file": "a.py"}]),
+            ["findings[0].class 'nitpick' is not one of the 8 classes"],
+        ),
+        (_reply(verdict="hold"), ["a blocking reply must name at least one finding"]),
+        (
+            _reply(**{"raise": {"tier": "CRITICAL", "reason": "x"}}),
+            ["raise.tier 'CRITICAL' is not one of LOW, MEDIUM, HIGH"],
+        ),
+        (
+            _reply(claims=[dict(CODE_WRONG, evidence=["src/retry.py:12"])]),
+            ["claims[0].evidence must be a string"],
+        ),
+        # A misspelt status or impact would quietly turn a code-wrong claim into a pass.
+        (
+            _reply(claims=[dict(CODE_WRONG, status="Contradicted")]),
+            ["claims[0].status 'Contradicted' is not one of verified, contradicted, unverified"],
+        ),
+        (
+            _reply(claims=[dict(CODE_WRONG, impact="code_wrong")]),
+            ["claims[0].impact 'code_wrong' is not one of code-wrong, description-only, unknown"],
+        ),
+        (
+            _reply(claims=[{k: v for k, v in CODE_WRONG.items() if k != "impact"}]),
+            ["claims[0].impact None is not one of code-wrong, description-only, unknown"],
+        ),
+    ],
+    ids=[
+        "placeholder",
+        "old-format",
+        "unknown-verdict",
+        "take-fix-without-fixes",
+        "fix-class",
+        "finding-class",
+        "hold-names-nothing",
+        "bad-raise",
+        "evidence-not-a-string",
+        "misspelt-status",
+        "misspelt-impact",
+        "contradicted-without-impact",
+    ],
+)
+def test_an_invalid_reply_is_rejected_with_its_reason(tmp_path, reply, errors):
+    """An invalid reply never stamps: the action retries once, then fails the job, so the
+    gate reads `evidence-none` red (#2297)."""
+    got, review = gate.validate_reply(reply, _decisions(tmp_path))
+    assert (got, review) == (errors, None)
+
+
+def test_a_claim_without_path_line_evidence_counts_as_unverified(tmp_path):
+    claim = dict(CODE_WRONG, evidence="the retry is still skipped")
+    errors, review = gate.validate_reply(_reply(claims=[claim]), _decisions(tmp_path))
+    assert errors == []
+    assert review["claims"] == [
+        {
+            "claim": "fixes the retry",
+            "status": "unverified",
+            "evidence": "the retry is still skipped",
+            "impact": "unknown",
+        }
+    ]
+    assert gate.derive_blocking(review) is False
+
+
+def test_a_claim_that_cannot_block_may_leave_its_impact_empty(tmp_path):
+    """The schema carries `impact` on every claim; only a contradicted claim's impact can
+    block, so a verified or unverified one with a null or empty impact is no invalid reply."""
+    verified = dict(CODE_WRONG, status="verified", impact=None)
+    unverified = dict(CODE_WRONG, status="unverified", impact="")
+    errors, review = gate.validate_reply(
+        _reply(claims=[verified, unverified]), _decisions(tmp_path)
+    )
+    assert errors == []
+    assert gate.derive_blocking(review) is False
+
+
+def test_a_conflict_naming_no_recorded_decision_is_dropped_and_counted(tmp_path):
+    real = {"id": f"2026-Q4.md#{DECISION_HEADING}", "reason": "goes against it"}
+    made_up = {"id": "2026-Q4.md#a heading nobody wrote", "reason": "x"}
+    outside = {"id": "../../REVIEW.md#Review rules", "reason": "x"}
+    errors, review = gate.validate_reply(
+        _reply(conflicts=[made_up, real, outside]), _decisions(tmp_path)
+    )
+    assert errors == []
+    assert (review["conflicts"], review["dropped_conflicts"]) == ([real], 2)
+
+
+def test_a_conflict_may_cite_a_dated_entry_heading_but_not_the_file_title(tmp_path):
+    """The journal's entries since 2026-12-01 are `## <date> — ...` headings with no `### `
+    under them; a conflict with one of those is real. The `# ` file title is no decision."""
+    root = _decisions(tmp_path)
+    entry = "2026-12-10 — how code-gate blocks on the claims-check reply (#2297)"
+    with (root / "2026-Q4.md").open("a", encoding="utf-8") as f:
+        f.write(f"\n## {entry}\n\n- **Answer:** x\n")
+    dated = {"id": f"2026-Q4.md#{entry}", "reason": "goes against it"}
+    title = {"id": "2026-Q4.md#Decisions Q4", "reason": "x"}
+    errors, review = gate.validate_reply(_reply(conflicts=[dated, title]), root)
+    assert errors == []
+    assert (review["conflicts"], review["dropped_conflicts"]) == ([dated], 1)
+
+
+def test_a_conflict_with_a_grill_transcript_heading_is_dropped(tmp_path):
+    """Grill transcripts live under docs/decisions/grill/ but record no decision; only the
+    journal files at the top of docs/decisions do."""
+    root = _decisions(tmp_path)
+    grill = root / "grill" / "2026-12-08-search-task"
+    grill.mkdir(parents=True)
+    (grill / "transcript.md").write_text("## Q3 — which oracle\n\ntalk\n", "utf-8")
+    transcript = {"id": "grill/2026-12-08-search-task/transcript.md#Q3 — which oracle"}
+    errors, review = gate.validate_reply(_reply(conflicts=[transcript]), root)
+    assert errors == []
+    assert (review["conflicts"], review["dropped_conflicts"]) == ([], 1)
+
+
+@pytest.mark.parametrize(
+    "over, findings",
+    [
+        (
+            {
+                "verdict": "take-fix",
+                "fixes": [
+                    {"file": "a.py", "line": 3, "change": "x", "class": "regression"},
+                    {"file": "a.py", "line": 9, "change": "y", "class": "regression"},
+                ],
+            },
+            [{"class": "regression", "file": "a.py"}],
+        ),
+        (
+            {"verdict": "hold", "findings": [{"class": "design-modularity", "file": "b.py"}]},
+            [{"class": "design-modularity", "file": "b.py"}],
+        ),
+        (
+            {"verdict": "close", "findings": [{"class": "intent-vs-logic", "file": "c.py"}]},
+            [{"class": "intent-vs-logic", "file": "c.py"}],
+        ),
+        # A code-wrong contradicted claim blocks whatever the verdict says.
+        ({"claims": [CODE_WRONG]}, [{"class": "intent-vs-logic", "file": "src/retry.py"}]),
+        (
+            {"conflicts": [{"id": f"2026-Q4.md#{DECISION_HEADING}", "reason": "r"}]},
+            [{"class": "requirement-semantics", "file": "docs/decisions/2026-Q4.md"}],
+        ),
+    ],
+    ids=["take-fix", "hold", "close", "take-with-code-wrong-claim", "take-with-conflict"],
+)
+def test_a_blocking_reply_derives_its_findings(tmp_path, over, findings):
+    errors, review = gate.validate_reply(_reply(**over), _decisions(tmp_path))
+    assert errors == []
+    assert (gate.derive_blocking(review), gate.derive_findings(review)) == (True, findings)
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {},
+        {"sure": False, "risks": ["depends on code outside the diff"]},
+        {"claims": [dict(CODE_WRONG, impact="description-only")]},
+        {"claims": [dict(CODE_WRONG, status="unverified", impact="unknown")]},
+        {"fixes": [{"file": "a.py", "line": 3, "change": "x", "class": "regression"}]},
+        {"findings": [{"class": "performance", "file": "a.py"}]},
+    ],
+    ids=[
+        "clean",
+        "unsure-with-risks",
+        "description-only",
+        "unverified",
+        "take-with-fix-noted",
+        "take-with-finding-noted",
+    ],
+)
+def test_a_take_reply_with_nothing_code_wrong_passes(tmp_path, over):
+    errors, review = gate.validate_reply(_reply(**over), _decisions(tmp_path))
+    assert errors == []
+    assert (gate.derive_blocking(review), gate.derive_findings(review)) == (False, [])
 
 
 # --- the reviewer's tier raise (#2202) -------------------------------------
@@ -2321,18 +2558,78 @@ def test_a_skipped_review_needs_no_review_md(monkeypatch, tmp_path, capsys):
     assert "skip_reason=draft\n" in capsys.readouterr().out
 
 
-def _stamp(monkeypatch, tmp_path, rules_blob):
+def _stamp(monkeypatch, tmp_path, rules_blob, reply=None, model="claude-opus-test"):
     findings = tmp_path / "findings.json"
-    findings.write_text(json.dumps({"blocking": False, "findings": []}), "utf-8")
+    findings.write_text(json.dumps(reply or _reply()), "utf-8")
     monkeypatch.setenv("HEAD_SHA", SHA)
     monkeypatch.setenv("BASE_REF", "main")
+    monkeypatch.setenv("MODEL", model)
     if rules_blob is None:
         monkeypatch.delenv("RULES_BLOB", raising=False)
     else:
         monkeypatch.setenv("RULES_BLOB", rules_blob)
     out = tmp_path / "review-evidence.json"
-    code = gate.cmd_stamp(argparse.Namespace(findings=str(findings), out=str(out)))
-    return code, out
+    args = argparse.Namespace(
+        findings=str(findings), out=str(out), decisions=str(_decisions(tmp_path))
+    )
+    return gate.cmd_stamp(args), out
+
+
+def test_stamped_claims_reply_is_evidence_the_gate_reads(monkeypatch, tmp_path):
+    """The evidence stays schema 1 with `blocking` and `findings`, so the verdict (and a
+    host's older copy of it) judges it unchanged; the reply itself rides in `review`."""
+    reply = _reply(
+        claims=[CODE_WRONG],
+        conflicts=[{"id": "2026-Q4.md#nope", "reason": "r"}],
+        **{"raise": {"tier": "HIGH", "reason": "touches the gate"}},
+    )
+    code, out = _stamp(monkeypatch, tmp_path, OLD_RULES_BLOB, reply=reply)
+    assert code == 0
+    evidence = json.loads(out.read_text("utf-8"))
+    assert gate.validate_findings(evidence) == []
+    assert gate._judge_artifact(evidence, SHA, "main") == "evidence-blocking"
+    assert (evidence["blocking"], evidence["findings"], evidence["raise"]) == (
+        True,
+        [{"class": "intent-vs-logic", "file": "src/retry.py"}],
+        {"tier": "HIGH", "reason": "touches the gate"},
+    )
+    assert evidence["review"] == {
+        "prompt": "claims-v1",
+        "model": "claude-opus-test",
+        "verdict": "take",
+        "sure": True,
+        "reason": "does what it says",
+        "fixes": [],
+        "risks": [],
+        "claims": [CODE_WRONG],
+        "conflicts": [],
+        "dropped_conflicts": 1,
+        "findings": [],
+    }
+
+
+def test_a_passing_replys_own_findings_stay_in_the_review_record(monkeypatch, tmp_path):
+    """Under `take` the reply's findings do not block, so they are not evidence `findings`;
+    the `review` record still keeps them for the review retro."""
+    noted = [{"class": "performance", "file": "src/slow.py"}]
+    code, out = _stamp(monkeypatch, tmp_path, OLD_RULES_BLOB, reply=_reply(findings=noted))
+    assert code == 0
+    evidence = json.loads(out.read_text("utf-8"))
+    assert (evidence["blocking"], evidence["findings"]) == (False, [])
+    assert evidence["review"]["findings"] == noted
+
+
+@pytest.mark.parametrize("model", ["", "opus; rm -rf /"])
+def test_stamp_refuses_evidence_without_a_model_name(monkeypatch, tmp_path, model):
+    code, out = _stamp(monkeypatch, tmp_path, OLD_RULES_BLOB, model=model)
+    assert code == 1
+    assert not out.exists()
+
+
+def test_stamp_refuses_an_invalid_reply(monkeypatch, tmp_path):
+    code, out = _stamp(monkeypatch, tmp_path, OLD_RULES_BLOB, reply={"status": "unreviewed"})
+    assert code == 1
+    assert not out.exists()
 
 
 def test_stamped_evidence_records_the_review_md_blob_it_ran_under(monkeypatch, tmp_path):
