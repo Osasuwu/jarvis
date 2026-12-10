@@ -8,11 +8,14 @@ issue names or a regression. The values were recorded from the readers on main b
 move, not derived from the code under test.
 
 Columns, per path:
-  to_tickets jarvis / redrobot — `classify_static_paths` (cls, bucket), the /to-tickets Q1 answer
-  path_tier jarvis / redrobot  — `risk_tier.path_tier` tier against this repo's own list
-  classifier                   — the plan classifier's ordinal, what `risk_tier.classifier_tier`
-                                 computes for a one-path diff
-  gate                         — `code_gate_verdict.is_gate_machinery`
+  to_tickets  — `classify_static_paths` (cls, bucket), the /to-tickets Q1 answer for jarvis
+  path_tier   — `risk_tier.path_tier` tier against this repo's own list
+  classifier  — the plan classifier's ordinal, what `risk_tier.classifier_tier` computes for a
+                one-path diff
+  gate        — `code_gate_verdict.is_gate_machinery`
+
+The redrobot columns left with the redrobot entry (#2308): redrobot keeps its own
+`config/protected-paths.json`, and its own tests pin that list.
 
 Case variants and backslash paths are left out here: on main `fnmatch.fnmatch` folded case on
 Windows only, so their recorded answer depended on the OS. `agents/path_policy.py` now pins
@@ -52,78 +55,73 @@ risk_tier = _load("risk_tier")
 gate = _load("code_gate_verdict")
 
 JARVIS = "Osasuwu/jarvis"
-REDROBOT = "SergazyNarynov/redrobot"
 NONE = (None, None)
 HITL = (3, "hitl")
 GUARDED = (2, "guarded")
 
-# path: (to_tickets jarvis, to_tickets redrobot, path_tier jarvis, path_tier redrobot,
-#        classifier ordinal, gate machinery)
+# path: (to_tickets, path_tier, classifier ordinal, gate machinery), all for jarvis
 EXPECTED = {
     # jarvis hitl
-    "config/SOUL.md": (HITL, NONE, "LOW", "LOW", 1, False),
-    "AGENTS.md": (HITL, NONE, "LOW", "LOW", 1, False),
-    ".gitleaks.toml": (HITL, NONE, "LOW", "LOW", 1, False),
-    ".pre-commit-config.yaml": (HITL, NONE, "LOW", "LOW", 1, False),
-    ".claude/settings.json": (HITL, NONE, "LOW", "LOW", 1, False),
+    "config/SOUL.md": (HITL, "LOW", 1, False),
+    "AGENTS.md": (HITL, "LOW", 1, False),
+    ".gitleaks.toml": (HITL, "LOW", 1, False),
+    ".pre-commit-config.yaml": (HITL, "LOW", 1, False),
+    ".claude/settings.json": (HITL, "LOW", 1, False),
     # jarvis guarded, which is also the plan classifier's shared-surface list
-    "config/repos.conf": (GUARDED, NONE, "HIGH", "LOW", 2, False),
+    "config/repos.conf": (GUARDED, "HIGH", 2, False),
     # jarvis machinery
-    ".github/sub/f.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    ".github": (NONE, NONE, "LOW", "LOW", 1, False),
-    ".claude/sub/f.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    ".claude": (NONE, NONE, "LOW", "LOW", 1, False),
-    "agents/plan_classifier.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    "agents/plan_review_config.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    "config/plan_review.yaml": (NONE, NONE, "LOW", "LOW", 1, False),
-    "config/protected-paths.json": (NONE, NONE, "LOW", "LOW", 1, True),
-    "scripts/to_tickets_afk_fit.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    "pyproject.toml": (NONE, NONE, "LOW", "LOW", 1, False),
-    "uv.lock": (NONE, NONE, "LOW", "LOW", 1, False),
-    "package.json": (NONE, NONE, "LOW", "LOW", 1, False),
-    "package-lock.json": (NONE, NONE, "LOW", "LOW", 1, False),
-    "docs/reference/github-repo-setup.md": (NONE, NONE, "LOW", "LOW", 1, False),
-    "docs/reference/test-quality.md": (NONE, NONE, "LOW", "LOW", 1, False),
-    "docs/security/sub/f.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    "docs/security": (NONE, NONE, "LOW", "LOW", 1, False),
-    ".gitleaksignore": (NONE, NONE, "LOW", "LOW", 1, False),
-    "SECURITY.md": (NONE, NONE, "LOW", "LOW", 1, False),
-    # redrobot guarded
-    "redrobot/driver/sub/f.py": (NONE, GUARDED, "LOW", "HIGH", 1, False),
-    "redrobot/driver": (NONE, GUARDED, "LOW", "HIGH", 1, False),
-    "redrobot/planning/sub/f.py": (NONE, GUARDED, "LOW", "HIGH", 1, False),
-    "redrobot/planning": (NONE, GUARDED, "LOW", "HIGH", 1, False),
-    "redrobot/experiments.py": (NONE, GUARDED, "LOW", "HIGH", 1, False),
-    "tests/safety/sub/f.py": (NONE, GUARDED, "LOW", "HIGH", 1, False),
-    "tests/safety": (NONE, GUARDED, "LOW", "HIGH", 1, False),
-    "tests/experiments/test_rehearsal_guard.py": (NONE, GUARDED, "LOW", "HIGH", 1, False),
+    ".github/sub/f.py": (NONE, "LOW", 1, False),
+    ".github": (NONE, "LOW", 1, False),
+    ".claude/sub/f.py": (NONE, "LOW", 1, False),
+    ".claude": (NONE, "LOW", 1, False),
+    "agents/plan_classifier.py": (NONE, "LOW", 1, False),
+    "agents/plan_review_config.py": (NONE, "LOW", 1, False),
+    "config/plan_review.yaml": (NONE, "LOW", 1, False),
+    "config/protected-paths.json": (NONE, "LOW", 1, True),
+    "scripts/to_tickets_afk_fit.py": (NONE, "LOW", 1, False),
+    "pyproject.toml": (NONE, "LOW", 1, False),
+    "uv.lock": (NONE, "LOW", 1, False),
+    "package.json": (NONE, "LOW", 1, False),
+    "package-lock.json": (NONE, "LOW", 1, False),
+    "docs/reference/github-repo-setup.md": (NONE, "LOW", 1, False),
+    "docs/reference/test-quality.md": (NONE, "LOW", 1, False),
+    "docs/security/sub/f.py": (NONE, "LOW", 1, False),
+    "docs/security": (NONE, "LOW", 1, False),
+    ".gitleaksignore": (NONE, "LOW", 1, False),
+    "SECURITY.md": (NONE, "LOW", 1, False),
+    # redrobot's guarded paths, which no jarvis list holds
+    "redrobot/driver/sub/f.py": (NONE, "LOW", 1, False),
+    "redrobot/driver": (NONE, "LOW", 1, False),
+    "redrobot/planning/sub/f.py": (NONE, "LOW", 1, False),
+    "redrobot/planning": (NONE, "LOW", 1, False),
+    "redrobot/experiments.py": (NONE, "LOW", 1, False),
+    "tests/safety/sub/f.py": (NONE, "LOW", 1, False),
+    "tests/safety": (NONE, "LOW", 1, False),
+    "tests/experiments/test_rehearsal_guard.py": (NONE, "LOW", 1, False),
     # code_gate_verdict's gate machinery
-    ".github/workflows/code-review.yml": (NONE, NONE, "LOW", "LOW", 1, True),
-    ".github/workflows/code-gate-verdict.yml": (NONE, NONE, "LOW", "LOW", 1, True),
-    ".github/scripts/code_gate_verdict.py": (NONE, NONE, "LOW", "LOW", 1, True),
-    ".github/scripts/github_client.py": (NONE, NONE, "LOW", "LOW", 1, True),
-    ".github/actions/sub/f.py": (NONE, NONE, "LOW", "LOW", 1, True),
-    ".github/actions": (NONE, NONE, "LOW", "LOW", 1, True),
+    ".github/workflows/code-review.yml": (NONE, "LOW", 1, True),
+    ".github/workflows/code-gate-verdict.yml": (NONE, "LOW", 1, True),
+    ".github/scripts/code_gate_verdict.py": (NONE, "LOW", 1, True),
+    ".github/scripts/github_client.py": (NONE, "LOW", 1, True),
+    ".github/actions/sub/f.py": (NONE, "LOW", 1, True),
+    ".github/actions": (NONE, "LOW", 1, True),
     # outside every list today
-    "agents/plan_lock.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    "agents/path_policy.py": (NONE, NONE, "LOW", "LOW", 1, True),
-    "agents/__init__.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    "README.md": (NONE, NONE, "LOW", "LOW", 1, False),
-    "docs/guide.md": (NONE, NONE, "LOW", "LOW", 1, False),
-    "src/app.py": (NONE, NONE, "LOW", "LOW", 1, False),
-    ".github/workflows/pytest.yml": (NONE, NONE, "LOW", "LOW", 1, False),
-    ".github/scripts/unblock_ready.py": (NONE, NONE, "LOW", "LOW", 1, False),
+    "agents/plan_lock.py": (NONE, "LOW", 1, False),
+    "agents/path_policy.py": (NONE, "LOW", 1, True),
+    "agents/__init__.py": (NONE, "LOW", 1, False),
+    "README.md": (NONE, "LOW", 1, False),
+    "docs/guide.md": (NONE, "LOW", 1, False),
+    "src/app.py": (NONE, "LOW", 1, False),
+    ".github/workflows/pytest.yml": (NONE, "LOW", 1, False),
+    ".github/scripts/unblock_ready.py": (NONE, "LOW", 1, False),
 }
 
 
 def _row(path, protected, plan_config):
     jarvis = afk_fit.classify_static_paths([path], JARVIS, protected)
-    redrobot = afk_fit.classify_static_paths([path], REDROBOT, protected)
     return (
         (jarvis.cls, jarvis.bucket),
-        (redrobot.cls, redrobot.bucket),
         risk_tier.path_tier([path], JARVIS, ROOT)[0],
-        risk_tier.path_tier([path], REDROBOT, ROOT)[0],
         classify(
             plan_config,
             ChangeSet(
