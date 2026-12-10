@@ -1,7 +1,8 @@
 # Shadow review records (#2233)
 
 One section per PR, written from its `shadow-record-pr<N>-<attempt>` artifact and checked
-against the code. Procedure and the decision rule: `docs/reference/shadow-review.md`.
+against the code. The procedure and the decision rule were in the shadow's reference doc,
+removed in #2299; read them at commit 37661076 (`git show 37661076:docs/reference/shadow-review.md`).
 
 Marks: findings and contradicted claims are **real**, **false positive** or **unverifiable**,
 each with the `path:line` it was checked at; decision conflicts are **real** or **topic-only**.
@@ -198,3 +199,12 @@ Real defect code-gate missed: no.
 | claims, sonnet | take | - | - | 0.13 | 10 |
 
 Real defect code-gate missed: no.
+
+## End of the shadow, 2026-12-10
+
+The shadow review ended on 2026-12-10. Its decision rule was met on the first 10 records: the
+Opus claims leg found real misses code-gate did not on 3 of 10 PRs, the Sonnet leg on 1, so
+code-gate moved to the claims prompt on Opus (`docs/decisions/2026-Q4.md`, entries of 2026-12-09
+and 2026-12-10). With code-gate running that prompt, a second run measured nothing new and cost
+two extra reviews per PR. Its workflow, helper and tests were removed in #2297 (PR #2313), and its
+reference doc in #2299.
