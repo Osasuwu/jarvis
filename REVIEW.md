@@ -86,7 +86,8 @@ commit, never a re-run.
 
 Paths you could not read (left out of `changes.diff` or not staged in `.pr-head/`) do not block
 by themselves: the gate lists them in the `code-gate` summary as `evidence-partial`, and goes red
-only when nothing in the change could be read (#2300).
+only when no changed file's change is in the diff, every one a binary, an image or a diff too
+large to serve (#2300).
 
 The class names are also the CI gate's schema: `FINDING_CLASSES` in
 `.github/scripts/code_gate_verdict.py` accepts exactly these, and a test pins the two lists

@@ -161,10 +161,15 @@ Two workflows, split so a PR can never change the rule that judges it:
     summary lists the unreviewed paths with their reasons (first 50, each in a code span with
     backticks and control characters replaced, then `… and N more`; the full list is in the
     artifact);
-  - a record that read no changed path at all → red **`evidence-unreviewed`**, a clean result that
-    reviewed nothing. A PR of only a lockfile, a binary or a generated file too large to diff
+  - an incomplete record in which every changed path is listed `no-patch` or `image`, so none of
+    the change is in `changes.diff` → red **`evidence-unreviewed`**, a clean result that reviewed
+    nothing. A PR of only binaries, or of a generated file whose diff is too large to serve,
     lands here; the cure is to split the PR so the reviewer has something to read, or shrink the
-    file;
+    file. The other reasons do not count toward it: they mean only that no staged copy exists,
+    and the hunk is still in the diff (a one-line change to a lockfile over the size cap is
+    partial). Paths past the 500 stored entries keep no reasons and count as read, so the floor
+    errs toward partial. A record with nothing unread but images is complete, and a path with
+    nothing to read (an empty file, a pure rename) is not listed at all;
   - a clean artifact stamped before #2300 has no record: `evidence-clean`, whose summary adds
     "This review run recorded no coverage, so what it did not read is unknown."
 

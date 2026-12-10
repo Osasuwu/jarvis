@@ -143,7 +143,8 @@ COVERAGE_FILE = "coverage.json"
 COVERAGE_REASONS = ("no-patch", "file-limit", "no-blob", "size-limit", "image", "unsafe-path")
 # 500 entries of a path at most 1024 bytes long once JSON-escaped (the evidence is
 # written with `ensure_ascii`, where one non-ASCII character takes 6 or 12 bytes)
-# keep the evidence under MAX_EVIDENCE_BYTES.
+# bound the coverage record's share of the evidence near 600 KB, inside
+# MAX_EVIDENCE_BYTES; the `review` and `findings` fields are bounded elsewhere or not.
 MAX_COVERAGE_ENTRIES = 500
 MAX_COVERAGE_PATH = 1024
 
@@ -648,7 +649,6 @@ _WORST_FIRST = (
     "evidence-blocking",
     "evidence-expired",
     "evidence-missing",
-    "evidence-unreviewed",
 )
 
 _EVIDENCE_MESSAGES = {
@@ -675,9 +675,10 @@ _EVIDENCE_MESSAGES = {
         "every changed file. Not reviewed:"
     ),
     "evidence-unreviewed": (
-        "Nothing in this change could be read by the reviewer: every changed file with "
-        "content was left out of its diff and staged copy, so its clean result reviewed "
-        "nothing. Split the PR or shrink the unreadable files, then push. Not reviewed:"
+        "Nothing in this change could be read by the reviewer: no changed file's change "
+        "is in the diff it reads (a binary, an image, or a diff too large to serve), so "
+        "its clean result reviewed nothing. Split the PR or shrink the unreadable files, "
+        "then push. Not reviewed:"
     ),
     "cosmetic": (
         "Every changed file is cosmetic, and a bound review run recorded that for this "
@@ -710,10 +711,14 @@ def _span(path):
 
 
 def _read_nothing(cov):
-    """Whether an incomplete record shows a change of which nothing was read: no
-    changed path was reviewed. Images need no exception here: unread images alone
-    leave a record complete, so it never reaches this check."""
-    return cov["changed"] - len(cov["unreviewed"]) - cov["truncated"] <= 0
+    """Whether an incomplete record shows a change of which nothing was read: every
+    changed path is stored as `no-patch` or `image`, so none of the change is in
+    `changes.diff`. The other reasons mean only that no staged copy exists; the hunk
+    is still in the diff, so such a path was read. Paths past the stored entries keep
+    no reasons and count as read: the floor errs toward a green partial, never
+    toward a red no admin-merge case covers."""
+    unread = sum(1 for e in cov["unreviewed"] if {"no-patch", "image"} & set(e["reasons"]))
+    return cov["changed"] - unread <= 0
 
 
 def _clean_verdict(records):

@@ -3946,9 +3946,10 @@ PARTIAL_HEAD = (
     "every changed file. Not reviewed:"
 )
 UNREVIEWED_HEAD = (
-    "Nothing in this change could be read by the reviewer: every changed file with "
-    "content was left out of its diff and staged copy, so its clean result reviewed "
-    "nothing. Split the PR or shrink the unreadable files, then push. Not reviewed:"
+    "Nothing in this change could be read by the reviewer: no changed file's change "
+    "is in the diff it reads (a binary, an image, or a diff too large to serve), so "
+    "its clean result reviewed nothing. Split the PR or shrink the unreadable files, "
+    "then push. Not reviewed:"
 )
 NO_COVERAGE = (
     "A bound review run carries clean evidence for this commit. This review run "
@@ -4034,10 +4035,29 @@ def test_paths_the_record_did_not_store_join_the_more_count():
     ]
 
 
-def test_paths_the_record_did_not_store_count_toward_nothing_read():
+def test_paths_the_record_did_not_store_do_not_count_toward_nothing_read():
+    """Their reasons are not stored, so the floor cannot call them unread: the
+    verdict errs toward a green partial, never toward a red with no way out."""
     cov = _cov(changed=7, unreviewed=_unread("a.bin", "b.bin"), truncated=5)
     got = _ev([_covered(cov)])
-    assert (got.green, got.code) == (False, "evidence-unreviewed")
+    assert (got.green, got.code) == (True, "evidence-partial")
+
+
+@pytest.mark.parametrize("reason", ["size-limit", "file-limit", "no-blob", "unsafe-path"])
+def test_a_path_whose_hunk_is_in_the_diff_was_read(reason):
+    """These reasons only mean no staged copy: the patch is still in changes.diff, so a
+    one-line change to a file over the size cap is partial, not unreviewed."""
+    got = _ev([_covered(_cov(changed=1, unreviewed=_unread("package-lock.json", reason=reason)))])
+    assert got == gate.Verdict(
+        True, "evidence-partial", f"{PARTIAL_HEAD}\n- `package-lock.json` — {reason}"
+    )
+
+
+def test_more_unread_images_than_the_record_stores_are_partial_not_unreviewed():
+    images = _unread(*[f"i{n:03}.png" for n in range(500)], reason="image")
+    cov = _cov(changed=600, unreviewed=images, truncated=100)
+    got = _ev([_covered(cov)])
+    assert (got.green, got.code) == (True, "evidence-partial")
 
 
 def test_a_path_cannot_break_out_of_its_code_span():
