@@ -12,7 +12,10 @@ not the file text.
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -394,3 +397,73 @@ def test_reviewer_prompt_names_the_pr_from_the_actions_input(attempt):
     dispatch, so the prompt reads the `pr-number` input the caller passes."""
     prompt = _reviewer_prompts()[attempt]
     assert re.findall(r"Review PR #(\$\{\{[^}]*\}\})", prompt) == ["${{ inputs.pr-number }}"]
+
+
+# --- the claims-check reviewer on the caller's model (#2297) ----------------
+
+
+def _reviewer_flags(attempt: int) -> list[str]:
+    (step,) = [s for s in _steps(ACTION) if s.get("id") == ("review1", "review2")[attempt]]
+    lines = [ln.strip() for ln in step["with"]["claude_args"].splitlines()]
+    tools = ("--allowed-tools", "--disallowed-tools")
+    return [ln for ln in lines if ln.startswith("--") and not ln.startswith(tools)]
+
+
+@pytest.mark.parametrize("attempt", [0, 1], ids=["attempt-1", "attempt-2"])
+def test_both_attempts_run_the_callers_model_under_the_turn_cap(attempt):
+    """The model comes from the caller (no model literal in the shared action, per
+    docs/reference/pinned-actions.md); 30 turns per attempt is the cap the #2297 plan
+    fixed (shadow data: valid Opus replies took 7-18 turns)."""
+    flags = _reviewer_flags(attempt)
+    assert flags[:3] == ["--model ${{ inputs.model }}", "--max-turns 30", "--effort high"]
+
+
+def test_the_caller_reviews_on_opus():
+    """Decision 2026-12-09 (docs/decisions/2026-Q4.md): code-gate runs on Opus."""
+    (call,) = [s for s in _steps(REVIEW) if "code-review" in str(s.get("uses", ""))]
+    assert call["with"]["model"] == "opus"
+
+
+@pytest.mark.parametrize("name", ["Validate findings (attempt 1)", "Validate findings"])
+def test_validation_checks_conflicts_against_the_base_decisions(name):
+    (step,) = [s for s in _steps(ACTION) if s.get("name") == name]
+    assert step["run"].endswith(' validate --findings "$FINDINGS" --decisions docs/decisions')
+
+
+def test_stamp_records_the_model_and_the_base_decisions():
+    (stamp,) = [s for s in _steps(ACTION) if s.get("name") == "Stamp review evidence"]
+    assert stamp["env"]["MODEL"] == "${{ inputs.model }}"
+    assert stamp["run"].endswith(
+        ' stamp --findings "$FINDINGS" --decisions docs/decisions --out review-evidence.json'
+    )
+
+
+@pytest.mark.parametrize(
+    "model, code", [("opus", 0), ("claude-opus-5-5", 0), ("opus --dangerously", 1), ("", 1)]
+)
+def test_the_model_input_is_refused_unless_it_is_a_plain_name(tmp_path, model, code):
+    """The first step runs as written: a model input that could smuggle a flag into
+    `claude_args` stops the job before the reviewer."""
+    bash = shutil.which("bash")
+    assert bash, "bash is needed to run the action's first step"
+    (first,) = [
+        s
+        for s in _steps(ACTION)
+        if s.get("name") == "Check inputs and export the review environment"
+    ]
+    env_file = tmp_path / "env"
+    env_file.write_text("", "utf-8")
+    run = subprocess.run(
+        [bash, "-c", first["run"]],
+        env={
+            "PATH": os.environ["PATH"],
+            "IN_PR_NUMBER": "7",
+            "IN_HEAD_SHA": "a" * 40,
+            "IN_MODEL": model,
+            "GITHUB_ENV": env_file.as_posix(),
+        },
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == code, run.stdout + run.stderr
+    assert first["env"]["IN_MODEL"] == "${{ inputs.model }}"

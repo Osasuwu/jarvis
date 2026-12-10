@@ -267,6 +267,169 @@ def validate_raise(value):
     return errors
 
 
+# --- the claims-check reply (#2297) ---------------------------------------
+#
+# The reviewer writes a claims-check reply (lifted from the shadow review's prompt, #2233,
+# not imported: this script stays one of the three files a host diffs). `validate_reply`
+# checks and normalises it; `derive_blocking` and `derive_findings` turn it into the
+# `blocking`/`findings` pair the evidence has always carried, so the verdict and a host's
+# older copy of it read the evidence unchanged. Rule text: REVIEW.md "What blocks".
+
+VERDICTS = ("take", "take-fix", "hold", "close")
+BLOCKING_VERDICTS = frozenset({"take-fix", "hold", "close"})
+CLAIM_STATUSES = ("verified", "contradicted", "unverified")
+IMPACTS = ("code-wrong", "description-only", "unknown")
+CLAIM_EVIDENCE = re.compile(r"([\w./-]+):\d+")
+DECISIONS_DIR = "docs/decisions"
+REVIEW_PROMPT = "claims-v1"
+MODEL_NAME = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def _decision_headings(path):
+    """The `## ` and `### ` headings of a journal file: older entries are `### ` topics under a
+    session heading, entries since 2026-12-01 are `## <date> — ...` with none under them."""
+    return {
+        line.split(" ", 1)[1].strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.startswith(("## ", "### "))
+    }
+
+
+def _conflict_exists(conflict_id, decisions_root):
+    """Does `<file under docs/decisions>#<## or ### heading>` name a recorded decision?"""
+    if not isinstance(conflict_id, str) or "#" not in conflict_id:
+        return False
+    rel, heading = conflict_id.split("#", 1)
+    rel = rel.removeprefix(DECISIONS_DIR + "/")
+    root = Path(decisions_root).resolve()
+    path = (root / rel).resolve()
+    if root not in path.parents or path.suffix != ".md" or not path.is_file():
+        return False
+    return heading.strip() in _decision_headings(path)
+
+
+def _normalised_claim(claim):
+    """A claim without `path:line` evidence, or with an unknown status, is unverified."""
+    if not isinstance(claim, dict):
+        return {"claim": str(claim), "status": "unverified", "impact": "unknown"}
+    claim = dict(claim)
+    status = claim.get("status")
+    if not CLAIM_EVIDENCE.search(str(claim.get("evidence") or "")) or status not in CLAIM_STATUSES:
+        claim["status"] = "unverified"
+        claim["impact"] = "unknown"
+    elif status != "verified" and claim.get("impact") not in IMPACTS:
+        claim["impact"] = "unknown"
+    return claim
+
+
+def _is_code_wrong(claim):
+    return claim["status"] == "contradicted" and claim.get("impact") == "code-wrong"
+
+
+def derive_blocking(review):
+    """The reply blocks iff its verdict is take-fix, hold or close, a claim is contradicted
+    with code-wrong impact (whatever the verdict), or a conflict survived validation."""
+    return (
+        review["verdict"] in BLOCKING_VERDICTS
+        or any(_is_code_wrong(c) for c in review["claims"])
+        or bool(review["conflicts"])
+    )
+
+
+def derive_findings(review):
+    """The evidence `findings` of a validated reply: [] when it does not block, else the
+    de-duplicated union of its fixes, code-wrong claims, conflicts and own findings."""
+    if not derive_blocking(review):
+        return []
+    pairs = [(f["class"], f["file"]) for f in review["fixes"]]
+    pairs += [
+        ("intent-vs-logic", CLAIM_EVIDENCE.search(c["evidence"]).group(1))
+        for c in review["claims"]
+        if _is_code_wrong(c)
+    ]
+    pairs += [
+        (
+            "requirement-semantics",
+            f"{DECISIONS_DIR}/{c['id'].split('#', 1)[0].removeprefix(DECISIONS_DIR + '/')}",
+        )
+        for c in review["conflicts"]
+    ]
+    pairs += [(f["class"], f["file"]) for f in review["findings"]]
+    return [{"class": k, "file": f} for k, f in dict.fromkeys(pairs)]
+
+
+def _finding_errors(findings, label):
+    errors = []
+    for i, f in enumerate(findings):
+        if not isinstance(f, dict):
+            errors.append(f"{label}[{i}] is not an object")
+            continue
+        if f.get("class") not in FINDING_CLASSES:
+            errors.append(f"{label}[{i}].class {f.get('class')!r} is not one of the 8 classes")
+        if not isinstance(f.get("file"), str) or not f.get("file"):
+            errors.append(f"{label}[{i}].file must be a non-empty string")
+    return errors
+
+
+def validate_reply(reply, decisions_root):
+    """`(errors, review)`: the reply's problems, and the reply with its evidence rules
+    applied (claims without `path:line` evidence become unverified/unknown; conflicts that
+    name no `## `/`### ` heading under `decisions_root` are dropped and counted). `review` is
+    None on any error; an invalid reply is never stamped, so the gate fails closed."""
+    if not isinstance(reply, dict):
+        return ["the reply is not one JSON object"], None
+    errors = []
+    if reply.get("verdict") not in VERDICTS:
+        errors.append(f"verdict must be one of {', '.join(VERDICTS)}")
+    if not isinstance(reply.get("sure"), bool):
+        errors.append("sure must be true or false")
+    if not isinstance(reply.get("reason", ""), str):
+        errors.append("reason must be a string")
+    for key in ("fixes", "claims", "conflicts", "risks", "findings"):
+        if not isinstance(reply.get(key, []), list):
+            errors.append(f"{key} must be a list")
+    fixes = reply.get("fixes", []) if isinstance(reply.get("fixes", []), list) else []
+    if reply.get("verdict") == "take-fix" and not fixes:
+        errors.append("a take-fix verdict needs at least one fix")
+    for i, fix in enumerate(fixes, 1):
+        line = fix.get("line") if isinstance(fix, dict) else None
+        if (
+            not isinstance(fix, dict)
+            or not isinstance(fix.get("file"), str)
+            or not fix.get("file")
+            or not isinstance(line, int)
+            or isinstance(line, bool)
+            or fix.get("class") not in FINDING_CLASSES
+        ):
+            errors.append(f"fix {i} needs a file, an integer line and one of the 8 classes")
+    if isinstance(reply.get("findings", []), list):
+        errors.extend(_finding_errors(reply.get("findings", []), "findings"))
+    if "raise" in reply:
+        errors.extend(validate_raise(reply["raise"]))
+    if errors:
+        return errors, None
+    conflicts = reply.get("conflicts", [])
+    kept = [
+        c
+        for c in conflicts
+        if isinstance(c, dict) and _conflict_exists(c.get("id"), decisions_root)
+    ]
+    review = {
+        "verdict": reply["verdict"],
+        "sure": reply["sure"],
+        "reason": reply.get("reason", ""),
+        "fixes": fixes,
+        "risks": reply.get("risks", []),
+        "claims": [_normalised_claim(c) for c in reply.get("claims", [])],
+        "conflicts": kept,
+        "dropped_conflicts": len(conflicts) - len(kept),
+        "findings": reply.get("findings", []),
+    } | ({"raise": reply["raise"]} if "raise" in reply else {})
+    if derive_blocking(review) and not derive_findings(review):
+        return ["a blocking reply must name at least one finding"], None
+    return [], review
+
+
 def check_clean_tree(porcelain, findings_path):
     """Paths dirty in `git status --porcelain` output, apart from the findings file."""
     dirty = []
@@ -1281,9 +1444,9 @@ def _read_json(path):
 
 
 def cmd_validate(args):
-    errors = validate_findings(_read_json(args.findings))
+    errors, _ = validate_reply(_read_json(args.findings), args.decisions)
     for e in errors:
-        print(f"invalid findings: {e}", file=sys.stderr)
+        print(f"invalid reply: {e}", file=sys.stderr)
     return 1 if errors else 0
 
 
@@ -1307,18 +1470,36 @@ def _write_evidence(obj, out):
 
 
 def cmd_stamp(args):
-    findings = _read_json(args.findings)
-    if validate_findings(findings):
-        print("refusing to stamp invalid findings", file=sys.stderr)
+    errors, review = validate_reply(_read_json(args.findings), args.decisions)
+    if errors:
+        print("refusing to stamp an invalid reply", file=sys.stderr)
         return 1
     rules_blob = os.environ.get("RULES_BLOB", "")
     if not BLOB_SHA.fullmatch(rules_blob):
         print(f"refusing to stamp: RULES_BLOB {rules_blob!r} is not a blob SHA", file=sys.stderr)
         return 1
-    _write_evidence(
-        build_evidence(findings, os.environ["HEAD_SHA"], os.environ["BASE_REF"], rules_blob),
-        args.out,
-    )
+    model = os.environ.get("MODEL", "")
+    if not MODEL_NAME.fullmatch(model):
+        print(f"refusing to stamp: MODEL {model!r} is not a model name", file=sys.stderr)
+        return 1
+    findings = {"blocking": derive_blocking(review), "findings": derive_findings(review)}
+    if "raise" in review:
+        findings["raise"] = review["raise"]
+    record = {"prompt": REVIEW_PROMPT, "model": model} | {
+        k: review[k]
+        for k in (
+            "verdict",
+            "sure",
+            "reason",
+            "fixes",
+            "risks",
+            "claims",
+            "conflicts",
+            "dropped_conflicts",
+        )
+    }
+    evidence = build_evidence(findings, os.environ["HEAD_SHA"], os.environ["BASE_REF"], rules_blob)
+    _write_evidence(evidence | {"review": record}, args.out)
     return 0
 
 
@@ -1442,12 +1623,14 @@ def main(argv=None):
     p.set_defaults(fn=cmd_prepare)
     p = sub.add_parser("validate")
     p.add_argument("--findings", required=True)
+    p.add_argument("--decisions", default=DECISIONS_DIR)
     p.set_defaults(fn=cmd_validate)
     p = sub.add_parser("check-tree")
     p.add_argument("--findings", required=True)
     p.set_defaults(fn=cmd_check_tree)
     p = sub.add_parser("stamp")
     p.add_argument("--findings", required=True)
+    p.add_argument("--decisions", default=DECISIONS_DIR)
     p.add_argument("--out", default=EVIDENCE_FILE)
     p.set_defaults(fn=cmd_stamp)
     p = sub.add_parser("skip")

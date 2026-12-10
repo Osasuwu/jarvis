@@ -18,7 +18,9 @@ Everything host-specific is a caller input; secrets are passed by name. jarvis's
 
 The `risk-tier` action takes `bot-login`. The `code-review` action takes
 `claude-code-oauth-token` (the caller's `CLAUDE_CODE_OAUTH_TOKEN` secret: an action cannot read
-secrets), `pr-number` and `head-sha`, all required.
+secrets), `pr-number`, `head-sha` and `model` (the reviewer's model alias or ID, a plain name
+the action checks before use; jarvis passes `opus`), all required. `model` exists from the
+commit of #2297 on: a pin older than that ignores it with an "unexpected input" warning.
 
 Never `secrets: inherit`: it hands the host's whole secret store to the pinned callee.
 `tests/ci/test_jarvis_pin_guard.py` fails on it in jarvis's own workflows.

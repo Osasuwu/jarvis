@@ -109,3 +109,6 @@ jobs:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           pr-number: ${{ env.PR_NUMBER }}
           head-sha: ${{ env.EXPECTED_HEAD_SHA }}
+          # Read only once the pin points at a commit whose action declares it
+          # (#2297); the old pin warns about the unexpected input and ignores it.
+          model: opus
