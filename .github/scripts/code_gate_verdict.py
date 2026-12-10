@@ -53,6 +53,7 @@ every other subcommand, and `resolve` on an event, runs from the script alone.
 import argparse
 import base64
 import datetime
+import hashlib
 import http.client
 import io
 import json
@@ -131,6 +132,18 @@ MAX_FILE_PAGES = 30  # the PR files API serves at most 3000 files
 MAX_HEAD_FILES = 200
 MAX_HEAD_FILE_BYTES = 1 << 20
 MAX_HEAD_TOTAL_BYTES = 20 << 20
+# Coverage: the changed paths the reviewer could not read, and why (#2300).
+#   no-patch     not in changes.diff: the files API gave no patch for a change with content
+#   file-limit   not staged: past MAX_HEAD_FILES
+#   no-blob      not staged: the files API named no blob
+#   size-limit   not staged: over MAX_HEAD_FILE_BYTES, or past MAX_HEAD_TOTAL_BYTES in total
+#   image        not staged by design; alone it does not make coverage incomplete
+#   unsafe-path  not staged: the path cannot be written under the data directory
+COVERAGE_FILE = "coverage.json"
+COVERAGE_REASONS = ("no-patch", "file-limit", "no-blob", "size-limit", "image", "unsafe-path")
+# 500 entries of at most 1024 characters keep the evidence under MAX_EVIDENCE_BYTES.
+MAX_COVERAGE_ENTRIES = 500
+MAX_COVERAGE_PATH = 1024
 
 
 class Verdict(NamedTuple):
@@ -265,6 +278,44 @@ def validate_raise(value):
             f"raise.reason must be a non-empty string of at most {MAX_RAISE_REASON} characters"
         )
     return errors
+
+
+_COVERAGE_KEYS = frozenset(
+    {"complete", "changed", "additions", "deletions", "unreviewed", "truncated"}
+)
+
+
+def _count(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def validate_coverage(cov):
+    """Whether `cov` is a coverage record `coverage_record` could have written (#2300):
+    the keys, their types, reasons from COVERAGE_REASONS in their fixed order, the caps,
+    and `complete` agreeing with the entries."""
+    if not isinstance(cov, dict) or set(cov) != _COVERAGE_KEYS:
+        return False
+    if not all(_count(cov[k]) for k in ("changed", "additions", "deletions", "truncated")):
+        return False
+    entries = cov["unreviewed"]
+    if not isinstance(entries, list) or len(entries) > MAX_COVERAGE_ENTRIES:
+        return False
+    if len(entries) + cov["truncated"] > cov["changed"]:
+        return False
+    for e in entries:
+        if not isinstance(e, dict) or set(e) != {"path", "reasons"}:
+            return False
+        path, reasons = e["path"], e["reasons"]
+        if not isinstance(path, str) or not path or len(path) > MAX_COVERAGE_PATH:
+            return False
+        if not isinstance(reasons, list) or not reasons:
+            return False
+        if not all(isinstance(r, str) and r in COVERAGE_REASONS for r in reasons):
+            return False
+        if reasons != sorted(set(reasons), key=COVERAGE_REASONS.index):
+            return False
+    complete = cov["truncated"] == 0 and all(e["reasons"] == ["image"] for e in entries)
+    return cov["complete"] is complete
 
 
 # --- the claims-check reply (#2297) ---------------------------------------
@@ -580,6 +631,7 @@ _WORST_FIRST = (
     "evidence-blocking",
     "evidence-expired",
     "evidence-missing",
+    "evidence-unreviewed",
 )
 
 _EVIDENCE_MESSAGES = {
@@ -601,18 +653,78 @@ _EVIDENCE_MESSAGES = {
         "earlier commit does not carry forward."
     ),
     "evidence-clean": "A bound review run carries clean evidence for this commit.",
+    "evidence-partial": (
+        "A bound review run carries clean evidence for this commit, but it did not read "
+        "every changed file. Not reviewed:"
+    ),
+    "evidence-unreviewed": (
+        "Nothing in this change could be read by the reviewer: every changed file with "
+        "content was left out of its diff and staged copy, so its clean result reviewed "
+        "nothing. Split the PR or shrink the unreadable files, then push. Not reviewed:"
+    ),
     "cosmetic": (
         "Every changed file is cosmetic, and a bound review run recorded that for this "
         "commit; no review needed."
     ),
 }
 
-# The two codes a positive result from a bound review run earns.
-_GREEN_CODES = frozenset({"evidence-clean", "cosmetic"})
+# The codes a positive result from a bound review run earns. `evidence-partial` is a
+# clean review that did not read every changed file: green, its summary names what
+# was not read (#2300).
+_GREEN_CODES = frozenset({"evidence-clean", "evidence-partial", "cosmetic"})
+
+NO_COVERAGE_NOTE = "This review run recorded no coverage, so what it did not read is unknown."
+MAX_SUMMARY_PATHS = 50
+MAX_SUMMARY_PATH_CHARS = 200
+_UNSAFE_IN_SPAN = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def _verdict(code):
     return Verdict(code in _GREEN_CODES, code, _EVIDENCE_MESSAGES[code])
+
+
+def _span(path):
+    """`path` as one Markdown code span: a backtick or a control character in it
+    could close the span or start a new line of the summary."""
+    shown = _UNSAFE_IN_SPAN.sub("?", path.replace("`", "'"))
+    if len(shown) > MAX_SUMMARY_PATH_CHARS:
+        shown = shown[:MAX_SUMMARY_PATH_CHARS] + "…"
+    return f"`{shown}`"
+
+
+def _read_nothing(cov):
+    """Whether an incomplete record shows a change of which nothing was read: no
+    changed path was reviewed. Images need no exception here: unread images alone
+    leave a record complete, so it never reaches this check."""
+    return cov["changed"] - len(cov["unreviewed"]) - cov["truncated"] <= 0
+
+
+def _clean_verdict(records):
+    """The verdict for clean evidence, given the coverage record of each clean
+    artifact counted (None for one stamped before #2300)."""
+    stored = [c for c in records if c is not None]
+    incomplete = [c for c in stored if not c["complete"]]
+    if not incomplete:
+        if len(stored) < len(records):
+            code = "evidence-clean"
+            return Verdict(True, code, f"{_EVIDENCE_MESSAGES[code]} {NO_COVERAGE_NOTE}")
+        return _verdict("evidence-clean")
+    code = "evidence-unreviewed" if any(_read_nothing(c) for c in stored) else "evidence-partial"
+    unread = {}
+    for c in incomplete:
+        for e in c["unreviewed"]:
+            unread.setdefault(e["path"], e["reasons"])
+    lines = [_EVIDENCE_MESSAGES[code]]
+    lines += [
+        f"- {_span(path)} — {', '.join(reasons)}"
+        for path, reasons in list(unread.items())[:MAX_SUMMARY_PATHS]
+    ]
+    more = max(0, len(unread) - MAX_SUMMARY_PATHS) + max(c["truncated"] for c in incomplete)
+    if more:
+        lines.append(
+            f"… and {more} more; the full list is in the review-evidence-<attempt> artifact."
+        )
+    return Verdict(code in _GREEN_CODES, code, "\n".join(lines))
 
 
 def _judge_artifact(art, head_sha, base_ref):
@@ -629,7 +741,13 @@ def _judge_artifact(art, head_sha, base_ref):
         return "evidence-sha-mismatch"
     if art.get("base_ref") != base_ref:
         return "evidence-base-mismatch"
-    return "evidence-blocking" if art["blocking"] else "clean"
+    if art["blocking"]:
+        return "evidence-blocking"
+    # Checked only on a clean artifact: a bad record must not turn a sticky
+    # blocking verdict into a supersedable `evidence-invalid` one.
+    if "coverage" in art and not validate_coverage(art["coverage"]):
+        return "evidence-invalid"
+    return "clean"
 
 
 def _is_cosmetic_marker(art, head_sha, base_ref):
@@ -655,7 +773,7 @@ def evaluate_evidence(entries, pr_number, head_sha, base_ref, default_branch, co
     review is for code; it supersedes the same reds a clean run does and lifts neither
     a blocking nor an unreadable one. On a PR with code it is ignored like any skip."""
     reds = set()
-    clean = 0
+    clean = []  # the coverage record of each clean artifact, None where it has none
     marked = 0
     for e in entries:
         run = e["run"]
@@ -688,7 +806,7 @@ def evaluate_evidence(entries, pr_number, head_sha, base_ref, default_branch, co
                 reds.add(result)
             continue
         if result == "clean":
-            clean += 1
+            clean.append(e["artifact"].get("coverage"))
         elif result == "skipped":
             if cosmetic and _is_cosmetic_marker(e["artifact"], head_sha, base_ref):
                 marked += 1
@@ -705,7 +823,7 @@ def evaluate_evidence(entries, pr_number, head_sha, base_ref, default_branch, co
     if "evidence-unreadable" in reds:
         return _verdict("evidence-unreadable")
     if clean:
-        return _verdict("evidence-clean")
+        return _clean_verdict(clean)
     if marked:
         return _verdict("cosmetic")
     for code in _WORST_FIRST:
@@ -1352,14 +1470,53 @@ def build_diff(files):
     return "".join(chunks)
 
 
+def _missing_patch(f, staged_size):
+    """Whether a file's change has content that `changes.diff` leaves out.
+
+    The files API gives no patch for a binary file (and reports `changes: 0` for it),
+    for an empty file, for a pure rename or mode change, and for a diff too large to
+    serve. Only the first and the last hide content: an empty staged blob or a change
+    of name or mode alone has nothing to read, and a removed file with no line count
+    removed nothing anyone reads."""
+    if f.get("patch"):
+        return False
+    status = f.get("status")
+    changes = f.get("changes") or 0
+    if status in ("renamed", "copied", "changed") and changes == 0:
+        return False
+    if status == "removed":
+        return changes != 0
+    return staged_size != 0
+
+
+def coverage_record(files, unread):
+    """The coverage record of one review input: `unread` is [(path, reasons)] in file
+    order. Complete when no path is unread for a reason other than `image`."""
+    stored = [
+        {"path": path[:MAX_COVERAGE_PATH], "reasons": reasons}
+        for path, reasons in unread[:MAX_COVERAGE_ENTRIES]
+    ]
+    truncated = len(unread) - len(stored)
+    return {
+        "complete": truncated == 0 and all(e["reasons"] == ["image"] for e in stored),
+        "changed": len(files),
+        "additions": sum(f.get("additions") or 0 for f in files),
+        "deletions": sum(f.get("deletions") or 0 for f in files),
+        "unreviewed": stored,
+        "truncated": truncated,
+    }
+
+
 def write_head_data(api, head_repo, files, out_dir):
-    """Head-side content into `out_dir/<path>.pr` plus `changes.diff` and `changes.txt`.
+    """Head-side content into `out_dir/<path>.pr` plus `changes.diff`, `changes.txt` and
+    the coverage record `coverage.json`; returns the sha256 hex of `coverage.json`.
 
     Nothing is written under a name the harness would treat as config (`.claude/...`):
     the `.pr` suffix and the foreign root keep PR-controlled files inert.
     """
     os.makedirs(out_dir, exist_ok=True)
     manifest = []
+    unread = []
     total = 0
     fetched = 0
     for f in files:
@@ -1367,19 +1524,25 @@ def write_head_data(api, head_repo, files, out_dir):
         status = f.get("status")
         note = status
         rel = safe_relpath(name)
+        staged = None  # the staged blob's size, when one was staged
+        reason = None  # why the head content was not staged
         if status == "removed":
             pass
         elif rel is None:
             note = f"{status} (unsafe path, not fetched)"
+            reason = "unsafe-path"
         elif name.endswith(_IMAGE_EXT):
             note = f"{status} (image, not fetched)"
+            reason = "image"
         elif fetched >= MAX_HEAD_FILES or not f.get("sha"):
             note = f"{status} (not fetched: limit)"
+            reason = "file-limit" if fetched >= MAX_HEAD_FILES else "no-blob"
         else:
             blob = api("GET", f"repos/{head_repo}/git/blobs/{f['sha']}")
             size = blob.get("size", 0)
             if size > MAX_HEAD_FILE_BYTES or total + size > MAX_HEAD_TOTAL_BYTES:
                 note = f"{status} (not fetched: {size} bytes)"
+                reason = "size-limit"
             else:
                 target = os.path.join(out_dir, *rel.split("/")) + ".pr"
                 os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -1387,12 +1550,25 @@ def write_head_data(api, head_repo, files, out_dir):
                     fh.write(base64.b64decode(blob["content"]))
                 total += size
                 fetched += 1
+                staged = size
+        reasons = []
+        if reason != "image" and _missing_patch(f, staged):
+            note = f"{note} (not in diff)"
+            reasons.append("no-patch")
+        if reason:
+            reasons.append(reason)
+        if reasons:
+            unread.append((name, reasons))
         prev = f.get("previous_filename")
         manifest.append(f"{note}\t{name}" + (f"\t(was {prev})" if prev else ""))
     with open(os.path.join(out_dir, "changes.diff"), "w", encoding="utf-8") as fh:
         fh.write(build_diff(files))
     with open(os.path.join(out_dir, "changes.txt"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(manifest) + "\n")
+    data = (json.dumps(coverage_record(files, unread), indent=2) + "\n").encode("utf-8")
+    with open(os.path.join(out_dir, COVERAGE_FILE), "wb") as fh:
+        fh.write(data)
+    return hashlib.sha256(data).hexdigest()
 
 
 # --- CLI -------------------------------------------------------------------
@@ -1454,7 +1630,10 @@ def cmd_prepare(args):
     _output("skip_reason", reason)
     if not reason:
         _output("rules_blob", rules_blob)
-        write_head_data(api, pr["head"]["repo"]["full_name"], files, args.head_dir)
+        _output(
+            "coverage_sha256",
+            write_head_data(api, pr["head"]["repo"]["full_name"], files, args.head_dir),
+        )
     return 0
 
 
@@ -1505,6 +1684,9 @@ def cmd_stamp(args):
     if not MODEL_NAME.fullmatch(model):
         print(f"refusing to stamp: MODEL {model!r} is not a model name", file=sys.stderr)
         return 1
+    coverage = _read_coverage(args.coverage, os.environ.get("COVERAGE_SHA256", ""))
+    if coverage is None:
+        return 1
     findings = {"blocking": derive_blocking(review), "findings": derive_findings(review)}
     if "raise" in review:
         findings["raise"] = review["raise"]
@@ -1523,8 +1705,34 @@ def cmd_stamp(args):
         )
     }
     evidence = build_evidence(findings, os.environ["HEAD_SHA"], os.environ["BASE_REF"], rules_blob)
-    _write_evidence(evidence | {"review": record}, args.out)
+    _write_evidence(evidence | {"review": record, "coverage": coverage}, args.out)
     return 0
+
+
+def _read_coverage(path, digest):
+    """The coverage record `prepare` wrote, or None (with the reason on stderr) when it
+    is missing, malformed, or not the file whose digest `prepare` fixed before the
+    reviewer ran: the reviewer can write `.pr-head/`, so the digest is the trust anchor."""
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        print(f"refusing to stamp: COVERAGE_SHA256 {digest!r} is not a sha256", file=sys.stderr)
+        return None
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError as exc:
+        print(f"refusing to stamp: no coverage record ({exc})", file=sys.stderr)
+        return None
+    if hashlib.sha256(data).hexdigest() != digest:
+        print("refusing to stamp: the coverage record changed after prepare", file=sys.stderr)
+        return None
+    try:
+        cov = json.loads(data)
+    except ValueError:
+        cov = None
+    if not validate_coverage(cov):
+        print("refusing to stamp: the coverage record is malformed", file=sys.stderr)
+        return None
+    return cov
 
 
 def cmd_skip(args):
@@ -1656,6 +1864,7 @@ def main(argv=None):
     p.add_argument("--findings", required=True)
     p.add_argument("--decisions", default=DECISIONS_DIR)
     p.add_argument("--out", default=EVIDENCE_FILE)
+    p.add_argument("--coverage", default=f".pr-head/{COVERAGE_FILE}")
     p.set_defaults(fn=cmd_stamp)
     p = sub.add_parser("skip")
     p.add_argument("--reason", required=True)

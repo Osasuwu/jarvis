@@ -8,6 +8,7 @@ not read back from the module.
 
 import argparse
 import base64
+import hashlib
 import http.client
 import importlib.util
 import json
@@ -2236,6 +2237,303 @@ def test_build_diff_labels_added_removed_and_renamed_files():
     )
 
 
+# --- coverage: what the reviewer could not read (#2300) --------------------
+
+
+def _blob(data):
+    return {"size": len(data), "content": base64.b64encode(data).decode()}
+
+
+def _head_files(*specs):
+    """PR files and the FakeApi that serves their blobs. A spec is a file dict; a
+    `blob` key (bytes) becomes the served blob under the file's `sha`."""
+    files, routes = [], {}
+    for spec in specs:
+        spec = dict(spec)
+        data = spec.pop("blob", None)
+        if data is not None:
+            routes[f"repos/o/r/git/blobs/{spec['sha']}"] = _blob(data)
+        files.append(spec)
+    return files, FakeApi(routes)
+
+
+def _coverage(head):
+    return json.loads((head / "coverage.json").read_text("utf-8"))
+
+
+def test_coverage_lists_each_unread_path_with_its_reason(monkeypatch, tmp_path):
+    """AC1: every changed path not staged or not in the diff is listed, with why."""
+    monkeypatch.setattr(gate, "MAX_HEAD_FILE_BYTES", 100)
+    files, api = _head_files(
+        {
+            "filename": "a.py",
+            "status": "modified",
+            "sha": "1" * 40,
+            "patch": "@@ -1 +1 @@\n-x\n+y",
+            "additions": 1,
+            "deletions": 1,
+            "changes": 2,
+            "blob": b"y\n",
+        },
+        {
+            "filename": "b.py",
+            "status": "modified",
+            "sha": "2" * 40,
+            "additions": 3,
+            "deletions": 1,
+            "changes": 4,
+            "blob": b"long\n",
+        },
+        {
+            "filename": "c.py",
+            "previous_filename": "old_c.py",
+            "status": "renamed",
+            "sha": "3" * 40,
+            "additions": 0,
+            "deletions": 0,
+            "changes": 0,
+            "blob": b"same\n",
+        },
+        {
+            "filename": "d.bin",
+            "status": "added",
+            "sha": "4" * 40,
+            "additions": 0,
+            "deletions": 0,
+            "changes": 0,
+            "blob": b"\x00\x01binary",
+        },
+        {
+            "filename": "empty.py",
+            "status": "added",
+            "sha": "5" * 40,
+            "additions": 0,
+            "deletions": 0,
+            "changes": 0,
+            "blob": b"",
+        },
+        {
+            "filename": "img.png",
+            "status": "added",
+            "sha": "6" * 40,
+            "additions": 0,
+            "deletions": 0,
+            "changes": 0,
+        },
+        {
+            "filename": "../evil.py",
+            "status": "added",
+            "sha": "7" * 40,
+            "patch": "@@ -0,0 +1 @@\n+x",
+            "additions": 1,
+            "deletions": 0,
+            "changes": 1,
+        },
+        {
+            "filename": "gone.py",
+            "status": "removed",
+            "patch": "@@ -1 +0,0 @@\n-x",
+            "additions": 0,
+            "deletions": 1,
+            "changes": 1,
+        },
+        {
+            "filename": "gone.md",
+            "status": "removed",
+            "additions": 0,
+            "deletions": 1951,
+            "changes": 1951,
+        },
+        {
+            "filename": "nosha.py",
+            "status": "modified",
+            "patch": "@@ -1 +1 @@\n-x\n+z",
+            "additions": 1,
+            "deletions": 1,
+            "changes": 2,
+        },
+        {
+            "filename": "big.py",
+            "status": "modified",
+            "sha": "8" * 40,
+            "patch": "@@ -1 +1 @@\n-x\n+w",
+            "additions": 1,
+            "deletions": 1,
+            "changes": 2,
+            "blob": b"w" * 101,
+        },
+    )
+    head = tmp_path / "head"
+    gate.write_head_data(api, "o/r", files, str(head))
+    assert _coverage(head) == {
+        "complete": False,
+        "changed": 11,
+        "additions": 7,
+        "deletions": 1956,
+        "unreviewed": [
+            {"path": "b.py", "reasons": ["no-patch"]},
+            {"path": "d.bin", "reasons": ["no-patch"]},
+            {"path": "img.png", "reasons": ["image"]},
+            {"path": "../evil.py", "reasons": ["unsafe-path"]},
+            {"path": "gone.md", "reasons": ["no-patch"]},
+            {"path": "nosha.py", "reasons": ["no-blob"]},
+            {"path": "big.py", "reasons": ["size-limit"]},
+        ],
+        "truncated": 0,
+    }
+    manifest = (head / "changes.txt").read_text("utf-8").splitlines()
+    assert manifest == [
+        "modified\ta.py",
+        "modified (not in diff)\tb.py",
+        "renamed\tc.py\t(was old_c.py)",
+        "added (not in diff)\td.bin",
+        "added\tempty.py",
+        "added (image, not fetched)\timg.png",
+        "added (unsafe path, not fetched)\t../evil.py",
+        "removed\tgone.py",
+        "removed (not in diff)\tgone.md",
+        "modified (not fetched: limit)\tnosha.py",
+        "modified (not fetched: 101 bytes)\tbig.py",
+    ]
+
+
+def test_coverage_names_the_file_limit_before_a_missing_blob(monkeypatch, tmp_path):
+    """Past MAX_HEAD_FILES a path is `file-limit`, never also `no-blob`; a missing patch adds
+    `no-patch` in front, in the fixed reason order."""
+    monkeypatch.setattr(gate, "MAX_HEAD_FILES", 1)
+    files, api = _head_files(
+        {
+            "filename": "a.py",
+            "status": "modified",
+            "sha": "1" * 40,
+            "patch": "@@ -1 +1 @@\n-x\n+y",
+            "changes": 2,
+            "blob": b"y\n",
+        },
+        {"filename": "b.py", "status": "modified", "changes": 2},
+        {
+            "filename": "c.py",
+            "status": "modified",
+            "sha": "3" * 40,
+            "patch": "@@ -1 +1 @@\n-x\n+y",
+            "changes": 2,
+        },
+    )
+    head = tmp_path / "head"
+    gate.write_head_data(api, "o/r", files, str(head))
+    assert _coverage(head)["unreviewed"] == [
+        {"path": "b.py", "reasons": ["no-patch", "file-limit"]},
+        {"path": "c.py", "reasons": ["file-limit"]},
+    ]
+
+
+def test_coverage_counts_a_blob_past_the_total_budget_as_size_limit(monkeypatch, tmp_path):
+    monkeypatch.setattr(gate, "MAX_HEAD_TOTAL_BYTES", 10)
+    files, api = _head_files(
+        {
+            "filename": "a.py",
+            "status": "added",
+            "sha": "1" * 40,
+            "patch": "@@ -0,0 +1 @@\n+a",
+            "changes": 1,
+            "blob": b"a" * 6,
+        },
+        {
+            "filename": "b.py",
+            "status": "added",
+            "sha": "2" * 40,
+            "patch": "@@ -0,0 +1 @@\n+b",
+            "changes": 1,
+            "blob": b"b" * 6,
+        },
+    )
+    head = tmp_path / "head"
+    gate.write_head_data(api, "o/r", files, str(head))
+    assert _coverage(head)["unreviewed"] == [{"path": "b.py", "reasons": ["size-limit"]}]
+
+
+def test_coverage_of_a_fully_read_change_is_complete(tmp_path):
+    files, api = _head_files(
+        {
+            "filename": "a.py",
+            "status": "modified",
+            "sha": "1" * 40,
+            "patch": "@@ -1 +1 @@\n-x\n+y",
+            "additions": 1,
+            "deletions": 1,
+            "changes": 2,
+            "blob": b"y\n",
+        },
+        {
+            "filename": "gone.py",
+            "status": "removed",
+            "patch": "@@ -1 +0,0 @@\n-x",
+            "additions": 0,
+            "deletions": 1,
+            "changes": 1,
+        },
+    )
+    head = tmp_path / "head"
+    digest = gate.write_head_data(api, "o/r", files, str(head))
+    assert _coverage(head) == {
+        "complete": True,
+        "changed": 2,
+        "additions": 1,
+        "deletions": 2,
+        "unreviewed": [],
+        "truncated": 0,
+    }
+    assert digest == hashlib.sha256((head / "coverage.json").read_bytes()).hexdigest()
+
+
+def test_an_image_alone_does_not_make_coverage_incomplete(tmp_path):
+    files, api = _head_files(
+        {
+            "filename": "a.py",
+            "status": "modified",
+            "sha": "1" * 40,
+            "patch": "@@ -1 +1 @@\n-x\n+y",
+            "changes": 2,
+            "blob": b"y\n",
+        },
+        {"filename": "docs/shot.png", "status": "added", "sha": "2" * 40, "changes": 0},
+    )
+    head = tmp_path / "head"
+    gate.write_head_data(api, "o/r", files, str(head))
+    got = _coverage(head)
+    assert (got["complete"], got["unreviewed"]) == (
+        True,
+        [{"path": "docs/shot.png", "reasons": ["image"]}],
+    )
+
+
+def test_coverage_past_the_entry_cap_stores_the_first_and_counts_the_rest(monkeypatch, tmp_path):
+    monkeypatch.setattr(gate, "MAX_COVERAGE_ENTRIES", 2)
+    files, api = _head_files(
+        *({"filename": f"{n}.py", "status": "modified", "changes": 2} for n in "xyz")
+    )
+    head = tmp_path / "head"
+    gate.write_head_data(api, "o/r", files, str(head))
+    got = _coverage(head)
+    assert (got["complete"], got["truncated"], [e["path"] for e in got["unreviewed"]]) == (
+        False,
+        1,
+        ["x.py", "y.py"],
+    )
+
+
+def test_coverage_cuts_an_overlong_path_to_the_path_cap(tmp_path):
+    """A pathological path cannot push the evidence past MAX_EVIDENCE_BYTES."""
+    long = "d/" * 1000 + "f.py"
+    files, api = _head_files({"filename": long, "status": "modified", "changes": 2})
+    head = tmp_path / "head"
+    gate.write_head_data(api, "o/r", files, str(head))
+    assert _coverage(head)["unreviewed"] == [
+        {"path": long[: gate.MAX_COVERAGE_PATH], "reasons": ["no-patch", "no-blob"]}
+    ]
+    assert gate.MAX_COVERAGE_PATH == 1024
+
+
 # --- dispatch target (#1978 L2) -------------------------------------------
 
 
@@ -2531,6 +2829,18 @@ def test_a_pr_that_edits_review_md_is_reviewed_under_the_base_commits_rules(
     assert (base / ".pr-head" / "REVIEW.md.pr").read_bytes() == NEW_RULES
 
 
+def test_prepare_hands_stamp_the_digest_of_the_coverage_record(monkeypatch, tmp_path, capsys):
+    """The digest is fixed before the reviewer runs, so a reviewer that rewrites
+    `.pr-head/coverage.json` cannot change what `stamp` records (#2300)."""
+    base = _base_checkout(tmp_path / "base")
+    _prepare_env(monkeypatch, tmp_path)
+    monkeypatch.chdir(base)
+    args = argparse.Namespace(head_dir=".pr-head", make_client={"t": _rules_edit_api()}.__getitem__)
+    assert gate.cmd_prepare(args) == 0
+    digest = hashlib.sha256((base / ".pr-head" / "coverage.json").read_bytes()).hexdigest()
+    assert f"coverage_sha256={digest}\n" in capsys.readouterr().out
+
+
 def test_prepare_refuses_to_review_when_the_base_has_no_review_md(monkeypatch, tmp_path, capsys):
     """No rules at the base, no review: the job fails before the reviewer, so no
     evidence is uploaded and `code-gate` stays red, never a review run on no rules."""
@@ -2558,7 +2868,49 @@ def test_a_skipped_review_needs_no_review_md(monkeypatch, tmp_path, capsys):
     assert "skip_reason=draft\n" in capsys.readouterr().out
 
 
-def _stamp(monkeypatch, tmp_path, rules_blob, reply=None, model="claude-opus-test"):
+def _cov(**over):
+    """A coverage record: by default one path not in the diff out of three."""
+    cov = {
+        "complete": False,
+        "changed": 3,
+        "additions": 10,
+        "deletions": 2,
+        "unreviewed": [{"path": "data.bin", "reasons": ["no-patch"]}],
+        "truncated": 0,
+    }
+    cov.update(over)
+    return cov
+
+
+# Records `validate_coverage` refuses; each breaks one rule.
+INVALID_COVERAGE = [
+    [],
+    _cov(complete=True),  # says complete with a non-image path unread
+    _cov(unreviewed=[{"path": "shot.png", "reasons": ["image"]}]),  # image only, says incomplete
+    _cov(complete=True, unreviewed=[], truncated=1),  # truncated yet complete
+    _cov(unreviewed=[{"path": "a.py", "reasons": ["lost"]}]),
+    _cov(unreviewed=[{"path": "a.py", "reasons": []}]),
+    _cov(unreviewed=[{"path": "", "reasons": ["no-patch"]}]),
+    _cov(unreviewed=[{"path": "a" * 1025, "reasons": ["no-patch"]}]),
+    _cov(changed=-1),
+    _cov(additions="10"),
+    _cov(truncated=True),
+    _cov(unreviewed=[{"path": f"{n}.py", "reasons": ["no-patch"]} for n in range(4)]),  # > changed
+    {k: v for k, v in _cov().items() if k != "deletions"},
+]
+
+
+def _stamp(
+    monkeypatch,
+    tmp_path,
+    rules_blob,
+    reply=None,
+    model="claude-opus-test",
+    coverage="default",
+    digest=None,
+):
+    """`coverage`: the record written to the coverage file (`_cov()` by default), raw
+    bytes, or None for no file. `digest`: COVERAGE_SHA256, by default the file's."""
     findings = tmp_path / "findings.json"
     findings.write_text(json.dumps(reply or _reply()), "utf-8")
     monkeypatch.setenv("HEAD_SHA", SHA)
@@ -2568,11 +2920,70 @@ def _stamp(monkeypatch, tmp_path, rules_blob, reply=None, model="claude-opus-tes
         monkeypatch.delenv("RULES_BLOB", raising=False)
     else:
         monkeypatch.setenv("RULES_BLOB", rules_blob)
+    cov_file = tmp_path / "coverage.json"
+    if coverage is not None:
+        data = coverage if isinstance(coverage, bytes) else None
+        if data is None:
+            data = json.dumps(_cov() if coverage == "default" else coverage).encode()
+        cov_file.write_bytes(data)
+        monkeypatch.setenv("COVERAGE_SHA256", digest or hashlib.sha256(data).hexdigest())
+    else:
+        monkeypatch.setenv("COVERAGE_SHA256", digest or "0" * 64)
     out = tmp_path / "review-evidence.json"
     args = argparse.Namespace(
-        findings=str(findings), out=str(out), decisions=str(_decisions(tmp_path))
+        findings=str(findings),
+        out=str(out),
+        decisions=str(_decisions(tmp_path)),
+        coverage=str(cov_file),
     )
     return gate.cmd_stamp(args), out
+
+
+def test_stamped_evidence_carries_the_coverage_record(monkeypatch, tmp_path):
+    """AC1/AC3: the artifact lists what the reviewer could not read."""
+    code, out = _stamp(monkeypatch, tmp_path, OLD_RULES_BLOB)
+    assert code == 0
+    assert json.loads(out.read_text("utf-8"))["coverage"] == {
+        "complete": False,
+        "changed": 3,
+        "additions": 10,
+        "deletions": 2,
+        "unreviewed": [{"path": "data.bin", "reasons": ["no-patch"]}],
+        "truncated": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    "coverage, digest",
+    [
+        (None, None),  # no coverage file
+        (b"{not json", None),
+        (_cov(), "f" * 64),  # rewritten after prepare fixed its digest
+        (_cov(), "not-a-digest"),
+    ]
+    + [(bad, None) for bad in INVALID_COVERAGE],
+)
+def test_stamp_refuses_evidence_without_a_trusted_coverage_record(
+    monkeypatch, tmp_path, coverage, digest
+):
+    code, out = _stamp(monkeypatch, tmp_path, OLD_RULES_BLOB, coverage=coverage, digest=digest)
+    assert code == 1
+    assert not out.exists()
+
+
+def test_stamp_refuses_coverage_whose_digest_differs_from_prepares(monkeypatch, tmp_path):
+    """A reviewer that rewrites `.pr-head/coverage.json` to claim it read everything
+    leaves a file whose digest is not the one `prepare` fixed."""
+    honest = json.dumps(_cov()).encode()
+    forged = json.dumps(_cov(complete=True, unreviewed=[])).encode()
+    code, out = _stamp(
+        monkeypatch,
+        tmp_path,
+        OLD_RULES_BLOB,
+        coverage=forged,
+        digest=hashlib.sha256(honest).hexdigest(),
+    )
+    assert (code, out.exists()) == (1, False)
 
 
 def test_stamped_claims_reply_is_evidence_the_gate_reads(monkeypatch, tmp_path):
@@ -3511,3 +3922,160 @@ def test_review_md_defines_exactly_the_classes_the_gate_accepts():
     section = text.split("\n## Finding classes\n", 1)[1].split("\n## ", 1)[0]
     defined = tuple(re.findall(r"^- `([a-z-]+)` — ", section, re.M))
     assert defined == gate.FINDING_CLASSES
+
+
+# --- coverage on the verdict side (#2300) ---------------------------------
+
+PARTIAL_HEAD = (
+    "A bound review run carries clean evidence for this commit, but it did not read "
+    "every changed file. Not reviewed:"
+)
+UNREVIEWED_HEAD = (
+    "Nothing in this change could be read by the reviewer: every changed file with "
+    "content was left out of its diff and staged copy, so its clean result reviewed "
+    "nothing. Split the PR or shrink the unreadable files, then push. Not reviewed:"
+)
+NO_COVERAGE = (
+    "A bound review run carries clean evidence for this commit. This review run "
+    "recorded no coverage, so what it did not read is unknown."
+)
+MORE = "the full list is in the review-evidence-<attempt> artifact."
+
+
+def _covered(cov, **over):
+    return _entry(_pr_run(**over), _artifact(coverage=cov))
+
+
+def _unread(*paths, reason="no-patch"):
+    return [{"path": p, "reasons": [reason]} for p in paths]
+
+
+def test_judge_artifact_refuses_clean_evidence_with_a_malformed_coverage_record():
+    for cov in INVALID_COVERAGE:
+        assert gate._judge_artifact(_artifact(coverage=cov), SHA, "main") == "evidence-invalid"
+
+
+def test_judge_artifact_reads_evidence_without_coverage_as_clean():
+    assert gate._judge_artifact(_artifact(), SHA, "main") == "clean"
+
+
+def test_blocking_evidence_stays_blocking_whatever_its_coverage_record():
+    """N2: a bad record must not turn a sticky blocking verdict into a supersedable
+    `evidence-invalid` one."""
+    art = _artifact(blocking=True, findings=[{"class": "regression", "file": "a.py"}], coverage=[])
+    assert gate._judge_artifact(art, SHA, "main") == "evidence-blocking"
+
+
+def test_a_clean_review_that_missed_a_file_is_a_green_partial_naming_it():
+    got = _eval(_pr(changed_files=1), _files("src/a.py"), [_covered(_cov())])
+    assert got == gate.Verdict(True, "evidence-partial", PARTIAL_HEAD + "\n- `data.bin` — no-patch")
+
+
+def test_a_complete_record_keeps_the_clean_verdict_and_its_message():
+    cov = _cov(complete=True, unreviewed=[])
+    got = _ev([_covered(cov)])
+    assert got == gate._verdict("evidence-clean")
+
+
+def test_clean_evidence_without_coverage_says_what_it_did_not_read_is_unknown():
+    got = _ev([_entry(_pr_run())])
+    assert got == gate.Verdict(True, "evidence-clean", NO_COVERAGE)
+
+
+def test_a_clean_review_that_read_nothing_is_red_unreviewed():
+    """N5: one binary with no patch is the whole change, so nothing was read."""
+    cov = _cov(changed=1, unreviewed=_unread("model.bin"))
+    got = _ev([_covered(cov)])
+    assert got == gate.Verdict(
+        False, "evidence-unreviewed", UNREVIEWED_HEAD + "\n- `model.bin` — no-patch"
+    )
+
+
+def test_images_alone_unread_do_not_make_a_change_unreviewed():
+    cov = _cov(complete=True, changed=1, unreviewed=_unread("shot.png", reason="image"))
+    assert _ev([_covered(cov)]) == gate._verdict("evidence-clean")
+
+
+def test_images_and_one_unread_binary_are_still_nothing_read():
+    unread = _unread("shot.png", reason="image") + _unread("model.bin")
+    got = _ev([_covered(_cov(changed=2, unreviewed=unread))])
+    assert (got.green, got.code) == (False, "evidence-unreviewed")
+
+
+def test_the_summary_lists_fifty_paths_then_counts_the_rest():
+    paths = [f"f{n:02}.bin" for n in range(51)]
+    got = _ev([_covered(_cov(changed=60, unreviewed=_unread(*paths)))])
+    lines = got.message.split("\n")
+    assert lines[1:] == [f"- `{p}` — no-patch" for p in paths[:50]] + [f"… and 1 more; {MORE}"]
+
+
+def test_paths_the_record_did_not_store_join_the_more_count():
+    cov = _cov(changed=10, unreviewed=_unread("a.bin", "b.bin"), truncated=5)
+    got = _ev([_covered(cov)])
+    assert got.message.split("\n")[1:] == [
+        "- `a.bin` — no-patch",
+        "- `b.bin` — no-patch",
+        f"… and 5 more; {MORE}",
+    ]
+
+
+def test_paths_the_record_did_not_store_count_toward_nothing_read():
+    cov = _cov(changed=7, unreviewed=_unread("a.bin", "b.bin"), truncated=5)
+    got = _ev([_covered(cov)])
+    assert (got.green, got.code) == (False, "evidence-unreviewed")
+
+
+def test_a_path_cannot_break_out_of_its_code_span():
+    got = _ev([_covered(_cov(unreviewed=_unread("a`b\nc|d.py")))])
+    assert got.message.split("\n")[1:] == ["- `a'b?c|d.py` — no-patch"]
+
+
+def test_an_overlong_path_is_cut_in_the_summary():
+    got = _ev([_covered(_cov(unreviewed=_unread("p" * 300)))])
+    assert got.message.split("\n")[1:] == ["- `" + "p" * 200 + "…` — no-patch"]
+
+
+def test_every_reason_of_a_path_is_named():
+    unread = [{"path": "big.py", "reasons": ["no-patch", "size-limit"]}]
+    got = _ev([_covered(_cov(unreviewed=unread))])
+    assert got.message.split("\n")[1:] == ["- `big.py` — no-patch, size-limit"]
+
+
+def test_two_clean_runs_list_the_union_of_what_they_missed():
+    first = _covered(_cov(unreviewed=_unread("a.bin")))
+    second = _covered(_cov(unreviewed=_unread("a.bin", "b.bin")), id=1002)
+    got = _ev([first, second])
+    assert got.message.split("\n")[1:] == ["- `a.bin` — no-patch", "- `b.bin` — no-patch"]
+
+
+def test_an_incomplete_record_beside_one_without_coverage_is_partial():
+    got = _ev([_covered(_cov()), _entry(_pr_run(id=1002))])
+    assert (got.green, got.code) == (True, "evidence-partial")
+
+
+def test_a_complete_record_beside_one_without_coverage_still_says_unknown():
+    got = _ev([_covered(_cov(complete=True, unreviewed=[])), _entry(_pr_run(id=1002))])
+    assert got == gate.Verdict(True, "evidence-clean", NO_COVERAGE)
+
+
+@pytest.mark.parametrize("cov", [_cov(), _cov(changed=1)], ids=["partial", "unreviewed"])
+def test_blocking_evidence_wins_over_partial_and_unreviewed(cov):
+    blocking = _artifact(blocking=True, findings=[{"class": "regression", "file": "a.py"}])
+    got = _ev([_covered(cov), _entry(_pr_run(id=1002), blocking)])
+    assert (got.green, got.code) == (False, "evidence-blocking")
+
+
+@pytest.mark.parametrize("cov", [_cov(), _cov(changed=1)], ids=["partial", "unreviewed"])
+def test_an_unreadable_artifact_wins_over_partial_and_unreviewed(cov):
+    got = _ev([_covered(cov), _entry(_pr_run(id=1002), None, state="unreadable")])
+    assert (got.green, got.code) == (False, "evidence-unreadable")
+
+
+def test_a_partial_verdict_posts_a_success_titled_evidence_partial():
+    verdict = gate.Verdict(True, "evidence-partial", "partial")
+    _, posted, (body,) = _post([_check()], verdict)
+    assert posted == verdict
+    assert (body["conclusion"], body["output"]["title"]) == (
+        "success",
+        "code-gate: evidence-partial",
+    )
