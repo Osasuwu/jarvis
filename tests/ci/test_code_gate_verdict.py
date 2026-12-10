@@ -430,6 +430,10 @@ def _reply(**over):
             _reply(claims=[dict(CODE_WRONG, impact="code_wrong")]),
             ["claims[0].impact 'code_wrong' is not one of code-wrong, description-only, unknown"],
         ),
+        (
+            _reply(claims=[{k: v for k, v in CODE_WRONG.items() if k != "impact"}]),
+            ["claims[0].impact None is not one of code-wrong, description-only, unknown"],
+        ),
     ],
     ids=[
         "placeholder",
@@ -443,6 +447,7 @@ def _reply(**over):
         "evidence-not-a-string",
         "misspelt-status",
         "misspelt-impact",
+        "contradicted-without-impact",
     ],
 )
 def test_an_invalid_reply_is_rejected_with_its_reason(tmp_path, reply, errors):
