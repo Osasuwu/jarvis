@@ -75,8 +75,9 @@ evidence's one blocking bit. The merge is blocked by:
 - a `take-fix`, `hold` or `close` verdict;
 - a claim the code contradicts with `code-wrong` impact and a `path:line` in its evidence,
   whatever the verdict (class `intent-vs-logic`);
-- a conflict whose id names a `## ` or `### ` heading that exists under `docs/decisions/` (class
-  `requirement-semantics`); an id naming no recorded decision is dropped and counted.
+- a conflict whose id names a `## ` or `### ` heading of a journal file directly in
+  `docs/decisions/`, not in a subfolder such as `grill/` (class `requirement-semantics`); an id
+  naming no recorded decision is dropped and counted.
 
 Each block carries one of the classes above. Doc or decision drift is `intent-vs-logic`; a
 sibling path the PR leaves out is `breaking-contract`; anything else takes the class that fits.

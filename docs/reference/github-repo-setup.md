@@ -138,7 +138,7 @@ Two workflows, split so a PR can never change the rule that judges it:
   runs on the caller's `model` input (jarvis passes `opus`), `--max-turns 30` per attempt, and
   writes a verdict (`take`/`take-fix`/`hold`/`close`), `sure`, its fixes, its claims (each
   verified/contradicted/unverified with `path:line` evidence) and its conflicts with
-  `docs/decisions/` headings. `validate` refuses a malformed reply (the retry runs, then the job
+  headings of the journal files directly in `docs/decisions/`. `validate` refuses a malformed reply (the retry runs, then the job
   fails and the gate reads no evidence: red); `stamp` derives `blocking` and `findings` by the
   rule in `REVIEW.md` § What blocks, so the evidence keeps `schema: 1` and the verdict side is
   unchanged, and adds a `review` record (prompt `claims-v1`, the model, the full reply, how many

@@ -467,6 +467,18 @@ def test_a_claim_without_path_line_evidence_counts_as_unverified(tmp_path):
     assert gate.derive_blocking(review) is False
 
 
+def test_a_claim_that_cannot_block_may_leave_its_impact_empty(tmp_path):
+    """The schema carries `impact` on every claim; only a contradicted claim's impact can
+    block, so a verified or unverified one with a null or empty impact is no invalid reply."""
+    verified = dict(CODE_WRONG, status="verified", impact=None)
+    unverified = dict(CODE_WRONG, status="unverified", impact="")
+    errors, review = gate.validate_reply(
+        _reply(claims=[verified, unverified]), _decisions(tmp_path)
+    )
+    assert errors == []
+    assert gate.derive_blocking(review) is False
+
+
 def test_a_conflict_naming_no_recorded_decision_is_dropped_and_counted(tmp_path):
     real = {"id": f"2026-Q4.md#{DECISION_HEADING}", "reason": "goes against it"}
     made_up = {"id": "2026-Q4.md#a heading nobody wrote", "reason": "x"}
@@ -2587,7 +2599,19 @@ def test_stamped_claims_reply_is_evidence_the_gate_reads(monkeypatch, tmp_path):
         "claims": [CODE_WRONG],
         "conflicts": [],
         "dropped_conflicts": 1,
+        "findings": [],
     }
+
+
+def test_a_passing_replys_own_findings_stay_in_the_review_record(monkeypatch, tmp_path):
+    """Under `take` the reply's findings do not block, so they are not evidence `findings`;
+    the `review` record still keeps them for the review retro."""
+    noted = [{"class": "performance", "file": "src/slow.py"}]
+    code, out = _stamp(monkeypatch, tmp_path, OLD_RULES_BLOB, reply=_reply(findings=noted))
+    assert code == 0
+    evidence = json.loads(out.read_text("utf-8"))
+    assert (evidence["blocking"], evidence["findings"]) == (False, [])
+    assert evidence["review"]["findings"] == noted
 
 
 @pytest.mark.parametrize("model", ["", "opus; rm -rf /"])

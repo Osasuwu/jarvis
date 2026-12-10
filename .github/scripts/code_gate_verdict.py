@@ -310,7 +310,8 @@ def _conflict_exists(conflict_id, decisions_root):
 
 
 def _normalised_claim(claim):
-    """A claim without `path:line` evidence, or with an unknown status, is unverified."""
+    """A claim without `path:line` evidence is unverified. `validate_reply` has already
+    rejected an unknown status, and an unknown impact on a contradicted claim."""
     if not isinstance(claim, dict):
         return {"claim": str(claim), "status": "unverified", "impact": "unknown"}
     claim = dict(claim)
@@ -375,7 +376,8 @@ def _finding_errors(findings, label):
 def validate_reply(reply, decisions_root):
     """`(errors, review)`: the reply's problems, and the reply with its evidence rules
     applied (claims without `path:line` evidence become unverified/unknown; conflicts that
-    name no `## `/`### ` heading under `decisions_root` are dropped and counted). `review` is
+    name no `## `/`### ` heading in a journal file at the top of `decisions_root` are dropped
+    and counted). `review` is
     None on any error; an invalid reply is never stamped, so the gate fails closed."""
     if not isinstance(reply, dict):
         return ["the reply is not one JSON object"], None
@@ -418,9 +420,12 @@ def validate_reply(reply, decisions_root):
                     f"claims[{i}].status {claim.get('status')!r} is not one of "
                     + ", ".join(CLAIM_STATUSES)
                 )
-            if "impact" in claim and claim["impact"] not in IMPACTS:
+            # Impact is checked where it can block, on a contradicted claim only: the schema
+            # carries the key on every claim, and a verified one may leave it null or empty.
+            if claim.get("status") == "contradicted" and claim.get("impact") not in IMPACTS:
                 errors.append(
-                    f"claims[{i}].impact {claim['impact']!r} is not one of " + ", ".join(IMPACTS)
+                    f"claims[{i}].impact {claim.get('impact')!r} is not one of "
+                    + ", ".join(IMPACTS)
                 )
     if "raise" in reply:
         errors.extend(validate_raise(reply["raise"]))
@@ -1514,6 +1519,7 @@ def cmd_stamp(args):
             "claims",
             "conflicts",
             "dropped_conflicts",
+            "findings",  # the reply's own, kept even when they do not block
         )
     }
     evidence = build_evidence(findings, os.environ["HEAD_SHA"], os.environ["BASE_REF"], rules_blob)
