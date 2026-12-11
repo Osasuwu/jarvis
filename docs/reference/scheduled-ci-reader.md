@@ -36,6 +36,10 @@ owner/repo workflow-file [event=<name>]
 `event` defaults to `schedule`, so the push and PR runs of the same workflow are not read.
 Adding a scheduled check is one new line.
 
+A watch on a frequent trigger (the `pull_request_target` line for `code-gate-verdict.yml`, #2312)
+is read for its red runs: a persistent failure shows in any 50-run page, but a busy day can push
+runs past the page (a `GAP` line), and the Monday summary undercounts that workflow's week.
+
 ## Rules
 
 | Run conclusion | Reads as |
