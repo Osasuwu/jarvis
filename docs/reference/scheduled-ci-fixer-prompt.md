@@ -21,8 +21,10 @@ Run every command from the jarvis checkout the task started you in.
 
 1. `python -m scripts.scheduled_ci_fixer start`. Note its exit code and every line containing
    `FAILED`, `GAP` or `refused`. If it printed `refused`, stop here and report that line.
-2. `python -m scripts.scheduled_ci_fixer next`. It prints one JSON object (`repo`, `workflow`,
-   `run_id`, `html_url`, `head_sha`, `failing_jobs`, `branch`) or the word `none`. On `none` go
+2. `python -m scripts.scheduled_ci_fixer next`. It prints one JSON object (`watch_key`, `repo`, `workflow`,
+   `run_id`, `html_url`, `head_sha`, `failing_jobs`, `branch`) or the word `none`. The last word of
+   `watch_key` is the watched trigger (`<event>` below): `schedule` for most lines,
+   `pull_request_target` for the Code Gate Verdict line (#2312). On `none` go
    to step 6.
 3. Handle that one item (next section) and decide its outcome.
 4. Send it with one `report` call (section *Reporting*). If `report` exits 2 it refused your
@@ -47,7 +49,7 @@ the cause: the change, the dependency, the data or the outside service that made
 fail. "The test failed" is a symptom, not a cause.
 
 Be sparing with the GitHub API: one log download per run, one short run list per workflow
-(`gh run list --repo <repo> --workflow <workflow> --event schedule --limit 5`), no loop over
+(`gh run list --repo <repo> --workflow <workflow> --event <event> --limit 5`), no loop over
 the run history.
 
 **Get the code.** Work in a clone of the affected repo at
@@ -57,7 +59,8 @@ another checkout of that repo on this machine. Clone it there if it is missing, 
 tells you what the run saw; the default branch tells you whether it is already fixed.
 
 **Stop early when there is nothing to fix.** If the default branch already holds a change that
-removes the cause, or a later scheduled run of the same workflow is green, change nothing.
+removes the cause, or a later run of the same workflow and `<event>` is green, change nothing. A green run on
+another trigger of that workflow shows nothing.
 Outcome `already-fixed`. The diagnosis says what the cause was, which commit or later green
 run shows the fix, and whether you tied that commit to this cause or only saw the green run.
 If only part of the cause is fixed there, this is not the outcome: decide below on what is

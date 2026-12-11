@@ -169,8 +169,9 @@ To go back, restore the reader's prompt from `scheduled-ci-reader.md` § Registr
 Until 2026-12-15 this adds no gate; whether it is used is counted instead. The first session
 after that date, on the routine host:
 
-1. For each workflow in `config/scheduled-ci.conf`, list its red scheduled runs since the day
-   the task's prompt was swapped (`gh run list --workflow <file> --event schedule`).
+1. For each line in `config/scheduled-ci.conf`, list its red runs on the line's event since the
+   day the task's prompt was swapped (`gh run list --workflow <file> --event <event>`; `schedule`
+   unless the line says otherwise).
 2. Read the lines of `~/.jarvis/scheduled-ci/log.jsonl` that carry `run_id` and `outcome`.
 3. Comment on #2226: how many red runs, how many reached an agent (an `outcome` other than
    `not-diagnosed`), the count per outcome, and for each `pr` whether the PR was merged, closed
