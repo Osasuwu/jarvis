@@ -420,6 +420,7 @@ def test_one_config_line_adds_one_watched_workflow():
     watches = parse_watch_conf(shipped)
     assert Watch("SergazyNarynov/redrobot", "ci.yml", "schedule") in watches
     assert Watch("SergazyNarynov/redrobot", "security.yml", "schedule") in watches
+    assert Watch("Osasuwu/jarvis", "code-gate-verdict.yml", "pull_request_target") in watches
 
     extended = parse_watch_conf(shipped + "\no/r extra.yml event=workflow_dispatch\n")
     assert extended == [*watches, Watch("o/r", "extra.yml", "workflow_dispatch")]
