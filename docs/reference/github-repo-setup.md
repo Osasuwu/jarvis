@@ -164,12 +164,14 @@ Two workflows, split so a PR can never change the rule that judges it:
   - an incomplete record in which every changed path is listed `no-patch` or `image`, so none of
     the change is in `changes.diff` → red **`evidence-unreviewed`**, a clean result that reviewed
     nothing. A PR of only binaries, or of a generated file whose diff is too large to serve,
-    lands here; the cure is to split the PR so the reviewer has something to read, or shrink the
-    file. The other reasons do not count toward it: they mean only that no staged copy exists,
+    lands here. The cure is a change the reviewer can read in the same PR (the code or doc that
+    uses the binary), or a generated file small enough to serve its diff; a lone binary has no
+    other way past, since neither admin-merge case covers it. The other reasons do not count toward it: they mean only that no staged copy exists,
     and the hunk is still in the diff (a one-line change to a lockfile over the size cap is
     partial). Paths past the 500 stored entries keep no reasons and count as read, so the floor
     errs toward partial. A record with nothing unread but images is complete, and a path with
-    nothing to read (an empty file, a pure rename) is not listed at all;
+    nothing to read (an empty file, a pure rename) is not listed at all and counts as read, so a
+    binary beside a pure rename reads partial, not red;
   - a clean artifact stamped before #2300 has no record: `evidence-clean`, whose summary adds
     "This review run recorded no coverage, so what it did not read is unknown."
 

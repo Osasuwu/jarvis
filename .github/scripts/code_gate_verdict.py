@@ -715,8 +715,10 @@ def _read_nothing(cov):
     changed path is stored as `no-patch` or `image`, so none of the change is in
     `changes.diff`. The other reasons mean only that no staged copy exists; the hunk
     is still in the diff, so such a path was read. Paths past the stored entries keep
-    no reasons and count as read: the floor errs toward a green partial, never
-    toward a red no admin-merge case covers."""
+    no reasons and count as read, and so does a path with nothing to read (an empty
+    file, a pure rename): where the record cannot tell, the floor errs toward a
+    green partial. A red here has no admin-merge case; its cure is a readable
+    change in the same PR."""
     unread = sum(1 for e in cov["unreviewed"] if {"no-patch", "image"} & set(e["reasons"]))
     return cov["changed"] - unread <= 0
 

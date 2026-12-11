@@ -4018,6 +4018,13 @@ def test_images_and_one_unread_binary_are_still_nothing_read():
     assert (got.green, got.code) == (False, "evidence-unreviewed")
 
 
+@pytest.mark.parametrize("cap", ["size-limit", "file-limit"])
+def test_a_binary_over_a_staging_cap_is_still_nothing_read(cap):
+    unread = [{"path": "model.bin", "reasons": ["no-patch", cap]}]
+    got = _ev([_covered(_cov(changed=1, unreviewed=unread))])
+    assert (got.green, got.code) == (False, "evidence-unreviewed")
+
+
 def test_the_summary_lists_fifty_paths_then_counts_the_rest():
     paths = [f"f{n:02}.bin" for n in range(51)]
     got = _ev([_covered(_cov(changed=60, unreviewed=_unread(*paths)))])
