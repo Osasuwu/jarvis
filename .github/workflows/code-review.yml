@@ -104,7 +104,7 @@ jobs:
       # (tests/ci/test_jarvis_pin_guard.py); bump procedure and drift:
       # docs/reference/pinned-actions.md "Bumping the pin".
       - name: Review the PR
-        uses: Osasuwu/jarvis/.github/actions/code-review@37661076e3d54afebd5ec4f24e8364025f7d339a
+        uses: Osasuwu/jarvis/.github/actions/code-review@77619923d8208dd0077c801d9d05c3d30a69b530
         with:
           claude-code-oauth-token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           pr-number: ${{ env.PR_NUMBER }}
