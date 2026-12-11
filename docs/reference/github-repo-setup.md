@@ -210,6 +210,25 @@ Two workflows, split so a PR can never change the rule that judges it:
   `code-gate-verdict` environment, restricted to the default branch) posts the `code-gate`
   check run; branch protection binds `code-gate` to that App's `app_id` (and `gitleaks` to
   15368), so no other workflow can satisfy the gate by creating a same-named check.
+- **A public repo needs an Actions event policy for it (#2312).** Since 2026-12-02 GitHub blocks
+  `pull_request_target` on a public repo that has no applicable Actions event policy; the run ends
+  in `startup_failure` with no job, so nothing shows on the PR and the gate is posted late, only
+  by the `workflow_run` and daily `schedule` triggers. Create one policy scoped to this workflow
+  (repo admin, `POST /repos/<owner>/<repo>/actions/policies`, header
+  `X-GitHub-Api-Version: 2026-03-10`; UI: Settings → Actions → Policies). It lists every trigger
+  the workflow uses, since a policy's `allowed_events` reads as an allowlist for the workflows it
+  matches:
+
+  ```json
+  {"name": "code-gate-verdict events (#2312)", "enforcement": "active",
+   "conditions": {"workflow_path": {"include": [".github/workflows/code-gate-verdict.yml"], "exclude": []}},
+   "rules": [{"type": "restrict_action_events",
+              "parameters": {"allowed_events": ["pull_request_target", "workflow_run", "schedule"]}}]}
+  ```
+
+  A trigger added to the workflow later goes into this list too. A private repo is not affected.
+  jarvis carries this policy (id 29791); `config/scheduled-ci.conf` watches the workflow's
+  `pull_request_target` runs, so a `startup_failure` there reaches Telegram the next morning.
 
 The binding below is what live protection must carry. `branch-protection-drift.yml` (#1998) reads
 this block daily and goes red on any difference from `GET /branches/<default>` — an `app_id: null`
