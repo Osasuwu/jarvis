@@ -144,6 +144,42 @@ Two workflows, split so a PR can never change the rule that judges it:
   unchanged, and adds a `review` record (prompt `claims-v1`, the model, the full reply, how many
   conflicts were dropped). In jarvis, `code-review.yml` passes `model: opus` at a pin that
   carries it.
+- **The evidence says what the reviewer could not read** (#2300). `prepare` writes
+  `.pr-head/coverage.json` beside `changes.txt` and hands its sha256 to `stamp` as a step output,
+  fixed before the reviewer runs (the reviewer can write `.pr-head/`); `stamp` refuses a record
+  that is missing, malformed or not that digest, and adds it to the evidence as `coverage`
+  (`schema` stays 1). The record counts the changed files, their `additions` and `deletions`, and
+  lists each path the reviewer had no full view of, with its reasons: `no-patch` (a change with
+  content but no patch from the files API, such as a binary, a diff too large to serve or a
+  removed file with lines, so not in `changes.diff`; marked `(not in diff)` in `changes.txt`), `file-limit` (past the 200 staged files), `no-blob`,
+  `size-limit` (the per-file or total byte budget), `image` and `unsafe-path`. At most 500 paths
+  are stored, each cut to 1024 bytes as the evidence escapes it; `truncated` counts the rest. A record is `complete`
+  when nothing is left out but images: an image is listed, never read, and a code PR with a PNG
+  stays `evidence-clean`. The verdict reads the record of every clean artifact it counts:
+  - all complete → `evidence-clean`;
+  - any incomplete → green **`evidence-partial`**: a pass that is not a full one. The check
+    summary lists the unreviewed paths with their reasons (first 50, each in a code span with
+    backticks and control characters replaced, then `… and N more`; the full list is in the
+    artifact);
+  - an incomplete record in which every changed path is listed `no-patch` or `image`, so none of
+    the change is in `changes.diff` → red **`evidence-unreviewed`**, a clean result that reviewed
+    nothing. A PR of only binaries, or of a generated file whose diff is too large to serve,
+    lands here. The cure is a change the reviewer can read in the same PR (the code or doc that
+    uses the binary), or a generated file small enough to serve its diff; a lone binary has no
+    other way past, since neither admin-merge case covers it. The other reasons do not count toward it: they mean only that no staged copy exists,
+    and the hunk is still in the diff (a one-line change to a lockfile over the size cap is
+    partial). Paths past the 500 stored entries keep no reasons and count as read, so the floor
+    errs toward partial. A record with nothing unread but images is complete, and a path with
+    nothing to read (an empty file, a pure rename) is not listed at all and counts as read, so a
+    binary beside a pure rename reads partial, not red;
+  - a clean artifact stamped before #2300 has no record: `evidence-clean`, whose summary adds
+    "This review run recorded no coverage, so what it did not read is unknown."
+
+  Partial is green on purpose: a red would strand every PR over 200 files or with one large
+  file, and no sanctioned admin-merge covers a true red. A blocking or unreadable artifact still
+  wins over both, and a malformed `coverage` on a clean artifact reads `evidence-invalid` (on a
+  blocking one it is ignored, so the block stays sticky). `/review-retro` counts reviewed
+  evidence with `coverage.complete: false`.
 - **The rules are `REVIEW.md` on the base commit** (#2204). The prompt carries the workspace
   limits, the reply schema and the order of the checks (completeness, claims, recorded
   decisions); what each check looks for is in root `REVIEW.md`, which the reviewer

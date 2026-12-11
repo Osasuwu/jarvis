@@ -435,7 +435,15 @@ def test_stamp_records_the_model_and_the_base_decisions():
     assert stamp["env"]["MODEL"] == "${{ inputs.model }}"
     assert stamp["run"].endswith(
         ' stamp --findings "$FINDINGS" --decisions docs/decisions --out review-evidence.json'
+        " --coverage .pr-head/coverage.json"
     )
+
+
+def test_stamp_checks_the_coverage_record_against_prepares_digest():
+    """`prepare` fixes the record's sha256 before the reviewer runs (#2300); the
+    reviewer can write `.pr-head/`, so stamp must get the digest from `prepare`."""
+    (stamp,) = [s for s in _steps(ACTION) if s.get("name") == "Stamp review evidence"]
+    assert stamp["env"]["COVERAGE_SHA256"] == "${{ steps.prepare.outputs.coverage_sha256 }}"
 
 
 @pytest.mark.parametrize(

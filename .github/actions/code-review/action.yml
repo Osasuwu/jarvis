@@ -470,6 +470,8 @@ runs:
 
     # RULES_BLOB: the REVIEW.md blob `prepare` read off the base commit before
     # the reviewer ran; `check-tree` above proves the reviewer's copy unchanged.
+    # COVERAGE_SHA256: the digest of the coverage record `prepare` wrote before
+    # the reviewer ran (#2300); the reviewer can write `.pr-head/`, the digest pins it.
     - name: Stamp review evidence
       if: steps.prepare.outputs.skip_reason == ''
       env:
@@ -477,8 +479,9 @@ runs:
         BASE_REF: ${{ steps.prepare.outputs.base_ref }}
         RULES_BLOB: ${{ steps.prepare.outputs.rules_blob }}
         MODEL: ${{ inputs.model }}
+        COVERAGE_SHA256: ${{ steps.prepare.outputs.coverage_sha256 }}
       shell: bash
-      run: python -I "$GITHUB_ACTION_PATH/../../scripts/code_gate_verdict.py" stamp --findings "$FINDINGS" --decisions docs/decisions --out review-evidence.json
+      run: python -I "$GITHUB_ACTION_PATH/../../scripts/code_gate_verdict.py" stamp --findings "$FINDINGS" --decisions docs/decisions --out review-evidence.json --coverage .pr-head/coverage.json
 
     # 90 days: the verdict re-reads this on every later event for the SHA; an
     # expired artifact turns the gate red ("re-dispatch the review"). One

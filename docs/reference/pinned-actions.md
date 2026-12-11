@@ -132,6 +132,9 @@ Bump monthly: no pin older than 31 days, and sooner when `pin-drift` reports it 
 fix you need. The pinned `code_gate_verdict.py` stamps the review evidence and the host's
 base-branch verdict workflow reads it, so between a merge and the next bump they are different
 commits: an evidence-format change must stay readable by both until the pin moves past it.
+The `coverage` record (#2300) is such a change, additive: a verdict copy older than it ignores
+the key, and a newer one reads evidence without it as `evidence-clean` with a note that coverage
+is unknown.
 
 In jarvis itself the pin must be a commit already on `main` (an earlier merge commit):
 `tests/ci/test_jarvis_pin_guard.py` goes red on a pin that is not an ancestor of `origin/main`,
