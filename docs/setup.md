@@ -142,7 +142,7 @@ Settings → Secrets and variables → Actions:
 
 | Secret | Used by | Purpose |
 |--------|---------|---------|
-| `CLAUDE_CODE_OAUTH_TOKEN` | `code-review.yml`, `shadow-review.yml` | the reviewer behind `code-gate` |
+| `CLAUDE_CODE_OAUTH_TOKEN` | `code-review.yml` | the reviewer behind `code-gate` |
 | `GATE_APP_ID`, `GATE_APP_PRIVATE_KEY` | `code-gate-verdict.yml` | the CI GitHub App that posts the `code-gate` check run |
 
 `GITHUB_TOKEN` is provisioned by GitHub Actions. Repo settings and branch protection:

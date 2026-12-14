@@ -1,8 +1,8 @@
 # agents/
 
-Plan-review pipeline — shared grammar and classification logic for the
-planner/critic subagents (`.claude/agents/planner.md`, `critic-*.md`) and
-`/implement`'s plan gate.
+Plan-review pipeline — shared grammar and classification logic for
+`/implement`'s plan stage, whose planner and critic agents live in the jarvis
+plugin (jarvis-private `agents/`), and for CI's risk-tier.
 
 | Module | Role |
 |--------|------|
@@ -13,6 +13,20 @@ planner/critic subagents (`.claude/agents/planner.md`, `critic-*.md`) and
 | `implement_plan_gate.py` | `evaluate_trigger()` — `/implement`'s ex-ante plan-gate trigger; no label waives the class-2 plan (#1688, #2110) |
 | `plan_assumptions.py` | Assumption-extraction helpers for the planner subagent |
 | `critic_verdict.py` | Critic verdict grammar shared by the critic panel, fail-closed resolution, and `python -m agents.critic_verdict check <verdict.json> [...]` — `/implement`'s runtime check, non-zero when any verdict blocks (#1686, #2018) |
+
+## Vendored into the jarvis plugin
+
+`/implement` runs a byte-identical copy of these files from jarvis-private
+`skills/implement/plan_stage/`, pinned to a jarvis commit in its `UPSTREAM.json`:
+
+- `agents/{__init__,critic_verdict,implement_plan_gate,path_policy,plan_assumptions,plan_classifier,plan_lock,plan_review_config}.py`
+- `config/plan_review.yaml`
+- `config/protected-paths.json`
+- `tests/plan_review/**`
+
+After changing any of them, run `python scripts/sync_plan_stage.py --jarvis <jarvis clone>`
+in jarvis-private and open a PR there. Until then `/implement` keeps the older copy:
+jarvis-private#226 added no automatic drift check.
 
 ## Running tests
 

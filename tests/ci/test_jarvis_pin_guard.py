@@ -97,6 +97,7 @@ def test_code_review_caller_is_three_steps_and_passes_exactly_the_actions_inputs
             "claude-code-oauth-token",
             "pr-number",
             "head-sha",
+            "model",
         }
     )
     assert call["with"]["claude-code-oauth-token"] == "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"

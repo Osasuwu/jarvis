@@ -16,6 +16,21 @@ adapt, not a canon that must match byte-for-byte. The repo-baseline machinery
 been fully torn down (#1755) — this doc is now the only process for bringing a repo to
 baseline.
 
+## What a new repo copies
+
+A repo carries its own rules, hooks and gates (Osasuwu/jarvis-private#325). Copy these from
+jarvis and adapt them; the numbered sections below cover the rest of the setup.
+
+- **A rules file with its merge section** — `AGENTS.md` and its *Merge rules*: the checks that
+  gate a merge, the hold, and the admin-merge carve-outs.
+- **The test-quality rule file** — `docs/reference/test-quality.md`, with the rules file
+  pointing at it.
+- **Repo hooks in `.claude/`** — `.claude/settings.json` and the scripts it registers under
+  `.claude/hooks/` (jarvis: `secret-scanner.py` and `protected-files.py`; adapt the protected
+  list).
+- **The required CI checks** — the workflows in §3, the scripts and actions they run, and the
+  root `REVIEW.md` the review reads; then require the checks in branch protection (§3).
+
 ## 1. Labels
 
 Group by family, not by ad-hoc naming. jarvis's current families:
@@ -108,7 +123,8 @@ Two workflows, split so a PR can never change the rule that judges it:
   is fetched through the API into `.pr-head/`. The reviewer's sole
   write grant is `Edit(/${{ github.workspace }}/.review/findings.json)` — absolute once expanded,
   so a reviewer that `cd`s still writes the seeded file (#2179). Deterministic base steps then validate the
-  findings, enforce `blocking ⇔ findings non-empty`, check the tree is clean, stamp `sha` /
+  reply, derive `blocking` and `findings` from it (`blocking ⇔ findings non-empty`; the claims
+  reply below), check the tree is clean, stamp `sha` /
   `base_ref` and `rules` (the `REVIEW.md` blob SHA), and upload `review-evidence.json` as the artifact `review-evidence-<run_attempt>`
   (one per attempt, `overwrite: false`, 90-day retention). A re-run still deletes the earlier
   attempts' artifacts, so the verdict keeps a blocking result in its own ledger, not in the
@@ -118,8 +134,55 @@ Two workflows, split so a PR can never change the rule that judges it:
   superseded run (a push, a dispatch or a base change); a title/body edit gets a per-run group so
   it never cancels the review in flight (#2044). The PR comment is for humans only and is never
   parsed.
+- **The reply is a claims check; the script derives the blocking bit** (#2297). The reviewer
+  runs on the caller's `model` input (jarvis passes `opus`), `--max-turns 30` per attempt, and
+  writes a verdict (`take`/`take-fix`/`hold`/`close`), `sure`, its fixes, its claims (each
+  verified/contradicted/unverified with `path:line` evidence) and its conflicts with
+  headings of the journal files directly in `docs/decisions/`. `validate` refuses a malformed reply (the retry runs, then the job
+  fails and the gate reads no evidence: red); `stamp` derives `blocking` and `findings` by the
+  rule in `REVIEW.md` § What blocks, so the evidence keeps `schema: 1` and the verdict side is
+  unchanged, and adds a `review` record (prompt `claims-v1`, the model, the full reply, how many
+  conflicts were dropped). In jarvis, `code-review.yml` passes `model: opus` at a pin that
+  carries it.
+- **The evidence says what the reviewer could not read** (#2300). `prepare` writes
+  `.pr-head/coverage.json` beside `changes.txt` and hands its sha256 to `stamp` as a step output,
+  fixed before the reviewer runs (the reviewer can write `.pr-head/`); `stamp` refuses a record
+  that is missing, malformed or not that digest, and adds it to the evidence as `coverage`
+  (`schema` stays 1). The record counts the changed files, their `additions` and `deletions`, and
+  lists each path the reviewer had no full view of, with its reasons: `no-patch` (a change with
+  content but no patch from the files API, such as a binary, a diff too large to serve or a
+  removed file with lines, so not in `changes.diff`; marked `(not in diff)` in `changes.txt`), `file-limit` (past the 200 staged files), `no-blob`,
+  `size-limit` (the per-file or total byte budget), `image` and `unsafe-path`. At most 500 paths
+  are stored, each cut to 1024 bytes as the evidence escapes it; `truncated` counts the rest. A record is `complete`
+  when nothing is left out but images: an image is listed, never read, and a code PR with a PNG
+  stays `evidence-clean`. The verdict reads the record of every clean artifact it counts:
+  - all complete → `evidence-clean`;
+  - any incomplete → green **`evidence-partial`**: a pass that is not a full one. The check
+    summary lists the unreviewed paths with their reasons (first 50, each in a code span with
+    backticks and control characters replaced, then `… and N more`; the full list is in the
+    artifact);
+  - an incomplete record in which every changed path is listed `no-patch` or `image`, so none of
+    the change is in `changes.diff` → red **`evidence-unreviewed`**, a clean result that reviewed
+    nothing. A PR of only binaries, or of a generated file whose diff is too large to serve,
+    lands here. The cure is a change the reviewer can read in the same PR (the code or doc that
+    uses the binary), or a generated file small enough to serve its diff; a lone binary has no
+    other way past, since neither admin-merge case covers it. The other reasons do not count toward it: they mean only that no staged copy exists,
+    and the hunk is still in the diff (a one-line change to a lockfile over the size cap is
+    partial). Paths past the 500 stored entries keep no reasons and count as read, so the floor
+    errs toward partial. A record with nothing unread but images is complete, and a path with
+    nothing to read (an empty file, a pure rename) is not listed at all and counts as read, so a
+    binary beside a pure rename reads partial, not red;
+  - a clean artifact stamped before #2300 has no record: `evidence-clean`, whose summary adds
+    "This review run recorded no coverage, so what it did not read is unknown."
+
+  Partial is green on purpose: a red would strand every PR over 200 files or with one large
+  file, and no sanctioned admin-merge covers a true red. A blocking or unreadable artifact still
+  wins over both, and a malformed `coverage` on a clean artifact reads `evidence-invalid` (on a
+  blocking one it is ignored, so the block stays sticky). `/review-retro` counts reviewed
+  evidence with `coverage.complete: false`.
 - **The rules are `REVIEW.md` on the base commit** (#2204). The prompt carries the workspace
-  limits and the findings schema; what to look for is in root `REVIEW.md`, which the reviewer
+  limits, the reply schema and the order of the checks (completeness, claims, recorded
+  decisions); what each check looks for is in root `REVIEW.md`, which the reviewer
   reads from its base checkout. A PR that edits `REVIEW.md` is therefore reviewed under the old
   rules; its new text is `.pr-head/REVIEW.md.pr`, data under review. `prepare` reads the blob
   SHA before the reviewer runs and fails the job when the base has no `REVIEW.md`; `stamp`
@@ -147,6 +210,25 @@ Two workflows, split so a PR can never change the rule that judges it:
   `code-gate-verdict` environment, restricted to the default branch) posts the `code-gate`
   check run; branch protection binds `code-gate` to that App's `app_id` (and `gitleaks` to
   15368), so no other workflow can satisfy the gate by creating a same-named check.
+- **A public repo needs an Actions event policy for it (#2312).** Since 2026-12-02 GitHub blocks
+  `pull_request_target` on a public repo that has no applicable Actions event policy; the run ends
+  in `startup_failure` with no job, so nothing shows on the PR and the gate is posted late, only
+  by the `workflow_run` and daily `schedule` triggers. Create one policy scoped to this workflow
+  (repo admin, `POST /repos/<owner>/<repo>/actions/policies`, header
+  `X-GitHub-Api-Version: 2026-03-10`; UI: Settings → Actions → Policies). It lists every trigger
+  the workflow uses, since a policy's `allowed_events` reads as an allowlist for the workflows it
+  matches:
+
+  ```json
+  {"name": "code-gate-verdict events (#2312)", "enforcement": "active",
+   "conditions": {"workflow_path": {"include": [".github/workflows/code-gate-verdict.yml"], "exclude": []}},
+   "rules": [{"type": "restrict_action_events",
+              "parameters": {"allowed_events": ["pull_request_target", "workflow_run", "schedule"]}}]}
+  ```
+
+  A trigger added to the workflow later goes into this list too. A private repo is not affected.
+  jarvis carries this policy (id 29791); `config/scheduled-ci.conf` watches the workflow's
+  `pull_request_target` runs, so a `startup_failure` there reaches Telegram the next morning.
 
 The binding below is what live protection must carry. `branch-protection-drift.yml` (#1998) reads
 this block daily and goes red on any difference from `GET /branches/<default>` — an `app_id: null`
@@ -304,7 +386,7 @@ dispatches the review (`workflow_dispatch` with `pr_number` + `head_sha`, run in
 gate machinery (`code-review.yml`, `code-gate-verdict.yml`, `code_gate_verdict.py`,
 `github_client.py`, local actions, `agents/path_policy.py`, `config/protected-paths.json`),
 which merge only through the review-blind admin-merge carve-out in
-`~/.claude/plugins/marketplaces/jarvis-private/reference/merge-gates.md`, backed by a fresh-session `/code-review` posted against
+`AGENTS.md` → *Merge rules*, backed by a fresh-session `/code-review` posted against
 the final SHA.
 
 A review dispatched at a PR that does not exist, is closed or merged, or whose head has moved fails the
@@ -459,9 +541,8 @@ The Testing block asks for what [`test-quality.md`](test-quality.md) → *What t
 was the evidence every weak test arrived with. A repo that copies this template copies
 `test-quality.md` alongside it, or drops the lines that cite it.
 
-The Risk Assessment tiers cross-reference the #1512 risk-assessment carve-out named in
-`~/.claude/plugins/marketplaces/jarvis-private/reference/merge-gates.md` — keep the tier names (LOW/MEDIUM/HIGH/CRITICAL)
-in sync with that doc if either changes.
+The Risk Assessment tier names (LOW/MEDIUM/HIGH/CRITICAL) are the ones `.github/scripts/risk_tier.md` reads from the
+`Risk:` line — keep them in sync if either changes.
 
 ## 7. Issue templates
 

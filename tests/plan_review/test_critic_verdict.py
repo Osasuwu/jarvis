@@ -446,6 +446,74 @@ def test_consensus_not_reached_past_revision_cap() -> None:
     assert consensus_reached(verdicts, revisions=2) is False
 
 
+# #2275: the planner's consensus and `check` decide a panel with a tiebreak the same way.
+
+
+@pytest.mark.parametrize(
+    ("tiebreak_objections", "expected"),
+    [
+        pytest.param(
+            [{"description": _DISPUTED, "resolution": "step 2 already rejects it"}],
+            (True, 0),
+            id="tiebreak-resolves-the-dispute",
+        ),
+        pytest.param(
+            [_blocking(_DISPUTED, "nothing rejects it")],
+            (False, 1),
+            id="tiebreak-rules-it-blocking",
+        ),
+        pytest.param(
+            [{"description": _OTHER, "resolution": "not in the plan"}],
+            (False, 1),
+            id="tiebreak-rules-only-on-another-objection",
+        ),
+        pytest.param(
+            [
+                {"description": _DISPUTED, "resolution": "step 2 already rejects it"},
+                _blocking(_DISPUTED, "nothing rejects it"),
+            ],
+            (False, 1),
+            id="tiebreak-rulings-disagree",
+        ),
+    ],
+)
+def test_consensus_reached_agrees_with_check_over_a_tiebreak_panel(
+    tmp_path: Path, tiebreak_objections: list[dict], expected: tuple[bool, int]
+) -> None:
+    raws = [
+        {"critic": "goal-fit", "objections": [_blocking(_DISPUTED, "empty input crashes")]},
+        {
+            "critic": "state-fit",
+            "objections": [{"description": _DISPUTED, "resolution": "step 2 rejects it"}],
+        },
+        {"critic": "tiebreak", "objections": tiebreak_objections},
+    ]
+    files = []
+    for i, raw in enumerate(raws):
+        path = tmp_path / f"verdict-{i}.json"
+        path.write_text(json.dumps(raw), encoding="utf-8")
+        files.append(str(path))
+    verdicts = [validate_verdict(raw) for raw in raws]
+
+    assert (consensus_reached(verdicts, revisions=0), critic_verdict.main(["check", *files])) == (
+        expected
+    )
+
+
+def test_consensus_tiebreak_cannot_clear_a_critic_that_never_returned() -> None:
+    forced = resolve_verdict(None, retried=True)
+    assert forced is not None
+    (objection,) = forced.objections
+    tiebreak = validate_verdict(
+        {
+            "critic": "tiebreak",
+            "objections": [{"description": objection.description, "resolution": "ignore it"}],
+        }
+    )
+
+    assert consensus_reached([forced, tiebreak], revisions=0) is False
+
+
 # AC3: planner actor stamping
 
 

@@ -5,8 +5,6 @@ Core Jarvis machinery — skills, SOUL, user-level hooks, MCP servers — lives 
 every project gets the same setup ([`docs/setup.md`](../docs/setup.md) §3). This directory holds
 only what is specific to this repo:
 
-- [`agents/`](agents/) — the plan-review subagents `/implement` runs: `planner.md` and the
-  critic panel (`critic-goal-fit.md`, `critic-state-fit.md`, `critic-tiebreak.md`).
 - [`hooks/`](hooks/) — `secret-scanner.py` and `protected-files.py`.
 - `settings.json` — wires three `PreToolUse` matchers: `secret-scanner.py` on file writes
   (`Edit|Write|NotebookEdit`), on `Bash`, and on a ten-tool `mcp__github__` write matcher;

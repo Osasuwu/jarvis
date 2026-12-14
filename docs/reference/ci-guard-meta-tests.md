@@ -108,4 +108,4 @@ Such a PR is review-blind. The way to merge it is the review-blind admin-merge c
 
 The same rename-in-lockstep hazard applies to a guard's **check name**: branch protection
 references the job name, so renaming the job without updating the protection rule makes the
-gate silently disappear. See `~/.claude/plugins/marketplaces/jarvis-private/reference/merge-gates.md` → *Required files per repo*.
+gate silently disappear.
