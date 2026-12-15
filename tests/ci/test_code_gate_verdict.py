@@ -2179,7 +2179,10 @@ def test_observe_records_read_attempts_and_blocking():
         ]
     )
     assert got == gate.Observation(
-        frozenset({"1001:1", "1001:2"}), frozenset({"1001:3", "1001:4"}), True
+        frozenset({"1001:1", "1001:2"}),
+        frozenset({"1001:3", "1001:4"}),
+        True,
+        ((1001, 1, None, blocking),),
     )
 
 
@@ -2202,6 +2205,212 @@ def test_observe_ignores_runs_not_about_this_pr_and_sha():
 
 def test_observe_does_not_count_a_clean_artifact_as_blocking():
     assert _observe([_keyed(_pr_run(), "1001:1")]).blocking is False
+
+
+def test_observe_keeps_each_blocking_attempts_artifact_in_attempt_order():
+    """The summary lists what each blocking attempt found, with a link to it."""
+    one = _artifact(blocking=True, findings=[{"class": "regression", "file": "a.py"}])
+    two = _artifact(blocking=True, findings=[{"class": "performance", "file": "b.py"}])
+    url = "https://github.com/o/r/actions/runs/1001"
+    got = _observe(
+        [
+            _keyed(_pr_run(html_url=url), "1001:10", two),
+            _keyed(_pr_run(html_url=url), "1001:3"),  # clean: nothing to list
+            _keyed(_pr_run(html_url=url), "1001:2", one),
+        ]
+    )
+    assert got.blocked_by == ((1001, 2, url, one), (1001, 10, url, two))
+
+
+# --- the blocking summary says what blocked -------------------------------
+
+BLOCKING = gate._verdict("evidence-blocking")
+RUN_URL = "https://github.com/o/r/actions/runs/1001"
+POINTER = (
+    "The full reply is in the `review-evidence-<attempt>` artifact of each Code review"
+    " run for this commit."
+)
+NO_FINDINGS = (
+    "What blocked is in no artifact this verdict could read (a re-run deleted it,"
+    " or it expired); the ledger keeps the verdict in force for this commit."
+)
+
+
+def _blocking(*groups):
+    return gate.Observation(frozenset(), frozenset(), True, tuple(groups))
+
+
+def _reply_artifact(**review):
+    record = {"verdict": "take-fix", "reason": "", "fixes": [], "claims": [], "conflicts": []}
+    record.update(review)
+    return _artifact(
+        blocking=True,
+        findings=[
+            {"class": "regression", "file": "src/a.py"},
+            {"class": "performance", "file": "b.py"},
+        ],
+        review=record,
+    )
+
+
+def test_a_blocking_summary_lists_the_reply_fixes_claims_conflicts_and_the_rest():
+    art = _reply_artifact(
+        reason="One null check is missing.",
+        fixes=[
+            {"file": "src/a.py", "line": 12, "change": "Guard the token.", "class": "regression"}
+        ],
+        claims=[
+            {
+                "claim": "Adds retries",
+                "status": "contradicted",
+                "evidence": "x.py:3 no loop",
+                "impact": "code-wrong",
+            },
+            {
+                "claim": "Docs",
+                "status": "contradicted",
+                "evidence": "y.md:1",
+                "impact": "description-only",
+            },
+        ],
+        conflicts=[{"id": "2026-Q4.md#Keep one client", "reason": "Adds a second client."}],
+    )
+    assert gate.verdict_summary(BLOCKING, _blocking((1001, 2, RUN_URL, art))) == (
+        BLOCKING.message
+        + "\n\n#### What blocked\n\n"
+        + "Review run 1001, attempt 2 ([log](https://github.com/o/r/actions/runs/1001/attempts/2)),"
+        + " artifact `review-evidence-2`:\n"
+        + "- verdict `take-fix`: One null check is missing\\.\n"
+        + "- fix `regression` · src\\/a\\.py:12 — Guard the token\\.\n"
+        + "- contradicted claim `intent-vs-logic`: Adds retries — x\\.py\\:3 no loop\n"
+        + "- decision conflict `requirement-semantics`: 2026\\-Q4\\.md\\#Keep one client — Adds a second client\\.\n"
+        # src/a.py is the fix's; b.py is named by nothing above, so it is listed on its own.
+        + "- `performance` · b\\.py"
+    )
+
+
+def test_an_artifact_with_no_reply_record_lists_its_findings():
+    art = _artifact(blocking=True, findings=[{"class": "regression", "file": "a.py"}])
+    assert gate.verdict_summary(BLOCKING, _blocking((1001, 1, None, art))) == (
+        BLOCKING.message
+        + "\n\n#### What blocked\n\n"
+        + "Review run 1001, attempt 1, artifact `review-evidence-1`:\n"
+        + "- `regression` · a\\.py"
+    )
+
+
+def test_reviewer_text_in_the_summary_is_inert():
+    """The reply comes from an LLM that read untrusted PR content: no link, image,
+    heading, code span, control or bidi character survives, and a run URL that is
+    not GitHub's https URL is not linked."""
+    art = _reply_artifact(
+        verdict="hold",
+        reason="See [x](http://evil.test) <img src=x>\n# `rm` *b* a‮b\x07c",
+        fixes=[],
+    )
+    art["findings"] = [{"class": "regression", "file": "a.py\n[y](z)"}]
+    assert gate.verdict_summary(BLOCKING, _blocking((1001, 2, "javascript:alert(1)", art))) == (
+        BLOCKING.message
+        + "\n\n#### What blocked\n\n"
+        + "Review run 1001, attempt 2, artifact `review-evidence-2`:\n"
+        + "- verdict `hold`: See \\[x\\]\\(http\\:\\/\\/evil\\.test\\)"
+        + " \\<img src\\=x\\> \\# \\`rm\\` \\*b\\* abc\n"
+        + "- `regression` · a\\.py \\[y\\]\\(z\\)"
+    )
+
+
+def test_a_malformed_reply_record_is_shown_without_raising():
+    """Display only: a shape the validator would never stamp still renders."""
+    art = _reply_artifact(
+        verdict="maybe", fixes=["x", {"file": 3, "line": True, "class": "nope"}], claims=None
+    )
+    assert gate.verdict_summary(BLOCKING, _blocking((1001, 1, None, art))).endswith(
+        "- fix `unknown` · 3 — (no change given)\n- `regression` · src\\/a\\.py\n- `performance` · b\\.py"
+    )
+
+
+def test_a_long_reason_is_cut_and_points_to_the_artifact():
+    art = _reply_artifact(verdict="hold", reason="d" * 600)
+    art["findings"] = []
+    assert gate.verdict_summary(BLOCKING, _blocking((1001, 1, None, art))) == (
+        BLOCKING.message
+        + "\n\n#### What blocked\n\n"
+        + "Review run 1001, attempt 1, artifact `review-evidence-1`:\n"
+        + "- verdict `hold`: "
+        + "d" * 499
+        + "…\n\n"
+        + "Some lines above are cut short. "
+        + POINTER
+    )
+
+
+def test_a_summary_with_many_lines_stays_under_githubs_cap_and_counts_the_rest():
+    """GitHub rejects a check-run summary over 65535 characters; the bound is kept
+    in UTF-8 bytes, which a multi-byte reply makes the stricter one."""
+    fixes = [{"file": "a.py", "line": 1, "change": "é" * 450, "class": "regression"}] * 200
+    got = gate.verdict_summary(BLOCKING, _blocking((1001, 1, None, _reply_artifact(fixes=fixes))))
+    assert len(got.encode("utf-8")) <= 65535
+    m = re.search(r"\n\n(\d+) more lines are not shown\. (.*)\Z", got)
+    assert m, got[-300:]
+    shown = sum(1 for line in got.splitlines() if line.startswith("- "))
+    # 1 verdict line + 200 fixes (on a.py) + the 2 findings, on src/a.py and b.py, that no fix names.
+    assert (shown + int(m.group(1)), m.group(2)) == (203, POINTER)
+
+
+@pytest.mark.parametrize("observation", [NOTHING, None])
+def test_a_blocking_verdict_with_no_readable_artifact_says_why(observation):
+    assert gate.verdict_summary(BLOCKING, observation) == BLOCKING.message + "\n\n" + NO_FINDINGS
+
+
+def test_a_summary_that_is_not_blocking_lists_nothing():
+    """A worse red outranks a blocking artifact read alongside it; its summary is its own."""
+    invalid = gate._verdict("evidence-invalid")
+    art = _artifact(blocking=True, findings=[{"class": "regression", "file": "a.py"}])
+    assert gate.verdict_summary(invalid, _blocking((1001, 1, None, art))) == invalid.message
+
+
+def test_post_check_posts_what_blocked_in_the_check_summary():
+    art = _artifact(blocking=True, findings=[{"class": "regression", "file": "a.py"}])
+    _, _, (body,) = _post([], BLOCKING, _blocking((1001, 1, None, art)))
+    assert body["output"]["summary"] == (
+        BLOCKING.message
+        + "\n\n#### What blocked\n\n"
+        + "Review run 1001, attempt 1, artifact `review-evidence-1`:\n"
+        + "- `regression` · a\\.py"
+    )
+
+
+def test_a_ledgered_blocking_summary_says_its_artifact_is_gone():
+    prior = _check(text=_ledger_text("evidence-blocking", ["1001:1"]))
+    _, _, (body,) = _post([prior], CLEAN, NOTHING)
+    assert body["output"]["summary"] == BLOCKING.message + "\n\n" + NO_FINDINGS
+
+
+def test_a_completed_blocking_verdict_lists_what_blocked_in_both_summaries(monkeypatch, tmp_path):
+    write = _run_verdict(
+        monkeypatch,
+        _snapshot_responses(
+            **{
+                RUNS_PATH: {"workflow_runs": [_pr_run(run_attempt=1)]},
+                ARTIFACTS_PATH: {"artifacts": [_art(1, "review-evidence-1")]},
+            }
+        ),
+        blobs={1: _evidence_zip(blocking=True)},
+    )
+    step_summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(step_summary))
+    assert gate.cmd_verdict(write.args) == 0
+    ((_, body),) = _patched(write)
+    summary = (
+        BLOCKING.message
+        + "\n\n#### What blocked\n\n"
+        + "Review run 1001, attempt 1, artifact `review-evidence-1`:\n"
+        + "- `regression` · a\\.py"
+    )
+    assert body["output"]["summary"] == summary
+    assert step_summary.read_text(encoding="utf-8").endswith(
+        "### code-gate: red — `evidence-blocking`\n\n" + summary + "\n"
+    )
 
 
 # --- safe_relpath / build_diff --------------------------------------------

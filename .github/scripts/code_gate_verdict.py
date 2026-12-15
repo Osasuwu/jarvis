@@ -22,7 +22,9 @@ The rule ("Review evidence"). `code-gate` is green iff
       marker for this SHA in place of reviewed evidence (`_is_cosmetic_marker`):
       no marker is red, since a review that never ran is not a result (#2223).
 The gate never reads the PR comment, a timestamp, a heading or a lineage: the
-comment is for humans, the artifact is the machine-readable verdict.
+comment is for humans, the artifact is the machine-readable verdict. A blocking
+`code-gate` check lists what blocked in its own summary, for whoever fixes the
+PR (`verdict_summary`); nothing reads that text back.
 
 Run provenance. A `pull_request` run counts only when `run.pull_requests[]`
 contains the PR and that PR's base is the default branch (a fork's run carries
@@ -62,6 +64,7 @@ import importlib.util
 import re
 import subprocess
 import sys
+import unicodedata
 import urllib.error
 import urllib.parse
 import zipfile
@@ -171,11 +174,13 @@ class Verdict(NamedTuple):
 
 
 class Observation(NamedTuple):
-    """What one evaluation read, for the ledger (see `observe`)."""
+    """What one evaluation read, for the ledger and the summary (see `observe`)."""
 
     seen: frozenset
     unseen: frozenset
     blocking: bool
+    # (run id, attempt, run html_url or None, artifact) per blocking attempt read.
+    blocked_by: tuple = ()
 
 
 # --- classification -------------------------------------------------------
@@ -886,8 +891,9 @@ def empty_ledger():
 
 def observe(entries, pr_number, head_sha, base_ref, default_branch):
     """What these entries tell the ledger: the attempts read now (`seen`), the
-    attempts whose evidence is gone (`unseen`), and whether any read is blocking."""
-    seen, unseen, blocking = set(), set(), False
+    attempts whose evidence is gone (`unseen`), and whether any read is blocking;
+    and, for the summary, each blocking attempt's artifact, in attempt order."""
+    seen, unseen, blocking, found = set(), set(), False, []
     for e in entries:
         key = e.get("key")
         if not key or not run_provenance(e["run"], pr_number, head_sha, default_branch):
@@ -897,9 +903,15 @@ def observe(entries, pr_number, head_sha, base_ref, default_branch):
             seen.add(key)
             if _judge_artifact(e["artifact"], head_sha, base_ref) == "evidence-blocking":
                 blocking = True
+                run_id, _, attempt = key.rpartition(":")
+                if run_id.isdigit() and attempt.isdigit():  # display only: never raise here
+                    found.append(
+                        (int(run_id), int(attempt), e["run"].get("html_url"), e["artifact"])
+                    )
         elif state in ("missing", "expired"):
             unseen.add(key)
-    return Observation(frozenset(seen), frozenset(unseen), blocking)
+    found.sort(key=lambda group: group[:2])
+    return Observation(frozenset(seen), frozenset(unseen), blocking, tuple(found))
 
 
 def parse_ledger(check):
@@ -963,6 +975,153 @@ def apply_ledger(verdict, ledger, observation):
 def ledger_text(ledger):
     body = json.dumps(ledger, sort_keys=True, separators=(",", ":"))
     return f"<!-- code-gate-ledger {body} -->"
+
+
+# --- the summary a blocked author reads ------------------------------------
+#
+# The check-run summary is the one copy of what blocked that whoever fixes the PR
+# can always read through the API: a cloud agent session cannot download an
+# artifact (its zip redirects to a blob-storage host the session's network
+# refuses), and a job's step summary has no API. Ported from
+# Osasuwu/like-current-song#261 and fitted to this repo's reply: the verdict and
+# its reason, each fix, each code-wrong claim, each decision conflict, then any
+# finding none of them names. Every string here was written by a reviewer that
+# read untrusted PR content, so all of it is made inert and capped.
+
+# GitHub rejects a check-run summary over 65535 characters. The budget is kept in
+# UTF-8 bytes, never fewer than characters, with room left for the footer.
+MAX_SUMMARY_BYTES = 60000
+MAX_DESCRIPTION_CHARS = 500
+MAX_FILE_CHARS = 300
+_MD_PUNCT = re.compile(r"([!-/:-@\[-`{-~])")  # every ASCII punctuation character
+_RUN_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/[0-9]+")
+_NO_FINDINGS = (
+    "What blocked is in no artifact this verdict could read (a re-run deleted it,"
+    " or it expired); the ledger keeps the verdict in force for this commit."
+)
+_FULL_LIST = (
+    "The full reply is in the `review-evidence-<attempt>` artifact of each Code review"
+    " run for this commit."
+)
+
+
+def _bytes(text):
+    return len(text.encode("utf-8"))
+
+
+def _inert(text, limit):
+    """(markdown-inert one-line text, whether it was cut): whitespace collapses,
+    control and format characters (bidi overrides included) go, and every ASCII
+    punctuation character is backslash-escaped, so no link, image, HTML, heading or
+    code span survives."""
+    text = " ".join(str(text).split())
+    text = "".join(ch for ch in text if unicodedata.category(ch) not in ("Cc", "Cf"))
+    cut = len(text) > limit
+    if cut:
+        text = text[: limit - 1] + "\u2026"
+    return _MD_PUNCT.sub(r"\\\1", text), cut
+
+
+def _class(value):
+    return value if value in FINDING_CLASSES else "unknown"
+
+
+def _blocking_lines(art):
+    """[(line, cut)] for one blocking artifact. Display only: any shape is shown, never raised on."""
+    review = art.get("review") if isinstance(art.get("review"), dict) else {}
+    out, named = [], set()
+    verdict = review.get("verdict")
+    if verdict in VERDICTS:
+        reason, cut = _inert(review.get("reason") or "", MAX_DESCRIPTION_CHARS)
+        out.append((f"- verdict `{verdict}`: {reason or '(no reason given)'}", cut))
+    for fix in review.get("fixes") or []:
+        if not isinstance(fix, dict):
+            continue
+        file, c1 = _inert(fix.get("file"), MAX_FILE_CHARS)
+        line = fix.get("line")
+        where = f"{file}:{line}" if type(line) is int else file
+        change, c2 = _inert(fix.get("change") or "", MAX_DESCRIPTION_CHARS)
+        out.append(
+            (
+                f"- fix `{_class(fix.get('class'))}` \u00b7 {where} \u2014 {change or '(no change given)'}",
+                c1 or c2,
+            )
+        )
+        named.add((fix.get("class"), fix.get("file")))
+    for claim in review.get("claims") or []:
+        if not (isinstance(claim, dict) and claim.get("status") == "contradicted"):
+            continue
+        if claim.get("impact") != "code-wrong":
+            continue
+        said, c1 = _inert(claim.get("claim") or "", MAX_DESCRIPTION_CHARS)
+        evidence, c2 = _inert(claim.get("evidence") or "", MAX_DESCRIPTION_CHARS)
+        out.append((f"- contradicted claim `intent-vs-logic`: {said} \u2014 {evidence}", c1 or c2))
+        m = CLAIM_EVIDENCE.search(str(claim.get("evidence") or ""))
+        if m:
+            named.add(("intent-vs-logic", m.group(1)))
+    for conflict in review.get("conflicts") or []:
+        if not isinstance(conflict, dict) or not isinstance(conflict.get("id"), str):
+            continue
+        cid, c1 = _inert(conflict["id"], MAX_FILE_CHARS)
+        reason, c2 = _inert(conflict.get("reason") or "", MAX_DESCRIPTION_CHARS)
+        out.append(
+            (f"- decision conflict `requirement-semantics`: {cid} \u2014 {reason}", c1 or c2)
+        )
+        name = conflict["id"].split("#", 1)[0].removeprefix(DECISIONS_DIR + "/")
+        named.add(("requirement-semantics", f"{DECISIONS_DIR}/{name}"))
+    for finding in art.get("findings") or []:
+        if not isinstance(finding, dict) or (finding.get("class"), finding.get("file")) in named:
+            continue
+        file, cut = _inert(finding.get("file"), MAX_FILE_CHARS)
+        out.append((f"- `{_class(finding.get('class'))}` \u00b7 {file}", cut))
+    return out
+
+
+def _attempt_header(run_id, attempt, url):
+    where = f"Review run {run_id}, attempt {attempt}"
+    if isinstance(url, str) and _RUN_URL.fullmatch(url):
+        where += f" ([log]({url}/attempts/{attempt}))"
+    return f"{where}, artifact `{EVIDENCE_ARTIFACT}-{attempt}`:"
+
+
+def verdict_summary(verdict, observation=None):
+    """The check-run summary: the verdict's message, and for `evidence-blocking`
+    what each blocking attempt found, within `MAX_SUMMARY_BYTES`; what is cut or
+    left out is counted and the artifact named."""
+    if verdict.code != "evidence-blocking":
+        return verdict.message
+    groups = observation.blocked_by if observation else ()
+    if not groups:
+        return f"{verdict.message}\n\n{_NO_FINDINGS}"
+    lines = [verdict.message, "", "#### What blocked"]
+    used = _bytes("\n".join(lines))
+    budget = MAX_SUMMARY_BYTES - 1000  # the footer's room
+    shown = total = 0
+    cut = full = False
+    for run_id, attempt, url, art in groups:
+        header = ["", _attempt_header(run_id, attempt, url)]
+        for line, short in _blocking_lines(art):
+            total += 1
+            if full:
+                continue
+            add = header + [line]
+            cost = sum(_bytes(x) + 1 for x in add)
+            if used + cost > budget:
+                full = True
+                continue
+            lines += add
+            used += cost
+            header = []
+            shown += 1
+            cut = cut or short
+    notes = []
+    if cut:
+        notes.append("Some lines above are cut short.")
+    if total > shown:
+        notes.append(f"{total - shown} more lines are not shown.")
+    if notes:
+        lines += ["", " ".join(notes + [_FULL_LIST])]
+    return "\n".join(lines)
 
 
 def evaluate_pr(pr, files, entries, default_branch):
@@ -1438,7 +1597,7 @@ def post_check(api, repo, head_sha, verdict, app_id, observation=None):
         verdict = truncated_verdict(truncated)
     output = {
         "title": f"{CHECK_NAME}: {verdict.code}",
-        "summary": verdict.message,
+        "summary": verdict_summary(verdict, observation),
         "text": ledger_text(ledger),
     }
     conclusion = "success" if verdict.green else "failure"
@@ -1865,7 +2024,8 @@ def cmd_verdict(args):
         # The check write failed too: the job's error keeps the crash it was posting.
         raise exc from failure
     _summary(
-        f"### {CHECK_NAME}: {'green' if verdict.green else 'red'} — `{verdict.code}`\n\n{verdict.message}"
+        f"### {CHECK_NAME}: {'green' if verdict.green else 'red'} — `{verdict.code}`\n\n"
+        + verdict_summary(verdict, observation)
     )
     print(f"{CHECK_NAME} {how}: green={verdict.green} code={verdict.code}")
     if failure is not None:
