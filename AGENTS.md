@@ -26,7 +26,7 @@ hardcoded on a shared code path.
 - Trivial/reversible/<30min/own-repo → fix inline, no tracking issue. Architectural, cross-cutting,
   or user-visible-behavior change → open an issue first ([`docs/reference/dev-process-details.md`](docs/reference/dev-process-details.md)).
 - Milestone naming/closing rules: [`docs/reference/milestone-hygiene.md`](docs/reference/milestone-hygiene.md).
-- Before merging, read `code-gate`; review findings live in the Code Review run's `review-evidence-<attempt>` artifacts (one per run attempt).
+- Before merging, read `code-gate`; a blocked `code-gate` lists what blocked in its check-run summary (readable from cloud sessions through `gh api .../check-runs`), and the full reply lives in the Code Review run's `review-evidence-<attempt>` artifacts (one per run attempt), which a cloud session cannot download (#2321).
 - The plan-review modules `agents/{__init__,critic_verdict,implement_plan_gate,path_policy,plan_assumptions,plan_classifier,plan_lock,plan_review_config}.py`, `config/plan_review.yaml`, `config/protected-paths.json` and `tests/plan_review/**` are vendored into the jarvis plugin: after changing one, re-run `scripts/sync_plan_stage.py` in jarvis-private ([`agents/README.md`](agents/README.md)).
 
 ## Merge rules
