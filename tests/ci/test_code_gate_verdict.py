@@ -2283,7 +2283,7 @@ def test_a_blocking_summary_lists_the_reply_fixes_claims_conflicts_and_the_rest(
         + "- verdict `take-fix`: One null check is missing\\.\n"
         + "- fix `regression` · src\\/a\\.py:12 — Guard the token\\.\n"
         + "- contradicted claim `intent-vs-logic`: Adds retries — x\\.py\\:3 no loop\n"
-        + "- decision conflict `requirement-semantics`: 2026\\-Q4\\.md\\#Keep one client — Adds a second client\\.\n"
+        + "- decision conflict `requirement-semantics`: 2026\\-Q4\\.md\\#\u2060Keep one client — Adds a second client\\.\n"
         # src/a.py is the fix's; b.py is named by nothing above, so it is listed on its own.
         + "- `performance` · b\\.py"
     )
@@ -2314,7 +2314,7 @@ def test_reviewer_text_in_the_summary_is_inert():
         + "\n\n#### What blocked\n\n"
         + "Review run 1001, attempt 2, artifact `review-evidence-2`:\n"
         + "- verdict `hold`: See \\[x\\]\\(http\\:\\/\\/evil\\.test\\)"
-        + " \\<img src\\=x\\> \\# \\`rm\\` \\*b\\* abc\n"
+        + " \\<img src\\=x\\> \\#\u2060 \\`rm\\` \\*b\\* abc\n"
         + "- `regression` · a\\.py \\[y\\]\\(z\\)"
     )
 
@@ -4337,4 +4337,40 @@ def test_a_partial_verdict_posts_a_success_titled_evidence_partial():
     assert (body["conclusion"], body["output"]["title"]) == (
         "success",
         "code-gate: evidence-partial",
+    )
+
+
+def test_inert_text_breaks_mentions_and_issue_refs():
+    """GitHub links @user and #N after markdown is parsed, escaped or not."""
+    assert gate._inert("ping @octocat about o/r#12", 100) == (
+        "ping \\@\u2060octocat about o\\/r\\#\u206012",
+        False,
+    )
+
+
+def test_a_summary_that_cannot_be_built_still_posts_the_verdict(monkeypatch):
+    """post_check builds the summary before it writes the check run: a raise there
+    would leave an earlier green standing for the SHA."""
+
+    def boom(*_):
+        raise TypeError("unrenderable")
+
+    monkeypatch.setattr(gate, "_verdict_summary", boom)
+    verdict = gate._verdict("evidence-blocking")
+    expected = f"{verdict.message}\n\n{gate._UNLISTED} {gate._FULL_LIST}"
+    assert gate.verdict_summary(verdict, None) == expected
+    _, _, (body,) = _post([], verdict)
+    assert body["output"]["summary"] == expected
+
+
+@pytest.mark.parametrize(
+    "review",
+    [{"fixes": 5}, {"claims": 7}, {"conflicts": True}, {"fixes": [{"file": ["a.py"]}]}],
+)
+def test_a_review_record_the_summary_cannot_render_falls_back_to_the_verdict(review):
+    """The validator checks only blocking and findings; a review record of another
+    shape (an older or other host's artifact) still gets its check run posted."""
+    art = _reply_artifact(**review)
+    assert gate.verdict_summary(BLOCKING, _blocking((1001, 1, None, art))) == (
+        f"{BLOCKING.message}\n\n{gate._UNLISTED} {gate._FULL_LIST}"
     )
