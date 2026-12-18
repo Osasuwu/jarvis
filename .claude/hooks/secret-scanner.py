@@ -34,17 +34,19 @@ SECRET_PATTERNS = [
     (r"\d{8,10}:[A-Za-z0-9_-]{35}", "Telegram Bot Token"),
     # Firecrawl
     (r"fc-[A-Za-z0-9]{30,}", "Firecrawl API Key"),
-    # Generic "secret" / "password" / "token" with value assignment. The value
-    # sits on the same line as the name, and an unquoted value that is a code
-    # expression is not a value: such a line only names the credential (#2325).
-    # A code expression here is a dotted name of letters and underscores
-    # (`out.stdout.split`, `self.client_secret`) or a name followed by a call
-    # or subscript (`get_secret()`). A quoted value is a literal and always
-    # counts; a dotted token with a digit (`v1.Abc123...`) is not a name.
+    # Generic "secret" / "password" / "token" with value assignment. An
+    # unquoted value that is a name in code is not a value: such a line only
+    # names the credential (#2325).
+    # A name here has no digit: a dotted name (`out.stdout.split`,
+    # `self.client_secret`), a snake_case or UPPER_SNAKE name with an
+    # underscore (`google_client_secret`), or a name a call or subscript
+    # follows at once (`get_secret()`). A quoted value is a literal and always
+    # counts, and so does a token with a digit (`v1.Abc123...`, `Abc123...[0]`).
     (
-        r"""(?i)(?:password|secret|token|api_key|apikey)[ \t]*[:=][ \t]*"""
+        r"""(?i)(?:password|secret|token|api_key|apikey)\s*[:=]\s*"""
         r"""(?:['"][A-Za-z0-9_/+.-]{16,}"""
-        r"""|(?![A-Za-z_]+(?:\.[A-Za-z_]+)+(?![\w/+.-])|[A-Za-z_]\w*[ \t]*[(\[])"""
+        r"""|(?!(?-i:[A-Za-z_]+(?:\.[A-Za-z_]+)+|[a-z]+(?:_[a-z]+)+|[A-Z]+(?:_[A-Z]+)+)"""
+        r"""(?![\w/+.-])|[A-Za-z_]+[(\[])"""
         r"""[A-Za-z0-9_/+.-]{16,})""",
         "Credential assignment",
     ),
@@ -82,19 +84,20 @@ BASH_DANGER_PATTERNS = [
         rf"(?:curl|wget|http|Invoke-WebRequest|iwr)\s.*\$\{{(?:{_SECRET_VARS})\}}",
         "Secret var in HTTP command",
     ),
-    # Piping env/printenv to network tools. The dump command must stand at a
-    # command position, so a word or argument that ends in `env`/`set`
-    # (`$DOTENV`, `.preset`) or a regex alternation (`'token|set|http'`) is not
-    # a dump (#2325). Command position: start of the command or a line, after
-    # `;`, `&`, `(` (so `$(` too) or a backtick, after a `|` with whitespace on
-    # either side (a regex `a|b` has none), or at the start of a string run by
-    # `-c`/`eval`/`-Command`; then an optional `sudo`/`command`/`exec` and a
-    # path (`/usr/bin/env`). The network side is left as it was: narrowing it
-    # trades a false positive for a possible miss (#2047).
+    # Piping env/printenv to network tools (#2325). Two things tell a dump from
+    # a word that only contains `env`/`set`:
+    # - nothing word-like stands right before it: no letter, digit, `_`, `.`,
+    #   `$` or `-` (`$DOTENV`, `.preset`, `Set-Content` are not dumps), while
+    #   whatever runs it may come first (`time env`, `sudo -u x env`,
+    #   `/usr/bin/env`, `then env`, `bash -lc 'env`, `cmd /c set`);
+    # - the pipe after it has whitespace on a side, or it starts a command
+    #   (start, newline, `;`, `&`, backtick, `$(`). A `|` glued on both sides
+    #   elsewhere is a regex alternation (`'token|set|http'`, `(set|http)`).
+    # The network side is left as it was: narrowing it trades a false
+    # positive for a possible miss (#2047).
     (
-        r"(?:^|[\n;&(`]|(?<=[\s)])\||\|(?=\s)|(?:-c|eval|-Command)\s+['\"])\s*"
-        r"(?:(?:sudo(?:\s+-\S+)*|command|exec)\s+)?(?:[\w./-]*/)?"
-        r"(?:env|printenv|set)[\s)]*\|"
+        r"(?:(?<![\w.$-])(?:env|printenv|set)(?:\s+\||\)\s*\||\|(?=\s))"
+        r"|(?:^|[\n;&`]|\$\()\s*(?:\S*[/\\])?(?:env|printenv|set)\|)"
         r".*(?:curl|wget|nc|ncat|socat|http)",
         "Env dump to network",
     ),
