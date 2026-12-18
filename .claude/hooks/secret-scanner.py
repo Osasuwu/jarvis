@@ -85,19 +85,20 @@ BASH_DANGER_PATTERNS = [
         "Secret var in HTTP command",
     ),
     # Piping env/printenv to network tools (#2325). Two things tell a dump from
-    # a word that only contains `env`/`set`:
-    # - nothing word-like stands right before it: no letter, digit, `_`, `.`,
-    #   `$` or `-` (`$DOTENV`, `.preset`, `Set-Content` are not dumps), while
-    #   whatever runs it may come first (`time env`, `sudo -u x env`,
-    #   `/usr/bin/env`, `then env`, `bash -lc 'env`, `cmd /c set`);
-    # - the pipe after it has whitespace on a side, or it starts a command
-    #   (start, newline, `;`, `&`, backtick, `$(`). A `|` glued on both sides
-    #   elsewhere is a regex alternation (`'token|set|http'`, `(set|http)`).
+    # a word that only contains `env`/`set`, or a regex that names it:
+    # - no letter, digit, `_` or `$` stands right before it (`$DOTENV`,
+    #   `.preset`, `venv`, `$env` are not dumps), so whatever runs it may come
+    #   first (`time env`, `sudo -u x env`, `/usr/bin/env`, `bash -lc 'env`,
+    #   `cmd /c set`), and so may a file name (`head .env | curl`);
+    # - the `|` after it is a pipe: whitespace on a side, `env)` before it, or
+    #   commands after it that run into whitespace (`env|curl -d`,
+    #   `env|base64|curl -d`). A regex alternative runs into a quote or `/`
+    #   instead (`'token|set|http/'`, `'(set|http)'`).
     # The network side is left as it was: narrowing it trades a false
     # positive for a possible miss (#2047).
     (
-        r"(?:(?<![\w.$-])(?:env|printenv|set)(?:\s+\||\)\s*\||\|(?=\s))"
-        r"|(?:^|[\n;&`]|\$\()\s*(?:\S*[/\\])?(?:env|printenv|set)\|)"
+        r"(?<![\w$])(?:env|printenv|set)"
+        r"(?:\s+\||\)\s*\||\|(?=\s|(?:[^\s|'\"/]+\|)*[^\s|'\"/]+\s))"
         r".*(?:curl|wget|nc|ncat|socat|http)",
         "Env dump to network",
     ),
