@@ -34,9 +34,26 @@ SECRET_PATTERNS = [
     (r"\d{8,10}:[A-Za-z0-9_-]{35}", "Telegram Bot Token"),
     # Firecrawl
     (r"fc-[A-Za-z0-9]{30,}", "Firecrawl API Key"),
-    # Generic "secret" / "password" / "token" with value assignment
+    # Generic "secret" / "password" / "token" with value assignment. An
+    # unquoted value that is a name in code is not a value: such a line only
+    # names the credential (#2325).
+    # A name here is one of:
+    # - a name with no digit that ends where code goes on: at whitespace,
+    #   `;)[]{}`, a `,` or `:` before whitespace, or the end. It is dotted
+    #   (`self.client_secret`), or snake_case or UPPER_SNAKE with an underscore
+    #   (`google_client_secret`, `_GOOGLE_CLIENT_SECRET`);
+    # - a name a call or subscript follows at once (`get_secret()`);
+    # - a dotted name a call follows, digits allowed (`base64.b64encode(`).
+    # A quoted value is a literal and always counts, and so does a token with
+    # a digit (`v1.Abc123...`, `Abc123...[0]`), or one that runs on past the
+    # name (`Correct.Horse.Battery@1`, `id.part:9f8e7d`).
     (
-        r"""(?i)(?:password|secret|token|api_key|apikey)\s*[:=]\s*['"]?[A-Za-z0-9_/+.-]{16,}""",
+        r"""(?i)(?:password|secret|token|api_key|apikey)\s*[:=]\s*"""
+        r"""(?:['"][A-Za-z0-9_/+.-]{16,}"""
+        r"""|(?!(?-i:[A-Za-z_]+(?:\.[A-Za-z_]+)+|_*[a-z]+(?:_[a-z]+)+|_*[A-Z]+(?:_[A-Z]+)+)"""
+        r"""(?=[\s;)\[\]{}]|[,:](?:\s|$)|$)"""
+        r"""|[A-Za-z_]+[(\[]|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\()"""
+        r"""[A-Za-z0-9_/+.-]{16,})""",
         "Credential assignment",
     ),
     # OpenAI-style
@@ -73,8 +90,28 @@ BASH_DANGER_PATTERNS = [
         rf"(?:curl|wget|http|Invoke-WebRequest|iwr)\s.*\$\{{(?:{_SECRET_VARS})\}}",
         "Secret var in HTTP command",
     ),
-    # Piping env/printenv to network tools
-    (r"(?:env|printenv|set)\s*\|.*(?:curl|wget|nc|ncat|socat|http)", "Env dump to network"),
+    # Piping env/printenv to network tools (#2325). Two things tell a dump from
+    # a word that only contains `env`/`set`, or a regex that names it:
+    # - no word character (a letter of any script, a digit, `_`) and no `$`
+    #   stands right before it (`$DOTENV`, `.preset`, `venv`, `$env` are not
+    #   dumps), so whatever runs it may come first (`time env`,
+    #   `sudo -u x env`, `/usr/bin/env`, `bash -lc 'env`, `cmd /c set`), and
+    #   so may a file name (`head .env | curl`);
+    # - the `|` after it is a pipe: whitespace on a side, `env)` before it, a
+    #   quoted command after it (`env|"curl" -d`, `env|&"curl" -d`), or commands after it that
+    #   run into whitespace or `${IFS}` (`env|curl -d`, `env|/usr/bin/curl -d`,
+    #   `env|base64|curl -d`). A regex alternative runs into a quote or a
+    #   closing `/` instead (`'token|set|http/'`, `'(set|http)'`).
+    # The network side is left as it was: narrowing it trades a false
+    # positive for a possible miss (#2047).
+    (
+        r"(?<![\w$])(?:env|printenv|set)"
+        r"(?:\s+\||\)\s*\||\|(?=\s"
+        r"|&?['\"][^\s|'\"]+['\"]\s"
+        r"|(?:[^\s|'\"]+\|)*[^\s|'\"]*[^\s|'\"/](?:\s|\$\{?IFS)))"
+        r".*(?:curl|wget|nc|ncat|socat|http)",
+        "Env dump to network",
+    ),
     # Sending .env contents via curl -d / --data
     (r"curl\s.*(?:-d|--data)\s*@?\.env", "Sending .env via curl"),
     # netcat/socat with .env
