@@ -34,9 +34,18 @@ SECRET_PATTERNS = [
     (r"\d{8,10}:[A-Za-z0-9_-]{35}", "Telegram Bot Token"),
     # Firecrawl
     (r"fc-[A-Za-z0-9]{30,}", "Firecrawl API Key"),
-    # Generic "secret" / "password" / "token" with value assignment
+    # Generic "secret" / "password" / "token" with value assignment. The value
+    # sits on the same line as the name, and an unquoted value that is a code
+    # expression is not a value: such a line only names the credential (#2325).
+    # A code expression here is a dotted name of letters and underscores
+    # (`out.stdout.split`, `self.client_secret`) or a name followed by a call
+    # or subscript (`get_secret()`). A quoted value is a literal and always
+    # counts; a dotted token with a digit (`v1.Abc123...`) is not a name.
     (
-        r"""(?i)(?:password|secret|token|api_key|apikey)\s*[:=]\s*['"]?[A-Za-z0-9_/+.-]{16,}""",
+        r"""(?i)(?:password|secret|token|api_key|apikey)[ \t]*[:=][ \t]*"""
+        r"""(?:['"][A-Za-z0-9_/+.-]{16,}"""
+        r"""|(?![A-Za-z_]+(?:\.[A-Za-z_]+)+(?![\w/+.-])|[A-Za-z_]\w*[ \t]*[(\[])"""
+        r"""[A-Za-z0-9_/+.-]{16,})""",
         "Credential assignment",
     ),
     # OpenAI-style
@@ -73,8 +82,22 @@ BASH_DANGER_PATTERNS = [
         rf"(?:curl|wget|http|Invoke-WebRequest|iwr)\s.*\$\{{(?:{_SECRET_VARS})\}}",
         "Secret var in HTTP command",
     ),
-    # Piping env/printenv to network tools
-    (r"(?:env|printenv|set)\s*\|.*(?:curl|wget|nc|ncat|socat|http)", "Env dump to network"),
+    # Piping env/printenv to network tools. The dump command must stand at a
+    # command position, so a word or argument that ends in `env`/`set`
+    # (`$DOTENV`, `.preset`) or a regex alternation (`'token|set|http'`) is not
+    # a dump (#2325). Command position: start of the command or a line, after
+    # `;`, `&`, `(` (so `$(` too) or a backtick, after a `|` with whitespace on
+    # either side (a regex `a|b` has none), or at the start of a string run by
+    # `-c`/`eval`/`-Command`; then an optional `sudo`/`command`/`exec` and a
+    # path (`/usr/bin/env`). The network side is left as it was: narrowing it
+    # trades a false positive for a possible miss (#2047).
+    (
+        r"(?:^|[\n;&(`]|(?<=[\s)])\||\|(?=\s)|(?:-c|eval|-Command)\s+['\"])\s*"
+        r"(?:(?:sudo(?:\s+-\S+)*|command|exec)\s+)?(?:[\w./-]*/)?"
+        r"(?:env|printenv|set)[\s)]*\|"
+        r".*(?:curl|wget|nc|ncat|socat|http)",
+        "Env dump to network",
+    ),
     # Sending .env contents via curl -d / --data
     (r"curl\s.*(?:-d|--data)\s*@?\.env", "Sending .env via curl"),
     # netcat/socat with .env
