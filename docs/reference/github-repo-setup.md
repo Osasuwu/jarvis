@@ -26,8 +26,8 @@ jarvis and adapt them; the numbered sections below cover the rest of the setup.
 - **The test-quality rule file** — `docs/reference/test-quality.md`, with the rules file
   pointing at it.
 - **Repo hooks in `.claude/`** — `.claude/settings.json` and the scripts it registers under
-  `.claude/hooks/` (jarvis: `secret-scanner.py` and `protected-files.py`; adapt the protected
-  list).
+  `.claude/hooks/` (jarvis: `secret-scanner.py`, `protected-files.py` and `private_words.py`;
+  adapt the protected list).
 - **The required CI checks** — the workflows in §3, the scripts and actions they run, and the
   root `REVIEW.md` the review reads; then require the checks in branch protection (§3).
 

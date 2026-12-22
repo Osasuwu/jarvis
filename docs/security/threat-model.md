@@ -73,7 +73,8 @@ User ──→ Claude Code ──→ MCP servers ──→ External APIs
               │
               ├── Hooks (PreToolUse)
               │     ├── secret-scanner.py
-              │     └── protected-files.py
+              │     ├── protected-files.py
+              │     └── private_words.py
               │
               ├── Memory files ──→ private memory store (git, synced by the memory-sync hook)
               │

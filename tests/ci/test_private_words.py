@@ -122,6 +122,33 @@ def test_scan_of_an_unreadable_range_is_red(repo):
     assert _run(repo, "scan", "0" * 40, "HEAD", PRIVATE_WORDS=WORDS)[0] == 1
 
 
+@pytest.mark.parametrize("name", ["zebrahost.md", "лиса-7.md"])
+@pytest.mark.parametrize(
+    "content", [b"", b"\x00\x01", b"one\nzebrahost\n"], ids=["empty", "binary", "text"]
+)
+def test_scan_reads_every_new_path_and_never_prints_a_private_one(repo, name, content):
+    base = _git(repo, "rev-parse", "HEAD")
+    (repo / name).write_bytes(content)
+    _git(repo, "add", name)
+    _git(repo, "commit", "-q", "-m", "change")
+    code, err = _run(repo, "scan", base, "HEAD", PRIVATE_WORDS=WORDS)
+    assert (code, "file 1 of the commit: matches line" in err) == (1, True)
+    assert "zebrahost" not in err
+    assert "лиса" not in err
+
+
+def test_scan_reads_the_new_path_of_a_pure_rename_and_not_a_deleted_one(repo):
+    _commit(repo, "clean.md", "some clean text\n")
+    base = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "mv", "clean.md", "zebrahost.md")
+    _git(repo, "commit", "-q", "-m", "rename")
+    renamed = _git(repo, "rev-parse", "HEAD")
+    assert _run(repo, "scan", base, renamed, PRIVATE_WORDS=WORDS)[0] == 1
+    _git(repo, "rm", "-q", "zebrahost.md")
+    _git(repo, "commit", "-q", "-m", "remove")
+    assert _run(repo, "scan", renamed, "HEAD", PRIVATE_WORDS=WORDS) == (0, "")
+
+
 def test_tree_reads_what_is_already_there(repo):
     code, err = _run(repo, "tree", PRIVATE_WORDS=WORDS)
     assert (code, "old.md:1: matches line 3" in err) == (1, True)
@@ -138,6 +165,17 @@ def test_hook_blocks_a_push_of_commits_no_remote_has(repo):
     _commit(repo, "new.md", "zebrahost\n")
     assert _hook(repo, "git -C . push -u origin HEAD") == 2
     assert _hook(repo, "git status") == 0
+
+
+def test_hook_reads_the_branch_a_push_names_and_no_other(repo):
+    _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _git(repo, "switch", "-q", "-c", "topic/private")
+    _commit(repo, "new.md", "zebrahost\n")
+    _git(repo, "switch", "-q", "main")
+    assert _hook(repo, "git push origin main") == 0
+    assert _hook(repo, "git push origin topic/private-not-this") == 0
+    assert _hook(repo, "git push origin topic/private:main") == 2
+    assert _hook(repo, "git push --all origin") == 2
 
 
 def test_hook_blocks_a_github_write_to_this_repo_only(repo):

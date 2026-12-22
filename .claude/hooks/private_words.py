@@ -3,7 +3,8 @@
 The words live outside this repo: one case-insensitive regular expression per line, `#` starts a
 comment line. CI gets them from the `PRIVATE_WORDS` secret. A device reads them from the file
 `$JARVIS_PRIVATE_WORDS` names, else from a checkout of the operator's private config repo.
-A finding names the place and the line of the list, never the word: CI logs here are public.
+A finding names the place and the line of the list, never the word: CI logs here are public. A path
+that itself matches is named by its number.
 
   private_words.py scan BASE HEAD   the lines and commit messages the commits in BASE..HEAD add,
                                     plus `$PR_TITLE` and `$PR_BODY`. No words is an error.
@@ -89,44 +90,65 @@ def find(words, text, where):
 
 
 def added(diff):
-    """[(path, line number, text)] for each line a `git diff -U0`-style patch adds, and each path
-    it creates or renames to (line 0)."""
-    out, path, number, in_hunk = [], None, 0, False
+    """[(hunk line number, text)] for each line a `-U0` patch of one file adds."""
+    out, number, in_hunk = [], 0, False
     for line in diff.split("\n"):
-        if line.startswith("diff --git "):
-            in_hunk = False
-        elif not in_hunk and line.startswith("+++ "):
-            path = line[4:].strip('"').removeprefix("b/")
-            if path != "/dev/null":
-                out.append((path, 0, path))
-        elif line.startswith("@@ "):
+        if line.startswith("@@ "):
             in_hunk, number = True, int(re.search(r"\+(\d+)", line).group(1))
         elif in_hunk and line.startswith("+"):
-            out.append((path, number, line[1:]))
+            out.append((number, line[1:]))
             number += 1
     return out
+
+
+def scan_file(words, path, label, lines):
+    """Findings in a file's path and in `lines`, [(number, text)]. The path of a file that itself
+    matches is not printed: `label` stands for it."""
+    found = find(words, path, lambda _: label)
+    place = label if found else path
+    for number, text in lines:
+        found += find(words, text, lambda _, n=number: f"{place}:{n}")
+    return found
 
 
 def scan_commits(words, *revisions):
     """Each commit on its own: a word one commit adds and the next removes is still published."""
     found = []
     for sha in git("rev-list", "--no-merges", *revisions).split():
+        short = sha[:8]
         message = git("log", "-1", "--format=%B", sha)
-        found += find(words, message, lambda n, s=sha: f"{s[:8]} message line {n}")
-        patch = git("show", "--format=", "-U0", "--no-ext-diff", "--no-color", sha)
-        for path, number, text in added(patch):
-            found += find(words, text, lambda _, p=path, n=number, s=sha: f"{s[:8]} {p}:{n}")
+        found += find(words, message, lambda n, s=short: f"{s} message line {n}")
+        # Paths from the name list, not the patch: a binary, an empty or a renamed file has no
+        # `+++` line there, and git quotes a non-ASCII path.
+        names = git("show", "--format=", "--name-only", "-z", "--diff-filter=d", sha)
+        for i, path in enumerate(filter(None, names.split("\0")), 1):
+            show = ("show", "--format=", "-U0", "--no-ext-diff", "--no-color", sha)
+            patch = git(*show, "--", f":(top,literal){path}")
+            label = f"file {i} of the commit"
+            found += [f"{short} {f}" for f in scan_file(words, path, label, added(patch))]
     return found
 
 
 def scan_tree(words, path="."):
     found = []
-    for name in git("ls-files", "-z", "--", path).split("\0"):
-        file = Path(name)
-        if name and file.is_file():
-            text = file.read_bytes().decode("utf-8", "replace")
-            found += find(words, text, lambda n, f=name: f"{f}:{n}")
+    for i, name in enumerate(git("ls-files", "-z", "--", path).split("\0"), 1):
+        if name and Path(name).is_file():
+            text = Path(name).read_bytes().decode("utf-8", "replace")
+            label = f"file {i} of `git ls-files`"
+            found += scan_file(words, name, label, enumerate(text.splitlines(), 1))
     return found
+
+
+def pushed(command):
+    """The revisions a `git push` may publish: HEAD and each local branch the command names."""
+    if re.search(r"\s--(?:all|branches|mirror)\b", command):
+        return ["HEAD", "--branches"]
+    branches = git("for-each-ref", "--format=%(refname)", "refs/heads").split()
+    named = {ref: re.escape(ref.removeprefix("refs/heads/")) for ref in branches}
+    return [
+        "HEAD",
+        *(r for r, n in named.items() if re.search(rf"(?<![\w./-]){n}(?![\w./-])", command)),
+    ]
 
 
 def strings(value):
@@ -147,7 +169,7 @@ def hook(words, call):
     command = str(sent.get("command") or "")
     found = []
     if PUSH.search(command):
-        found += scan_commits(words, "HEAD", "--not", "--remotes")
+        found += scan_commits(words, *pushed(command), "--not", "--remotes")
     targets = {repo.lower() for repo in OTHER_REPO.findall(command)}
     if GH_WRITE.search(command) and targets <= {THIS_REPO}:
         found += find(words, command, lambda n: f"command line {n}")
