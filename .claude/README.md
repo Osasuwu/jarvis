@@ -9,7 +9,7 @@ only what is specific to this repo:
   required `gitleaks` check runs too.
 - `settings.json` — wires three `PreToolUse` matchers: `secret-scanner.py` on file writes
   (`Edit|Write|NotebookEdit`), on `Bash`, and on a ten-tool `mcp__github__` write matcher;
-  `protected-files.py` on file writes; `private_words.py` on `Bash`.
+  `protected-files.py` on file writes; `private_words.py` on `Bash` and the `mcp__github__` writes.
 
 ## Where to look next
 

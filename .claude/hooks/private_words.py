@@ -10,7 +10,7 @@ A finding names the place and the line of the list, never the word: CI logs here
   private_words.py tree [PATH]      every tracked file under PATH as it stands now.
   private_words.py                  a Claude Code PreToolUse hook: reads the call from stdin and,
                                     before a `git push`, scans the commits no remote has yet; before
-                                    a `gh` write, the command and the files it sends. With no list on
+                                    a GitHub write, by `gh` or an MCP tool, what it sends. With no list on
                                     the device it lets the call through: CI still scans the PR.
 
 Exit 0: clean. 1: findings, or a scan that could not run. 2: the hook blocks the call.
@@ -24,6 +24,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+THIS_REPO = "osasuwu/jarvis"
 LIST = "config/public-words.txt"
 CHECKOUTS = (
     "~/.claude/plugins/marketplaces/jarvis-private",
@@ -128,14 +129,27 @@ def scan_tree(words, path="."):
     return found
 
 
+def strings(value):
+    """Every string inside a tool's input, however deep."""
+    if isinstance(value, str):
+        return [value]
+    inner = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
+    return [text for item in inner for text in strings(item)]
+
+
 def hook(words, call):
-    """What a shell call is about to publish here."""
-    command = str((call.get("tool_input") or {}).get("command") or "")
+    """What a call is about to publish here."""
+    sent = call.get("tool_input") or {}
+    if str(call.get("tool_name") or "").startswith("mcp__github__"):
+        if f"{sent.get('owner')}/{sent.get('repo')}".lower() != THIS_REPO:
+            return []
+        return find(words, "\n".join(strings(sent)), lambda n: f"tool input line {n}")
+    command = str(sent.get("command") or "")
     found = []
     if PUSH.search(command):
         found += scan_commits(words, "HEAD", "--not", "--remotes")
     targets = {repo.lower() for repo in OTHER_REPO.findall(command)}
-    if GH_WRITE.search(command) and targets <= {"osasuwu/jarvis"}:
+    if GH_WRITE.search(command) and targets <= {THIS_REPO}:
         found += find(words, command, lambda n: f"command line {n}")
         for name in SENT_FILE.findall(command):
             file = Path(name.strip("'\"")).expanduser()

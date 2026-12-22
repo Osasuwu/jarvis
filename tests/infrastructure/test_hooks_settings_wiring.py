@@ -55,6 +55,16 @@ def test_edit_write_matcher_wires_both_scripts():
     raise AssertionError("no Edit|Write|NotebookEdit matcher found in .claude/settings.json")
 
 
+def test_github_write_matcher_wires_both_scanners():
+    (entry,) = [
+        e
+        for e in _load_settings()["hooks"]["PreToolUse"]
+        if e["matcher"].startswith("mcp__github__")
+    ]
+    scripts = {_COMMAND_RE.match(h["command"]).group(1) for h in entry["hooks"]}
+    assert scripts == {"secret-scanner.py", "private_words.py"}
+
+
 def test_shell_matcher_wires_all_scripts_for_every_shell_tool():
     """Each tool that runs a shell command reaches every hook (#2145)."""
     settings = _load_settings()

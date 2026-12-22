@@ -8,8 +8,11 @@ name: Gitleaks Secret Scanning
 # runs unconditionally. The `push` trigger keeps its filter — it isn't a merge
 # gate, and a secret scan on every doc commit to main is wasted minutes.
 # See memory: stuck_automerge_rootcause_taxonomy (case 3); decision da8b97e4.
+# `edited`: the private-words step reads the PR's title and body, and the squash commit carries
+# them to main.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches:
       - main

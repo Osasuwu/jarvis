@@ -150,6 +150,21 @@ def test_hook_blocks_a_github_write_to_this_repo_only(repo):
     assert _hook(repo, "gh issue create --title x --body clean") == 0
 
 
+@pytest.mark.parametrize(
+    ("repo_name", "files", "code"),
+    [
+        ("jarvis", [{"path": "a.md", "content": "one\ntwo zebrahost"}], 2),
+        ("jarvis", [{"path": "a.md", "content": "clean"}], 0),
+        ("other", [{"path": "a.md", "content": "zebrahost"}], 0),
+    ],
+    ids=["word", "clean", "other-repo"],
+)
+def test_hook_reads_all_an_mcp_github_write_sends(repo, repo_name, files, code):
+    sent = {"owner": "Osasuwu", "repo": repo_name, "files": files}
+    call = json.dumps({"tool_name": "mcp__github__push_files", "tool_input": sent})
+    assert _run(repo, stdin=call, PRIVATE_WORDS=WORDS)[0] == code
+
+
 def test_hook_finds_the_list_on_the_device_and_passes_without_one(repo, tmp_path):
     _commit(repo, "new.md", "zebrahost\n")
     assert _hook(repo, "git push", PRIVATE_WORDS="") == 0
@@ -162,6 +177,7 @@ def test_hook_finds_the_list_on_the_device_and_passes_without_one(repo, tmp_path
 
 def test_the_required_check_runs_the_scan_with_the_secret():
     doc = yaml.safe_load((ROOT / ".github/workflows/gitleaks.yml").read_text("utf-8"))
+    assert "edited" in doc[True]["pull_request"]["types"]  # YAML reads the key `on` as True
     (step,) = [s for s in doc["jobs"]["gitleaks"]["steps"] if s.get("name") == STEP]
     assert step["env"]["PRIVATE_WORDS"] == "${{ secrets.PRIVATE_WORDS }}"
     assert step["env"]["PR_BODY"] == "${{ github.event.pull_request.body }}"
