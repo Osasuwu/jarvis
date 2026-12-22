@@ -56,7 +56,10 @@ _NEXT_HEADING_RE = NEXT_HEADING_RE
 _STEP_RE = re.compile(r"^-\s+(.+?)\s*$", re.MULTILINE)
 _LOCK_RE = re.compile(r"^lock:\s*(\S+)\s*$", re.MULTILINE)
 # A Markdown thematic break (`---`, `***`, `___`, spaces allowed between).
-_RULE_RE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}$")
+_RULE_RE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}\s*$", re.MULTILINE)
+# What reads as plan content below the lock: any list item, a sub-heading, a
+# lock line. Wider than the step grammar, so the grammar gets to refuse it.
+_PLAN_LIKE_RE = re.compile(r"^(?:[ \t]*(?:[-*+]|\d+[.)])\s|[ \t]*#{3,}\s|lock:)", re.MULTILINE)
 
 
 def canonicalize_plan(text: str) -> str:
@@ -74,45 +77,43 @@ def hash_plan(text: str) -> str:
     return hashlib.sha256(canonicalize_plan(text).encode("utf-8")).hexdigest()
 
 
-def _section_end(text: str, start: int) -> int:
-    """Where the ``## Plan`` section whose heading ends at ``start`` stops.
-
-    At the next level-1 or level-2 heading or the end of ``text``, and before
-    that at the first text below the ``lock:`` line: the lock closes the
-    section, so a footer or marker a client adds at the end of the issue body
-    is not plan (Osasuwu/jarvis-private#474). Two cases keep that text inside,
-    for the grammar to refuse: a step or ``lock:`` line below it with no
-    thematic break between, and any text above the lock. A step right below
-    the lock is still a step.
-    """
+def _heading_end(text: str, start: int) -> int:
+    """The next level-1 or level-2 heading at or after ``start``, or the end of ``text``."""
     heading = _NEXT_HEADING_RE.search(text, start)
-    end = heading.start() if heading else len(text)
+    return heading.start() if heading else len(text)
+
+
+def _section_end(text: str, start: int) -> int:
+    """Where the ``## Plan`` section whose heading ends at ``start`` stops in an issue body.
+
+    The ``lock:`` line closes the section, so a footer, signature or marker a
+    client adds at the end of the body is not plan (Osasuwu/jarvis-private#474).
+    Below the lock the section stops at the first text; when a list item, a
+    sub-heading or a second ``lock:`` line stands there, it runs on, for the
+    grammar to refuse, to the next thematic break. A level-1 or level-2
+    heading ends it in any case, and is the only end of a section with no lock.
+    """
+    end = _heading_end(text, start)
     lock = _LOCK_RE.search(text, start, end)
     if lock is None:
         return end
-
-    tail = None
-    pos = lock.end()
-    for raw in text[pos:end].split("\n"):
-        line = raw.rstrip()
-        if _RULE_RE.match(line):
-            return pos if tail is None else tail
-        if _STEP_RE.match(line) or _LOCK_RE.match(line):
-            if tail is not None:
-                return end
-        elif line and tail is None:
-            tail = pos
-        pos += len(raw) + 1
-    return end if tail is None else tail
+    rule = _RULE_RE.search(text, lock.end(), end)
+    stop = rule.start() if rule else end
+    first = re.compile(r"\S").search(text, lock.end(), stop)
+    if first is None or _PLAN_LIKE_RE.search(text, lock.end(), stop):
+        return stop
+    return text.rindex("\n", 0, first.start()) + 1
 
 
-def _plan_steps(canonical: str) -> tuple[tuple[str, ...], str]:
+def _plan_steps(canonical: str, *, plan_file: bool = False) -> tuple[tuple[str, ...], str]:
     """Scope a canonical text to its ``## Plan`` section and return
     ``(steps, section)``.
 
     The grammar is strict (D5, #2008): the section runs to
     :func:`_section_end`, and every line in it is blank, a ``- `` step, or
-    the ``lock:`` line. Raises :class:`MalformedPlanError`
+    the ``lock:`` line. No client signs a plan file, so with ``plan_file`` the
+    section runs to the next heading: a step below a lock counts, other text is refused,
+    never left out of the published plan. Raises :class:`MalformedPlanError`
     (``missing_heading`` / ``duplicate_heading`` / ``sub_heading`` /
     ``prose_line`` / ``duplicate_lock_line`` / ``empty_step_list``). The lock
     line is not required here — that is :func:`parse_plan`'s check, so
@@ -125,7 +126,8 @@ def _plan_steps(canonical: str) -> tuple[tuple[str, ...], str]:
         raise MalformedPlanError("duplicate_heading", "more than one '## Plan' heading found")
 
     section_start = headings[0].end()
-    section = canonical[section_start : _section_end(canonical, section_start)]
+    find_end = _heading_end if plan_file else _section_end
+    section = canonical[section_start : find_end(canonical, section_start)]
 
     steps: list[str] = []
     lock_lines = 0
@@ -236,7 +238,7 @@ def _plan_section(plan_text: str) -> tuple[str, str]:
 
     Raises :class:`MalformedPlanError` for a plan that breaks the grammar.
     """
-    steps, _section = _plan_steps(canonicalize_plan(plan_text))
+    steps, _section = _plan_steps(canonicalize_plan(plan_text), plan_file=True)
     lock = hash_plan(_steps_text(steps))
     return f"## Plan\n\n{_steps_text(steps)}\n\nlock: {lock}\n", lock
 
