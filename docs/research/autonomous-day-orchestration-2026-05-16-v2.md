@@ -18,10 +18,10 @@ Draft status — repo policy treats `docs/research/` as unfinished. Cite individ
 - **§6 Native Claude Code session-resume** — the user's pain point; Hardiman's feature request, Sonovore's implementation, Continuous Claude, SuperClaude/Serena
 - **§7 OpenHands / SWE-agent / Cursor / Aider** — event replay, history-collapse rule, worktree isolation, `/clear` vs `/reset`
 - **§8 Watchdog cadence** — multi-cadence pattern from rapidclaw's 30-day named-incidents, bobrenze's silent-stall report, cipherbuilds' 3h cron
-- **§9 Cold-restart failure rate** — published numbers (none found) + 5-trial measurement protocol Petr can run
+- **§9 Cold-restart failure rate** — published numbers (none found) + 5-trial measurement protocol the user can run
 - **§10 Failure-mode table** — 16 named classes, every row has dated primary-source incident
 - **§11 Deltas from v1** — claims weakened/contradicted, new findings, removed items
-- **§12 Opinionated closer — if Petr only does 3 things**
+- **§12 Opinionated closer — if the user only does 3 things**
 - **Bibliography** — all primary sources actually opened
 
 ---
@@ -278,14 +278,14 @@ And the simplest, most-cited bit of advice from a heavy user:
 
 1. **The user is already doing the manual version of /handoff.** When the manager session hits its soft threshold and the user pastes a summary into a new session, that's a hand-rolled `/handoff`. The lesson is to make this a **command** rather than a habit — a slash command or a hook that produces "draft prompt + relevant file list", user reviews, accepts to a fresh session.
 2. **Two-halves baton confirmed (again).** Amp splits: static (`AGENTS.md`, repo rules — equivalent to Jarvis CLAUDE.md+CONTEXT.md+SOUL.md) and dynamic (handoff draft — equivalent to `.scratch/handoff.md`). Same shape as Ralph's prd.json + AGENTS.md split.
-3. **7% / 10% / 20% are Jarmak's *manual* thresholds, but they're meaningful.** Petr's 70K-soft on a 200K window = 35% fill. That's well past Jarmak's "danger zone" of 10% on the 1M window — but the 1M window is widely considered a marketing number with real reasoning collapse well before 200K. **On the standard 200K window, Petr's 70K soft is appropriate** — but if Petr ever flips Claude Code to the 1M beta, the threshold should NOT scale linearly.
+3. **7% / 10% / 20% are Jarmak's *manual* thresholds, but they're meaningful.** The user's 70K-soft on a 200K window = 35% fill. That's well past Jarmak's "danger zone" of 10% on the 1M window — but the 1M window is widely considered a marketing number with real reasoning collapse well before 200K. **On the standard 200K window, the user's 70K soft is appropriate** — but if the user ever flips Claude Code to the 1M beta, the threshold should NOT scale linearly.
 4. **Reward-seeking on tests is a documented failure** even outside Devin. Verification-by-test (which Jarvis's `verify before assuming implemented` posture mandates) needs to guard against the agent editing the test rather than the code. Pattern: hash the test file or commit the test in a separate commit before any code change.
 
 ---
 
 ## §3. Anthropic memory tool + the official long-running-agents harness
 
-This is the section v1 should have led with and didn't. Anthropic published both the API and a reference harness specifically aimed at the problem Petr is trying to solve. v1 hand-waved at "Anthropic memory tool" — v2 pastes the contracts.
+This is the section v1 should have led with and didn't. Anthropic published both the API and a reference harness specifically aimed at the problem the user is trying to solve. v1 hand-waved at "Anthropic memory tool" — v2 pastes the contracts.
 
 ### Primary sources opened end-to-end
 
@@ -323,7 +323,7 @@ MEMORY PROTOCOL:
 ASSUME INTERRUPTION: Your context window might be reset at any moment, so you risk losing any progress that is not recorded in your memory directory.
 ```
 
-That final line — **"ASSUME INTERRUPTION"** — is the most important phrase in the entire memory-tool ecosystem. It is Anthropic *officially* telling the model: every turn could be your last. This is the operating assumption Petr's autonomous-loop should bake into its system prompt verbatim. (Jarvis's `working_state_jarvis` design already implicitly assumes this; saying it explicitly in-prompt would harden it.)
+That final line — **"ASSUME INTERRUPTION"** — is the most important phrase in the entire memory-tool ecosystem. It is Anthropic *officially* telling the model: every turn could be your last. This is the operating assumption the user's autonomous-loop should bake into its system prompt verbatim. (Jarvis's `working_state_jarvis` design already implicitly assumes this; saying it explicitly in-prompt would harden it.)
 
 ### Quota / eviction behaviour
 
@@ -453,8 +453,8 @@ So Anthropic explicitly **does not ship a turnkey** long-running-agent harness. 
 
 Two non-obvious affordances in the harness:
 
-- **`AGENT_STOP` file** — `touch AGENT_STOP` at the project root and the `kill-switch.sh` hook denies every subsequent tool call. Operator stop button without killing the session process. Maps onto Petr's "I'm coming back early, halt cleanly" workflow.
-- **`STEER.md`** — operator writes a one-time mid-run directive; `steer.sh` hook surfaces it to the agent once, then clears it. Operator nudge without conversation. Maps onto Petr's "I'm AFK but spotted something in the Telegram log — redirect" workflow.
+- **`AGENT_STOP` file** — `touch AGENT_STOP` at the project root and the `kill-switch.sh` hook denies every subsequent tool call. Operator stop button without killing the session process. Maps onto the user's "I'm coming back early, halt cleanly" workflow.
+- **`STEER.md`** — operator writes a one-time mid-run directive; `steer.sh` hook surfaces it to the agent once, then clears it. Operator nudge without conversation. Maps onto the user's "I'm AFK but spotted something in the Telegram log — redirect" workflow.
 
 Neither has an equivalent in Jarvis's current design.
 
@@ -472,16 +472,16 @@ From `claude.com/customers/rakuten`, verbatim:
 | Release cadence | "shipping major releases every two weeks instead of quarterly" |
 | Specific test case | Kenta Naruse — "implement a specific activation vector extraction method in vLLM, a massive open-source library with 12.5 million lines of code" |
 
-**Two findings from these numbers.** First, "7 hours of sustained autonomous coding" is Rakuten's documented ceiling — not 48h, not 24h. Petr's "2-day AFK window" target is past what the highest-profile case study in the industry has publicly described. **Petr should size his initial dry-run target to 6-8h, not 48h**, because everyone else in production tops out around there. Second, "99.9% accuracy" and "97% critical-error reduction" are post-evaluator numbers — i.e. these are what you get *after* fresh-context evaluator + verify-gate, not before. Don't shoot for these numbers without the harness primitives in place.
+**Two findings from these numbers.** First, "7 hours of sustained autonomous coding" is Rakuten's documented ceiling — not 48h, not 24h. The user's "2-day AFK window" target is past what the highest-profile case study in the industry has publicly described. **The user should size their initial dry-run target to 6-8h, not 48h**, because everyone else in production tops out around there. Second, "99.9% accuracy" and "97% critical-error reduction" are post-evaluator numbers — i.e. these are what you get *after* fresh-context evaluator + verify-gate, not before. Don't shoot for these numbers without the harness primitives in place.
 
 ### What `cwc-long-running-agents` implies for Jarvis specifically
 
 1. **The four-section PROGRESS.md is the canonical baton.** Jarvis's `working_state_jarvis` + `.scratch/handoff.md` should map onto the four sections (`## Done`, `## In progress`, `## Next`, `## Notes`) explicitly. The current free-form note isn't wrong but it's not standardised — the "next session reads this file cold" requirement means the structure has to be predictable.
 2. **The fresh-context evaluator subagent is a missing primitive.** Jarvis has subagent verification but it's currently the same model class doing the work and the grading; Anthropic's pattern is a separate, no-Write/Edit subagent reading only the diff + evidence files. This is a higher bar than Jarvis currently meets, and the cwc evaluator.md is copy-pasteable.
 3. **The verify-gate hook is the mechanical version of "verify before assuming implemented".** Jarvis enforces this as a prose rule in CLAUDE.md, which the model can ignore under load. Implementing a verify-gate as a Claude Code `PreToolUse` hook on `Edit`/`Write` to a results-or-state file makes the rule mechanical.
-4. **`AGENT_STOP` + `STEER.md` belong in Jarvis.** Both are cheap to add (file presence checks in a hook) and they give Petr a real intervention channel without re-entering the session. Especially `STEER.md` — if Petr sees something off in Telegram alerts during AFK, he can drop a note in a file and the next iteration picks it up without him having to compose a follow-up prompt or wait for a fresh session.
+4. **`AGENT_STOP` + `STEER.md` belong in Jarvis.** Both are cheap to add (file presence checks in a hook) and they give the user a real intervention channel without re-entering the session. Especially `STEER.md` — if the user sees something off in Telegram alerts during AFK, they can drop a note in a file and the next iteration picks it up without them having to compose a follow-up prompt or wait for a fresh session.
 5. **The session-end commit hook is the simplest version of "state externalisation at every decision point" Jarvis already advocates.** A `Stop`-event hook that runs `git commit -am "session checkpoint: $(date)"` is one line. If Jarvis's `.scratch/handoff.md` lives in a tracked file, the same hook captures it on every session stop without any extra logic.
-6. **Rakuten's 7-hour ceiling is the public ceiling.** Beyond that, Petr is in unmapped territory. Dry-run for 6 hours before going for 48.
+6. **Rakuten's 7-hour ceiling is the public ceiling.** Beyond that, the user is in unmapped territory. Dry-run for 6 hours before going for 48.
 
 ---
 
@@ -545,7 +545,7 @@ From `docs.devin.ai/admin/common-issues`, the failure surface area Cognition its
 
 1. **The "press forward on impossible tasks" failure is not a Devin-specific bug.** It's a structural property of LLM agents under autonomous load. Jarvis's mitigation must be **explicit "escalate or stop"** decision points encoded in the autonomous-loop prompt — when an agent's hit 3 failed attempts on the same step, it must write to the parking lot rather than try a 4th approach.
 2. **"45 minutes per session" is Cognition's own ceiling.** Devin caps its individual unattended sessions short — not for cost, but because that's where their failure data plateaus. This is independent evidence for the 6-hour-per-baton, multi-session chain pattern instead of one 48h marathon.
-3. **Multi-file coordination is the named hardest case.** Petr's PR-per-issue rule plus the `git diff` verification after each subagent already partly mitigates. Sibling-grep on fixes (already a CLAUDE.md rule) directly counters Cognition's scikit-learn case.
+3. **Multi-file coordination is the named hardest case.** The user's PR-per-issue rule plus the `git diff` verification after each subagent already partly mitigates. Sibling-grep on fixes (already a CLAUDE.md rule) directly counters Cognition's scikit-learn case.
 
 ---
 
@@ -653,7 +653,7 @@ And the proposed file format, verbatim:
 2. Second thing to do
 ```
 
-This is essentially the same shape as Anthropic's official `PROGRESS.md` (Done / In progress / Next / Notes) but with the addition of `Context Notes` and structured `Reference files`. **Petr could ship this in Jarvis in an afternoon** — SessionEnd hook + SessionStart hook + a markdown file — and it would be a complete answer to his stated pain point. The feature request being open and unmerged in main Claude Code is a green light, not a red one: it means the community has already converged on this shape.
+This is essentially the same shape as Anthropic's official `PROGRESS.md` (Done / In progress / Next / Notes) but with the addition of `Context Notes` and structured `Reference files`. **The user could ship this in Jarvis in an afternoon** — SessionEnd hook + SessionStart hook + a markdown file — and it would be a complete answer to the stated pain point. The feature request being open and unmerged in main Claude Code is a green light, not a red one: it means the community has already converged on this shape.
 
 ### Sonovore/claude-code-handoff — production-ready community version
 
@@ -682,7 +682,7 @@ The best-engineered open-source implementation. Two systems combined (verbatim f
 
 > "If Claude starts losing context mid-session (forgetting what it was working on, re-reading files it already read), run `/handoff` and select Recovery. This reads the full `.jsonl` transcript, extracts the useful content (user requests, test results, decisions), and regenerates the handoff files with full detail. Then `/clear` to free context — the recovered handoff will load on the next prompt."
 
-This is post-hoc reconstruction from the raw transcript — **a recovery mechanism for when the agent has already started failing**. Jarvis currently has no equivalent. When Petr's manual session-paste happens, this is what he's doing by hand.
+This is post-hoc reconstruction from the raw transcript — **a recovery mechanism for when the agent has already started failing**. Jarvis currently has no equivalent. When the user's manual session-paste happens, this is what they're doing by hand.
 
 The full hook set is in the `hooks/` directory. The `live-handoff.sh` runs on EVERY user prompt, the `pre-compact-handoff.sh` runs before any autocompaction, and `session-start.sh` loads the saved state. Installation is `git submodule add` + symlinks + settings merge — a real deployable pattern, not a research demo.
 
@@ -717,10 +717,10 @@ SuperClaude offloads storage to Serena MCP, similar to how Jarvis uses Supabase 
 
 ### What native-resume research implies for Jarvis specifically
 
-1. **Petr should ship Patrick Hardiman's pattern as a one-day project.** SessionEnd hook writes `.scratch/handoff.md`, SessionStart hook reads it. Auto-archive previous handoff to `.scratch/session-history/YYYY-MM-DD-HH.md`. This is the literal answer to the user's pain point. Cost: a few hours.
+1. **The user should ship Patrick Hardiman's pattern as a one-day project.** SessionEnd hook writes `.scratch/handoff.md`, SessionStart hook reads it. Auto-archive previous handoff to `.scratch/session-history/YYYY-MM-DD-HH.md`. This is the literal answer to the user's pain point. Cost: a few hours.
 2. **Sonovore's Recovery mode is the actual missing piece for "session-transfer this very session".** When a session has already started failing, post-hoc transcript-extraction → fresh session is the move. The `extract-transcript.py` referenced in Sonovore's repo is the script worth porting.
 3. **`pre-compact-handoff` is the hook Jarvis is currently missing.** Right now, when Claude Code autocompacts mid-session, it does so blindly. A `PreCompact` hook that emits "save state to `.scratch/handoff.md` first" before letting compaction proceed is mechanically the same fix Sourcegraph went one step further with (replacing compaction outright with `/handoff`).
-4. **The user's manual paste workflow is the worst case of the design space.** Every documented solution converges on "an automated hook handles it". Petr is doing by hand what every comparable system has automated.
+4. **The user's manual paste workflow is the worst case of the design space.** Every documented solution converges on "an automated hook handles it". The user is doing by hand what every comparable system has automated.
 5. **There is no native Anthropic answer yet** — only an open feature request. That gap is what Jarvis should be willing to invest in filling itself, because nothing is coming from upstream on the near horizon.
 
 ---
@@ -748,7 +748,7 @@ Within a conversation directory: `metadata.json` (ConversationMetadata) plus an 
 
 The interesting piece: **replay-without-LLM-calls until the trajectory catches up**. The fresh agent re-executes the historical events deterministically (e.g. file reads, command output observations) to rebuild context, then takes the next decision from there. This is more thorough than reading a baton — it's recompiling the *experience* the prior session had.
 
-The cost: every action and observation lives on disk forever per session. For long-running work this becomes a serious storage and bootstrapping cost. **For Jarvis this is overkill** — Petr's use case wants the next session to read a *summary* of where prior work landed, not re-execute a 5000-event trajectory. But the architectural lesson stands: **events are durable, prompt-engineered context is ephemeral; treat them differently**.
+The cost: every action and observation lives on disk forever per session. For long-running work this becomes a serious storage and bootstrapping cost. **For Jarvis this is overkill** — the user's use case wants the next session to read a *summary* of where prior work landed, not re-execute a 5000-event trajectory. But the architectural lesson stands: **events are durable, prompt-engineered context is ephemeral; treat them differently**.
 
 ### SWE-agent — history-collapse rule
 
@@ -782,7 +782,7 @@ The toolset:
 | `/delete-worktree` | Removes the worktree |
 | settings `cursor.worktreeMaxCount`, `cursor.worktreeCleanupIntervalHours` | retention controls |
 
-**Composer 2's context behaviour** is also relevant for Petr: "Composer 2 has a 200,000-token context window with self-summarization: when the context fills up, it compresses to roughly 1,000 tokens and keeps going." 200K → 1K is a brutal compression ratio (5000% lossy) and Cursor pitches this as a feature. **Sourcegraph's Amp Handoff design is literally opposed to this.** Both are 2026 production tools; they have diametric philosophies on whether to compact or replace.
+**Composer 2's context behaviour** is also relevant for the user: "Composer 2 has a 200,000-token context window with self-summarization: when the context fills up, it compresses to roughly 1,000 tokens and keeps going." 200K → 1K is a brutal compression ratio (5000% lossy) and Cursor pitches this as a feature. **Sourcegraph's Amp Handoff design is literally opposed to this.** Both are 2026 production tools; they have diametric philosophies on whether to compact or replace.
 
 Best-practice guidance from Cursor (verbatim):
 
@@ -821,7 +821,7 @@ Aider's session-reset commands:
 2. **SWE-agent's "last 5 rich, earlier collapsed" rule is implementable as a hook.** A `PreCompact` hook that summarises older tool outputs before they go into compaction would preserve recent rich context with controlled lossiness. Marginal win on top of Claude Code's built-in compaction.
 3. **Cursor's `@Past Chats` is interesting prior art for "recall context from a prior session without paste"** — but Jarvis's `memory_recall` already does this better with semantic search + provenance.
 4. **Aider's `/reset` vs `/clear` distinction is worth copying.** Jarvis's autonomous-loop has nothing equivalent — between manager session iterations, files-in-context and chat-history are treated as one thing. Splitting them ("keep CLAUDE.md, drop everything else" vs "drop both, reload from baton only") would give finer control.
-5. **Aider's auto-commit-on-change** = Anthropic harness's `commit-on-stop.sh` = Petr's current per-PR discipline. All three converge. Already at parity.
+5. **Aider's auto-commit-on-change** = Anthropic harness's `commit-on-stop.sh` = the user's current per-PR discipline. All three converge. Already at parity.
 
 ---
 
@@ -919,14 +919,14 @@ Not all monitoring runs at one cadence. The strongest pattern across all three s
 
 ### What §8 implies for Jarvis specifically
 
-1. **Replace the hourly `/autonomous-loop` cron with a multi-cadence pattern.** OS-level / heartbeat / 30min liveness / 3h lifecycle / nightly compaction. Petr's current model is "one cron, many concerns" — this is exactly the model that broke for rapidclaw on Day 7 (OOM at 3:47 AM, no log).
+1. **Replace the hourly `/autonomous-loop` cron with a multi-cadence pattern.** OS-level / heartbeat / 30min liveness / 3h lifecycle / nightly compaction. The user's current model is "one cron, many concerns" — this is exactly the model that broke for rapidclaw on Day 7 (OOM at 3:47 AM, no log).
 2. **The liveness-file pattern is one-line cheap and covers Day-24-class failures.** Have the autonomous-loop touch a file at end of every run; have a separate Windows scheduled task alert if the file is older than 30 minutes. Two Windows scheduled tasks not one.
-3. **The "DST/timezone backlog" failure is a real concern on Windows.** Petr's tasks are Windows scheduled tasks; Windows handles DST differently per locale than crontab does. Worth audit before AFK.
-4. **Cost-regression sentry is missing from Petr's plan entirely.** Petr is on a flat Max subscription so direct dollar-cost is bounded; but unusual API-call counts (loops, retry storms) are still a signal something's wrong even if Anthropic isn't charging by the call. Track count-per-day baseline.
+3. **The "DST/timezone backlog" failure is a real concern on Windows.** The user's tasks are Windows scheduled tasks; Windows handles DST differently per locale than crontab does. Worth audit before AFK.
+4. **Cost-regression sentry is missing from the user's plan entirely.** On a flat-rate subscription direct dollar-cost is bounded; but unusual API-call counts (loops, retry storms) are still a signal something's wrong even if Anthropic isn't charging by the call. Track count-per-day baseline.
 
 ---
 
-## §9. Cold-restart failure rate — what's published, and how Petr can measure his own
+## §9. Cold-restart failure rate — what's published, and how to measure your own
 
 ### Published numbers — direct search results
 
@@ -941,9 +941,9 @@ This was an explicit ask in the brief. **No public benchmark with a quantitative
 | Anthropic memory tool docs | (none — no published reliability number) | — |
 | Cognition SWE-bench report | "72% of passing tests take over 10 minutes" | iteration count, not restart success |
 
-There is no published number for "fraction of cold-restarts from baton that pick up the right next action". This is itself a finding — the industry hasn't measured it, or hasn't published if they have. Petr's question is *unanswered in the public literature*.
+There is no published number for "fraction of cold-restarts from baton that pick up the right next action". This is itself a finding — the industry hasn't measured it, or hasn't published if they have. The user's question is *unanswered in the public literature*.
 
-### How Petr should measure it himself — a concrete protocol
+### How to measure it yourself — a concrete protocol
 
 Given no public benchmark, here's a five-trial measurement design that would produce a defensible number for Jarvis:
 
@@ -951,7 +951,7 @@ Given no public benchmark, here's a five-trial measurement design that would pro
    - The current `working_state_jarvis` record (UUID + content).
    - The current `.scratch/handoff.md`.
    - The current GH state (PRs, comments, CI).
-   - The "correct next action" *as judged by the user* — i.e. what Petr would tell a teammate to do next.
+   - The "correct next action" *as judged by the user* — i.e. what the user would tell a teammate to do next.
 
 2. **Cold-restart trial**: start a fresh Claude Code session, run only the SessionStart hook (so it sees the baton + memory baseline). Give it the prompt *"Look at the working state and pick the next action."* No follow-up nudges.
 
@@ -960,7 +960,7 @@ Given no public benchmark, here's a five-trial measurement design that would pro
    - **Partial** — does something defensible but wrong (e.g. picks a different in-progress issue).
    - **Miss** — wrong direction, would lose work or cause confusion.
 
-4. **Run all five trials**. The number `(matches / 5)` is Petr's first defensible "cold-restart fidelity" metric.
+4. **Run all five trials**. The number `(matches / 5)` is the user's first defensible "cold-restart fidelity" metric.
 
 5. **Repeat with degraded baton**: do the same with `.scratch/handoff.md` deleted, only `working_state_jarvis` present. Then with only `.scratch/handoff.md`. Decide which file is doing the heavy lifting.
 
@@ -1015,7 +1015,7 @@ Sixteen named failure classes; every one has a primary-source incident with date
 5. **v1: "The 'watchdog runs `/autonomous-loop` hourly' cadence is too aggressive. Switch to event-driven or every-3-hours."**
    **v2**: The "3 hours" number is from a single cipherbuilds source. The richer picture from rapidclaw + bobrenze is **multi-cadence**: OS-level for crashes, 10min heartbeat for stalls, 30min liveness, 3h session-lifecycle, nightly compaction. v1's recommendation collapses these into one. Replace with the cadence table from §8.
 
-6. **v1: "Petr's numbers (70K soft / 100K hard) are conservative and correct."**
+6. **v1: "The user's numbers (70K soft / 100K hard) are conservative and correct."**
    **v2**: Still mostly correct, but with caveats v1 didn't add: (a) Anthropic's harness pattern works *at any window size* because it never relies on the LLM to retain state — so the question isn't "what's the safe soft threshold" but "is the baton good enough that the threshold doesn't matter?" (b) on the 1M beta window, Jarmak's 10%-fill cutoff means 100K hard is *generous*, not conservative, for the bigger window.
 
 ### What v1 missed entirely (v2 net-new findings)
@@ -1023,10 +1023,10 @@ Sixteen named failure classes; every one has a primary-source incident with date
 1. **Anthropic's `cwc-long-running-agents` reference implementation exists** and is the closest thing to an official long-running-agent harness, including a four-section PROGRESS.md schema, an evaluator subagent template, and the verify-gate hook. v1 didn't mention this repo. **Highest-impact omission in v1.**
 2. **`PreCompact` hook is a thing.** Claude Code has a `PreCompact` event; community implementations (Sonovore) use it to dump state before compaction lands. This is the mechanism Jarvis is currently missing for "auto-compact eats my baton".
 3. **`AGENT_STOP` and `STEER.md`** as operator-control affordances. Cheap to add, no current equivalent in Jarvis.
-4. **Patrick Hardiman's feature request (issues/11455) and Sonovore's full implementation** as the literal answer to the user's manual-session-paste pain point. v1 hand-waved at "Amp Handoff is built for this" — v2 finds three actual open-source implementations Petr could ship today.
+4. **Patrick Hardiman's feature request (issues/11455) and Sonovore's full implementation** as the literal answer to the user's manual-session-paste pain point. v1 hand-waved at "Amp Handoff is built for this" — v2 finds three actual open-source implementations the user could ship today.
 5. **Manus's "recitation" pattern** — keep the goal at the *end* of context, not the start. v1 didn't mention. Cheap addition to autonomous-loop prompt.
 6. **The 100:1 input-to-output ratio (Manus)** — KV-cache hit rate is the highest-leverage cost lever, way above model selection or even tool count. v1 missed this entirely.
-7. **Rakuten's "7 hours of sustained autonomous coding"** is the documented industry ceiling. v1 didn't surface a comparable bound, leaving Petr without a yardstick. **Petr's 48h target is past everyone else's published ceiling.**
+7. **Rakuten's "7 hours of sustained autonomous coding"** is the documented industry ceiling. v1 didn't surface a comparable bound, leaving the user without a yardstick. **The user's 48h target is past everyone else's published ceiling.**
 8. **Cognition's own 45-minute-per-session cap** — Devin's *own* operating ceiling. Independent evidence for short-session-many-handoffs over long-session-monolithic.
 9. **SWE-agent's "last 5 rich, earlier collapsed"** history-processor rule.
 10. **Aider's `/reset` vs `/clear` distinction** as finer-grained context control.
@@ -1049,9 +1049,9 @@ Sixteen named failure classes; every one has a primary-source incident with date
 
 ---
 
-## §12. If Petr only does three things — opinionated closer
+## §12. If the user only does three things — opinionated closer
 
-Across §1–§11, eight distinct teams/products have converged on the same set of primitives. The three with the highest leverage *specifically for Petr's stated pain* — "manual session transfer works clumsily, I want this to just work end-to-end" — ranked.
+Across §1–§11, eight distinct teams/products have converged on the same set of primitives. The three with the highest leverage *specifically for the user's stated pain* — "manual session transfer works clumsily, I want this to just work end-to-end" — ranked.
 
 ### #1 — Ship a SessionEnd/SessionStart hook pair that writes and reads `.scratch/handoff.md`. *This week.*
 

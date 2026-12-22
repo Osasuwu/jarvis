@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-06
 **Author:** subagent (deep-dive on item 4 of `docs/research/agent-dev-practices-sweep-2026-05-06.md`)
-**Scope:** evaluate `llms.txt` + Fern-style "LLM-friendly docs" for the `jarvis` and `redrobot` repos. Decision-grade, not implementation.
+**Scope:** evaluate `llms.txt` + Fern-style "LLM-friendly docs" for the `jarvis` repo. Decision-grade, not implementation.
 
 > **Sourcing note.** Live web fetch (`WebFetch`, `firecrawl_scrape`, `WebSearch`) was denied in this subagent sandbox, so I could not re-verify primary sources page-by-page in this turn. The factual claims below are reconciled against:
 > - the background sweep (`docs/research/agent-dev-practices-sweep-2026-05-06.md`, items 3.2 and 9.4),
@@ -17,7 +17,7 @@
 1. `llms.txt` is a one-page markdown index at site root that gives an LLM an annotated map of the site's important content. Cheap to write, narrow upside.
 2. The strongest argument is the Fern data point: **HTML wraps can waste up to ~90% of tokens** vs the same content served as flat markdown. For our use case the savings sit on the *consumer* side (whoever fetches our repo via web), not on Claude Code reading the working tree.
 3. **For `jarvis`: ship a tiny `llms.txt` at repo root** (≤ 50 lines) pointing at `CLAUDE.md`, `CONTEXT.md`, the design doc, and the SOUL. Confidence **4/5**. It is a 30-min job, low-maintenance, and acts as a stable contract for any future agent (web crawler, downstream MCP, contributor's Claude session) that lands on the repo without our hooks loaded.
-4. **For `redrobot`: do not ship unilaterally.** Ask Sergazy. Multi-stack repo, foreign owner, he merges. Confidence **2/5** without his sign-off. A draft proposal he can review is still useful.
+4. **For a repo someone else owns and merges: do not ship unilaterally.** Confidence **2/5** without the owner's sign-off. A draft proposal they can review is still useful.
 5. The **anti-pattern to avoid** is `llms-full.txt` for `jarvis` — it duplicates `CLAUDE.md` + `CONTEXT.md` and adds a sync-burden the solo dev will not pay.
 
 ---
@@ -161,7 +161,7 @@ dependency (.venv, node_modules).
 
 ## Memory and integration
 
-- [mcp-memory/server.py](https://github.com/Osasuwu/jarvis/blob/main/mcp-memory/server.py): the only justified Python in the repo — Supabase-backed memory MCP server, shared with redrobot.
+- [mcp-memory/server.py](https://github.com/Osasuwu/jarvis/blob/main/mcp-memory/server.py): the only justified Python in the repo — Supabase-backed memory MCP server.
 - [.mcp.json](https://github.com/Osasuwu/jarvis/blob/main/.mcp.json): MCP server config; portable across 3 devices.
 - [scripts/session-context.py](https://github.com/Osasuwu/jarvis/blob/main/scripts/session-context.py): SessionStart hook — what gets injected into every Claude Code session.
 
@@ -177,41 +177,6 @@ Notes on the mock-up:
 - **No `## Skills` section** — those are discovered by Claude Code from `.claude/skills/`, and listing 30+ of them in `llms.txt` adds noise without unlocking any consumer.
 - **No `llms-full.txt`.** Not worth the maintenance for a private-ish repo (see §7).
 - **`## Optional` is real.** Polite parsers will skip it under token pressure.
-
-### 4.2 `redrobot/llms.txt` (draft for Sergazy review — DO NOT MERGE WITHOUT HIM)
-
-Multi-stack repo (Python + FastAPI + React + Three.js + MuJoCo). Higher coordination cost. Higher upside if external folks ever land. Confidence **2/5** — the technical mock is fine, the political question is "is this Sergazy's call to make."
-
-```markdown
-# Redrobot
-
-> Industrial robot control stack: Python + FastAPI backend, React +
-> Three.js frontend, MuJoCo physics simulation. Research project.
-
-## Backend
-
-- [backend/README.md](...): FastAPI service overview, endpoints, auth.
-- [backend/CONTRIBUTING.md](...): dev setup, tests, deploy.
-
-## Frontend
-
-- [frontend/README.md](...): React + Three.js viewport.
-
-## Simulation
-
-- [sim/README.md](...): MuJoCo physics, scene definitions, calibration.
-
-## Architecture
-
-- [docs/architecture.md](...): subsystem split and contracts.
-- [docs/adr/](...): decision records (if/when adopted).
-
-## Optional
-
-- [docs/research/](...): exploration notes.
-```
-
-**Action:** open a discussion with Sergazy: *"Want me to add an `llms.txt` so external agents (and our own Claude/Cursor sessions) get a clean entrypoint? Cost is ~30 min initial + ~5 min per major doc move."* If yes — he picks section list. If no — drop.
 
 ---
 
@@ -296,9 +261,8 @@ Revisit if `jarvis` ever ships a public docs site.
 2. **`<llms-ignore>` tag** — is it canonical, Mintlify-only, or a hallucination of mine? Affects nothing for our committed-file use case but worth knowing.
 3. **Cursor's behavior on a committed `llms.txt`** — does it auto-discover the repo-root file in workspace, or does it only follow web URLs? If only web, the in-repo file is purely a stable contract for whoever fetches `raw.githubusercontent.com/.../llms.txt`.
 4. **Should jarvis's `llms.txt` link to private design docs?** All listed files are already public in this public repo, so moot — but worth a one-pass scan before commit to confirm nothing in `docs/design/` references credentials, internal infra, or unredacted memory rows.
-5. **Redrobot delegation** — are you comfortable opening a Discussion in Sergazy's repo with the §4.2 draft, or do you want to talk to him first via Telegram? This is a process question, not a technical one.
-6. **Sprint slot** — does this fit the next sprint's milestone, or does it land as a Fix>Track inline change (CLAUDE.md #428)? My read: it's a single small file, it's the entire scope, **fix inline**. But if you want a tracking issue for the "evaluate Cursor parsing behavior" follow-up, that's the issue worth opening.
-7. **Discoverability outside GitHub** — is jarvis going to get any kind of public landing page? If yes, the calculus shifts toward `llms-full.txt`. If no, ignore.
+5. **Sprint slot** — does this fit the next sprint's milestone, or does it land as a Fix>Track inline change (CLAUDE.md #428)? My read: it's a single small file, it's the entire scope, **fix inline**. But if you want a tracking issue for the "evaluate Cursor parsing behavior" follow-up, that's the issue worth opening.
+6. **Discoverability outside GitHub** — is jarvis going to get any kind of public landing page? If yes, the calculus shifts toward `llms-full.txt`. If no, ignore.
 
 ---
 
@@ -308,7 +272,6 @@ Revisit if `jarvis` ever ships a public docs site.
 |---|---|---|
 | Ship minimal `jarvis/llms.txt` (§4.1, §7) | 4/5 | Low cost, asymmetric upside, anti-patterns clear |
 | Skip `jarvis/llms-full.txt` | 5/5 | Audience is empty, drift cost is real |
-| Draft `redrobot/llms.txt` for Sergazy review, do not merge unilaterally | 2/5 | Political call, not technical |
 | Adopt Fern's markdown-first / no-chrome principle for any future jarvis docs site | 4/5 | The 90% number is the real argument; cheap to honour by default |
 | Treat `llms.txt` as **router**, not content (§5 division of labor) | 5/5 | Avoids the duplication trap |
 | Do not auto-generate; hand-maintain | 4/5 | Generators only earn out at higher doc volume |

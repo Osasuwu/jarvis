@@ -201,7 +201,7 @@ Some Q2 numbers come from arXiv MathML alt-text, so the rendered page may differ
 
 ### M1 — audit verdicts across this repo's audited reports
 
-Command: `python -X utf8 tally.py C:/Users/petrk/GitHub/jarvis/docs/research` (read-only; for every `docs/research/*.md` with a `## Audit` section, counts table rows whose first cell is a claim ID and whose second cell is SUPPORTED, PARTIAL, UNSUPPORTED, CONTRADICTED or UNCHECKABLE)
+Command: `python -X utf8 tally.py <checkout>/docs/research` (read-only; for every `docs/research/*.md` with a `## Audit` section, counts table rows whose first cell is a claim ID and whose second cell is SUPPORTED, PARTIAL, UNSUPPORTED, CONTRADICTED or UNCHECKABLE)
 Output (trimmed to the totals):
 ```
 reports: 16 claims: 2748 {'SUPPORTED': 2275, 'PARTIAL': 443, 'UNSUPPORTED': 16, 'CONTRADICTED': 0, 'UNCHECKABLE': 14}

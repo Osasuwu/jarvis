@@ -3,7 +3,7 @@ topic: afk-orchestration-retrospective
 tags: [area:infrastructure, research, afk-orchestration]
 source_provenance: https://github.com/Osasuwu/jarvis/issues/1957
 status: open
-audit: 2026-10-06 — 75 claims: 60 SUPPORTED, 14 PARTIAL, 1 UNSUPPORTED, 0 UNCHECKABLE
+audit: 2026-10-06 — 75 claims: 60 SUPPORTED, 14 PARTIAL, 1 UNSUPPORTED, 0 UNCHECKABLE (counts are those of the full report; C21 and C30 are withheld)
 ---
 
 # Retrospective — the eight previous AFK orchestration designs (2026-10-06)
@@ -35,7 +35,7 @@ Sub-questions:
 
 ## Summary
 
-Across eight designs (2026-04-08 to 2026-10-01), measured unattended output is concentrated in one design. Sandcastle claimed 88 jarvis issues; its claimed branches produced 61 PRs, 53 of them merged, plus 13 merged watchdog PRs and 158 redrobot claims. It kept running until the stack it lived in was demolished [C20][C21][C23][C27]. Two designs were never proven unattended at all. Pillar 7's three
+Across eight designs (2026-04-08 to 2026-10-01), measured unattended output is concentrated in one design. Sandcastle claimed 88 jarvis issues; its claimed branches produced 61 PRs, 53 of them merged, plus 13 merged watchdog PRs. It kept running until the stack it lived in was demolished [C20][C23][C27]. Two designs were never proven unattended at all. Pillar 7's three
 dispatches were each rescued by hand [C10][C11]. The autonomous loop left one recorded live test; its
 scheduled runs are not countable [C2][C3]. The rest stopped after a handful of runs. Ralph-loop had one validation run
 [C31]. Reactive-core produced 20 PRs and had not cleared its own 5-completion ship gate when last recorded [C36][C37][C38]. The
@@ -65,7 +65,7 @@ disposition files were not found [C61][C62].
 |---|---|---|---|---|---|
 | 1 | Autonomous loop v1 | 2026-04-08 → cron removed 2026-05-26 (skill deleted 2026-08-08) | not countable: one recorded live test (#133), no run trace; event-dispatch forwards are not agent runs | superseded by reactive-core; time-triggered pacing judged wrong | design doc; event-dispatch ran until 2026-09-07 |
 | 2 | Pillar 7 LangGraph | 2026-04-15 → 2026-04-25 (retired 05-24..07-08) | 0 fully unattended; 3 smoke dispatches (#400/#402/#404), each needing manual help | runtime could not run `claude` as a service; superseded by reactive-core | perception.md trace, task_queue migrations |
-| 3 | Sandcastle | 2026-05-07 → 2026-09-09 (demolition PR #1868 merged) | 97 claims on 88 issues (jarvis); 53 merged PRs from claimed branches; 13 watchdog PRs; redrobot 158 claims | demolished with the reactive-core stack (#1802), output tapering | design doc, migrations, labels |
+| 3 | Sandcastle | 2026-05-07 → 2026-09-09 (demolition PR #1868 merged) | 97 claims on 88 issues (jarvis); 53 merged PRs from claimed branches; 13 watchdog PRs | demolished with the reactive-core stack (#1802), output tapering | design doc, migrations, labels |
 | 4 | ralph-loop | 2026-08-07 → 2026-08-08 | 1 validation run | superseded by reactive-core Path B within a day | reference doc |
 | 5 | Reactive-core (M44) | 2026-05-21 → 2026-09-09 | 20 `task/<uuid>` PRs, 16 merged (2026-08-12..19) | 5-completion ship gate not recorded as cleared; demolished in #1802 | Wake-Driver task left running; heartbeat polling |
 | 6 | Convergence (M58) | 2026-07-07 → 2026-09-09 | 3 `task/jarvis-worker-*` PRs, 2 merged | demolished in #1802; 9 of 23 issues closed not-planned | out-of-scope note |
@@ -99,7 +99,7 @@ disposition files were not found [C61][C62].
 
 - **C18** [quoted] Sandcastle containers picked labelled issues and opened PRs without merging. — "Containers pick issues labelled `sandcastle` from the queue, work on one issue per iteration, **open PRs but never merge**." — [S17], issue body
 - **C20** [measured] In jarvis there are 97 such claim comments on 88 issues, from 2026-05-14 to 2026-09-02, by month May 48 / Jun 16 / Jul 19 / Aug 6 / Sep 8. 69 name a branch (65 unique); 61 of those branches have a PR: 53 merged, 8 closed. — see Own measurements M4
-- **C21** [measured] In redrobot there are 158 claim comments on 133 issues from 2026-05-18 to 2026-08-07. — see Own measurements M4
+- **C21** withheld: measured on a private repo.
 - **C22** [quoted] The sandcastle watchdog named each run `<repo>-watchdog-<stamp>`, the same stem as the `task/jarvis-watchdog-*` branches measured in M5. — "$Repo-watchdog-$stamp" — [S49], line 1213
 - **C23** [measured] 13 `task/jarvis-watchdog-*` PRs, all merged, 2026-07-09..2026-08-07. — see Own measurements M5
 - **C24** [quoted] The #1802 demolition was widened to cascade the deletion to the entire reactive-core agent stack. — "cascade the deletion to the entire reactive-core agent stack rather than leaving it half-demolished" — [S23], commit message
@@ -108,7 +108,7 @@ disposition files were not found [C61][C62].
 - **C27** [inference] Sandcastle's claim volume fell from 48 in May to 6 in August (8 in September) before it was deleted in the #1802 demolition. — from [C20], [C24]
 - **C28** [quoted] Running on a Windows host broke the container's git worktree path. — "[sandcastle] Windows host: git worktree .git path unresolvable inside Linux container" — [S18], issue title
 - **C29** [quoted] The admission gate failed open: plan-class issues were indistinguishable in the pick queue for two weeks. — "every class-2 issue was indistinguishable from class-1 in the sandcastle pick queue since #1707 merged (2026-08-25)" — [S50], line 42
-- **C30** [quoted] redrobot deleted its sandcastle runtime directory as well. — "Deleted `.sandcastle/` (jarvis epic #534 / slice #546 AFK auto-pickup runtime)" — [S24], PR body
+- **C30** withheld: quoted from a private repo.
 
 **Design 4 — ralph-loop**
 
@@ -189,7 +189,7 @@ jarvis-oss) was overturned on 2026-09-12 when jarvis-oss became a docs and examp
 ## Disconfirming evidence
 
 - **Sandcastle had real volume.** Design 3 merged 53 PRs from claimed branches in jarvis plus 13 watchdog
-  PRs, and redrobot took 158 claims [C20][C21][C23]. "Built before proven at volume" does not describe
+  PRs [C20][C23]. "Built before proven at volume" does not describe
   it. It is the counter-example: the one lane that reached volume was removed in the #1802 demolition
   of the whole reactive-core stack [C24][C27]. The precondition list keeps that in view (C76).
 - **Stop reasons were strategic, not failure verdicts.** None of the stop sources records a measured
@@ -308,7 +308,6 @@ cut -d' ' -f1 claims_strict.txt | sort -u | wc -l  -> 88
 first / last                                     -> 2026-05-14T07:45:14Z / 2026-09-02T14:43:52Z
 by month: 48 2026-05, 16 2026-06, 19 2026-07, 6 2026-08, 8 2026-09
 claims naming a branch: 69; unique branches: 65; with a PR: 61 (53 merged, 8 closed)
-redrobot (same method, search limit 200): 158 claim comments on 133 issues, 2026-05-18..2026-08-07
 ```
 
 **M5 — PRs by head-branch fingerprint**
@@ -412,7 +411,6 @@ afk:3-human 2026-09-08T10:40:08Z
 - [S21] https://github.com/Osasuwu/jarvis/issues/1324
 - [S22] https://github.com/Osasuwu/jarvis/commit/5509f1369923dd53460d74bf9c10206d5812c302
 - [S23] https://github.com/Osasuwu/jarvis/commit/103d2ead8bb6949803a5eb135322c44fc381ef1e
-- [S24] https://github.com/SergazyNarynov/redrobot/pull/2169
 - [S26] https://raw.githubusercontent.com/Osasuwu/jarvis/c6c848f/docs/reference/ralph-loop.md
 - [S27] https://github.com/Osasuwu/jarvis/commit/96dd4cb585349ebb38e954d8e7fd869ce0590ada
 - [S28] https://raw.githubusercontent.com/Osasuwu/jarvis/c6c848f/docs/reference/dispatch-ship-gate.md
@@ -455,7 +453,6 @@ afk:3-human 2026-09-08T10:40:08Z
 | C17 | SUPPORTED |  |
 | C18 | SUPPORTED |  |
 | C20 | SUPPORTED |  |
-| C21 | SUPPORTED |  |
 | C22 | PARTIAL | quote is the watchdog run-name pattern `$Repo-watchdog-$stamp`; claim narrowed to the naming stem (PR #1173 branch is task/jarvis-watchdog-20260709-180001) |
 | C23 | SUPPORTED |  |
 | C24 | PARTIAL | quote says the demolition was widened to the whole reactive-core stack; sandcastle (`.sandcastle/`, `scripts/sandcastle/`, `sandcastle_supervisor.py`) was already in the locked plan's original scope, so "collateral" is unsupported. Claim, Summary and Disconfirming evidence narrowed |
@@ -464,7 +461,6 @@ afk:3-human 2026-09-08T10:40:08Z
 | C27 | PARTIAL | "only sustained volume of the eight" needs per-design claims it does not name; "no source records a failure verdict" is an absence the cited claims do not show. Narrowed to the tapering numbers and the demolition |
 | C28 | SUPPORTED |  |
 | C29 | SUPPORTED |  |
-| C30 | SUPPORTED | page unfetchable by the quote check over plain HTTP; read via the `gh` API |
 | C31 | SUPPORTED |  |
 | C32 | SUPPORTED |  |
 | C33 | PARTIAL | "the next day" unsupported: #1463 merged 2026-08-07, same day as #1461 opened (M6); dropped |

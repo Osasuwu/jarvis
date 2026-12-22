@@ -20,7 +20,7 @@ Cross-device observability (this one) closes the **last narrow gap in the major-
 
 ## §1 — The gap in one paragraph
 
-When a commit declares a side-effect that was performed on **one device** (a scheduled task registered, an env var set, a Sandcastle worker started, an Ollama model VRAM-loaded), the chain running on **another device** cannot independently verify the side-effect. The drift discriminator from iter:29 (`perform vs declare`) classifies these commits as UNKNOWN — not because the discriminator is broken, but because the verifier is **physically not present**. The agent has no surface to query "is Sandcastle-Jarvis currently registered on Workshop?" from Main PC. Existing observability channels — `git log`, `gh issue list`, `memory_recall`, Supabase episodes — are device-agnostic; they record **intent**, not **per-device state**. Three commits in the last 12 trigger this gap; recurrence is structural because the multi-device topology is unavoidable (3 devices, see CLAUDE.md). **Cross-device drift goes silent until the device that ran the commit is independently probed**, which today only happens when the owner physically visits that device.
+When a commit declares a side-effect that was performed on **one device** (a scheduled task registered, an env var set, a Sandcastle worker started, an Ollama model VRAM-loaded), the chain running on **another device** cannot independently verify the side-effect. The drift discriminator from iter:29 (`perform vs declare`) classifies these commits as UNKNOWN — not because the discriminator is broken, but because the verifier is **physically not present**. The agent has no surface to query "is Sandcastle-Jarvis currently registered on device B?" from device A. Existing observability channels — `git log`, `gh issue list`, `memory_recall`, Supabase episodes — are device-agnostic; they record **intent**, not **per-device state**. Three commits in the last 12 trigger this gap; recurrence is structural because the multi-device topology is unavoidable (3 devices, see CLAUDE.md). **Cross-device drift goes silent until the device that ran the commit is independently probed**, which today only happens when the owner physically visits that device.
 
 ---
 
@@ -29,7 +29,7 @@ When a commit declares a side-effect that was performed on **one device** (a sch
 ```
                     ┌────────────────────────────────┐
                     │   3-device topology            │
-                    │   Main PC / Workshop / Lenovo  │
+                    │   device A / device B / C      │
                     └────────────────────────────────┘
                               │
         ┌─────────────────────┼──────────────────────┐
@@ -56,7 +56,7 @@ The three observability layers as the agent sees them today:
 | **Shared git** | GitHub issues, PRs, workflow runs, commit log | Yes (any device with `gh`) | Intent, code, code review, CI outputs | Whether the post-commit side-effect happened on the device that owns it |
 | **Per-device local** | Task Scheduler, env vars, `~/.claude/skills/` mirror, processes | **No** (only on that device) | Live process state, scheduled tasks, mirror sync state, model VRAM, env | Anything not surfaced to a shared layer |
 
-The gap is the bottom row: **per-device-local state has no cross-device read path**. A session on Main PC literally cannot answer "is task X registered on Workshop today?" without either (a) the owner running a check there, or (b) the device itself emitting a status to a shared surface.
+The gap is the bottom row: **per-device-local state has no cross-device read path**. A session on device A literally cannot answer "is task X registered on device B today?" without either (a) the owner running a check there, or (b) the device itself emitting a status to a shared surface.
 
 This is **structurally identical** to the memory-subsystem channel-asymmetry framed in synthesis #6: a contract is promised (in a commit message, in a skill, in a runbook) without a backing **structured signal** that lets a non-owner caller verify the contract holds. Synthesis #6's discriminator (*promised contract without backing automation*) generalizes to this axis with one substitution: replace "automation" with "cross-device read path".
 
@@ -71,11 +71,11 @@ For any commit C with a state-promise P:
 
 Three concrete examples from iter:30 backward-scan, all UNKNOWN:
 
-| Commit | Promise | Why opaque from Main PC |
+| Commit | Promise (paraphrased) | Why opaque from device A |
 |---|---|---|
-| 48a770f | "Sandcastle-Jarvis + Sandcastle-Redrobot tasks deployed on Workshop; REDROBOT_REPO_ROOT set" | Task Scheduler is per-host; env vars are per-process on the host that set them; no shared status row records "task registered yes/no" |
-| 0a1f686 | "Registered Sandcastle-Jarvis on Workshop" | Same root cause as 48a770f — Task Scheduler state is host-local |
-| c6a1fb8 | "qwen2.5-coder:14b stays VRAM-resident at ~94 tok/s on Workshop RTX 5080" | Hardware-specific benchmark; no cross-device VRAM/perf surface; result lives only in commit message prose |
+| 48a770f | Sandcastle tasks for jarvis and a second repo deployed on device B; the repo-root env var set | Task Scheduler is per-host; env vars are per-process on the host that set them; no shared status row records "task registered yes/no" |
+| 0a1f686 | Sandcastle-Jarvis registered on device B | Same root cause as 48a770f — Task Scheduler state is host-local |
+| c6a1fb8 | qwen2.5-coder:14b stays VRAM-resident at ~94 tok/s on device B's GPU | Hardware-specific benchmark; no cross-device VRAM/perf surface; result lives only in commit message prose |
 
 **Unifying frame:** the per-device-process sub-class is **opaque by physical topology**, not by oversight. No amount of soft-prompt discipline closes it. Closure requires the device itself to **emit** a status to a shared surface. Either (a) the chain ships a "post status" primitive that each device runs periodically, or (b) cross-device-opaque commits stay UNKNOWN and the chain accepts that as a known dark corner.
 
@@ -109,7 +109,7 @@ The mitigations split along *who emits* and *who reads*:
 | Option | Covers | Cost | Risk | Notes |
 |---|---|---|---|---|
 | **H1 — SessionStart probe of `device_status`** | Surface staleness on session entry | S | low | Add to `scripts/session-context.py`: query `device_status` for {hostname} where `updated_at < now() - 7d`; warn if stale. Pairs with S2. |
-| **H2 — PreToolUse warn on per-device commit messages** | Commit-time hint | M | medium | When agent drafts a commit message containing `on Workshop` / `on Lenovo` / `per-device`, hook reminds: "this side-effect is cross-device-opaque; consider emitting device_status row". Heuristic; likely false-positive prone; defer. |
+| **H2 — PreToolUse warn on per-device commit messages** | Commit-time hint | M | medium | When agent drafts a commit message containing `on <device name>` / `per-device`, hook reminds: "this side-effect is cross-device-opaque; consider emitting device_status row". Heuristic; likely false-positive prone; defer. |
 
 ### Soft-prompt (Tier 1, skill / commit-message convention)
 
@@ -169,10 +169,10 @@ The mitigations split along *who emits* and *who reads*:
 1. **Is `device_status` table the right primitive, or should this ride on existing memory?** Counter-arg: `memory_store` already accepts arbitrary JSON; per-device entries could be `memory_store(name=f"device_status_{host}_{key}", content=...)`. Pro: no new schema; uses existing tooling. Con: pollutes memory namespace with device-state churn (different concern than "things to recall"); retention semantics conflict (memory is durable, status is rolling). Recommend separate table.
 2. **Is daily emit cadence right, or should it be on-change-only?** Daily wastes rows if state didn't change. On-change-only requires diff detection on the emitter (more code). Counter-arg: rows are tiny; daily upsert costs ~3 rows/device/day = ~1000/year per device. Storage is irrelevant; what matters is "when was last write" as a staleness signal. Daily wins on simplicity.
 3. **Should the chain itself probe `device_status` at start, or only `/verify`?** SessionStart probe (H1) is cheap (~50ms) and surfaces staleness on every session. Risk: banner-blindness (#406 again). Alternative: probe only when commit-of-interest is per-device-opaque. More accurate but more code. Recommend H1 (cheap + surfaces real signal) for v1.
-4. **What about devices that go offline for weeks (Lenovo travel laptop)?** Expected behavior: rows stale; H1 banner says "Lenovo last checked-in 21d ago"; owner ignores until next Lenovo session. The staleness is **honest signal**, not a bug. Confirm: is "stale row → warn but don't block" the right policy?
+4. **What about devices that go offline for weeks (a rarely used laptop)?** Expected behavior: rows stale; H1 banner says "device C last checked-in 21d ago"; owner ignores until the next session there. The staleness is **honest signal**, not a bug. Confirm: is "stale row → warn but don't block" the right policy?
 5. **Cross-cutting with #648 (gitignored-source preservation)?** #648 covers `.scratch/` and other gitignored content per-device. Both #648 and this axis face the same "what's on each device" question. Should `device_status` carry `gitignored_files_inventory` so future chains can reconstruct? Or keep #648 separate (PR-routed source rescue) from this axis (live state probing)? Recommend keep separate — different lifecycle.
-6. **Does this axis overlap with redrobot's `Sandcastle-Redrobot` watchdog (#629)?** That watchdog runs per-device on Workshop; this axis would emit `device_status` rows that include "Sandcastle-Redrobot healthy yes/no/last-run". Potentially the watchdog already has a probe contract we should reuse. Recommend audit `#629` PR diff for existing status emit before designing S1.
-7. **Should `device_status` also cover the redrobot repo, or just jarvis?** Cross-project read by sharing the Supabase project (already shared per CLAUDE.md). If yes, table name should be unscoped (`device_status` global) not `device_status_jarvis`. Costs nothing extra at design time, costs a migration later.
+6. **Does this axis overlap with the existing sandcastle watchdog for a second repo (#629)?** That watchdog runs on one device; this axis would emit `device_status` rows that include "sandcastle task healthy yes/no/last-run". Potentially the watchdog already has a probe contract we should reuse. Recommend audit `#629` PR diff for existing status emit before designing S1.
+7. **Should `device_status` also cover other repos, or just jarvis?** Cross-project read by sharing the Supabase project (already shared per CLAUDE.md). If yes, table name should be unscoped (`device_status` global) not `device_status_jarvis`. Costs nothing extra at design time, costs a migration later.
 
 ---
 
@@ -185,7 +185,7 @@ After grill:
 - **D-xdev-3:** Approve L3 (`device_status` table + `device_probe` tool + `/device-checkin` skill + `/verify` clause) — yes/revise/defer.
 - **D-xdev-4:** Approve L4 (automated per-device emitters via `setup-tasks` + post-merge hook + SessionStart probe) — yes/wait-for-L3-ROI/defer.
 - **D-xdev-5:** Approve L5 (Sandcastle deep emit + retention + commit-time advisory) — defer-by-default unless 4th UNKNOWN surfaces.
-- **D-xdev-6:** Scope question — `device_status` shared with redrobot project, or jarvis-only? Recommend shared from day one (no extra cost).
+- **D-xdev-6:** Scope question — `device_status` shared across projects, or jarvis-only? Recommend shared from day one (no extra cost).
 - **D-xdev-7:** Storage shape — separate Supabase table, OR `memory_store` with namespaced names? Recommend separate table (cleaner retention).
 
 ---
@@ -214,7 +214,7 @@ This synthesis completes the major-axis chain. Convergence table:
 - **`device_status` table schema final spec.** Skeleton only here; actual columns/indexes land in L3 PR after grill.
 - **Per-device bootstrap script for the daily probe (E1).** Owner-decision on what to probe per device is upstream.
 - **Hardware perf instrumentation (c6a1fb8-style).** L5 territory; defer until 4th UNKNOWN.
-- **Cross-project (`redrobot`) shared schema.** Recommend yes at §6 point 7, but actual coordination with redrobot's CLAUDE.md / MCP setup is its own PR.
+- **Cross-project shared schema.** Recommend yes at §6 point 7, but actual coordination with another repo's CLAUDE.md / MCP setup is its own PR.
 - **Touching `mirror-vs-source-drift` §6 point 6 to reference this draft.** Drafts are gitignored; cross-ref goes via baton + memory pointer, not draft-edits.
 - **Filing a tracker for this class.** No tracker yet — three commits UNKNOWN but each was correctly per-device-performed (no actual drift); class is a **gap in observability, not a recorded failure**. Owner should decide at grill whether to file or wait for a real drift to surface in this class.
 
@@ -228,7 +228,7 @@ After owner read-through:
 - If L3 approved: file one issue "Cross-device observability v1: `device_status` table + `device_probe` MCP tool + `/device-checkin` skill" with paraphrased reference to this draft.
 - If L4 approved with L3: chain two issues with explicit dependency (L4 requires L3 schema).
 - Record decision via `record_decision` with `memories_used` pulling in the 6 prior synthesis decision UUIDs + the iter:30 commit-classification table from `mirror-vs-source-drift` §11.
-- Audit redrobot watchdog PR #629 for existing status emit contract before drafting S1 schema (§6 point 6).
+- Audit watchdog PR #629 for existing status emit contract before drafting S1 schema (§6 point 6).
 - Append synthesis-channel result to `chain-log.md` and mark synthesis #7 outcome (channel now 7-for-7).
 - Consider extracting the synthesis-channel template into a runbook reference memory (`autonomous_chain_synthesis_template`) — this draft closes the major-axis chain, so the template is now mature. Tier 5 candidate for a future iteration.
 

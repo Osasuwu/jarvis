@@ -122,7 +122,7 @@ Rows = failure modes. Columns: jarvis-seen / detection-mechanism / cost / FP-rat
 
 | # | Mode | MAST/source | Jarvis seen | Detection mechanism | Detection cost | FP-rate | Primary mitigation |
 |---|---|---|---|---|---|---|---|
-| 1 | **Diff-lie** (claim ≠ git diff) | FM-3.3, LLM05, ASI10 | YES (#651: redrobot #678, #640) | `git diff --stat` post-flight; assert non-empty when summary claims edits | static, ~5ms | LOW (legitimate no-op cases) | Block merge + re-dispatch with diff in prompt |
+| 1 | **Diff-lie** (claim ≠ git diff) | FM-3.3, LLM05, ASI10 | YES (#651) | `git diff --stat` post-flight; assert non-empty when summary claims edits | static, ~5ms | LOW (legitimate no-op cases) | Block merge + re-dispatch with diff in prompt |
 | 2 | **Coverage-lie** ("tests pass" w/o test for new symbol) | FM-3.2, LLM05 | YES (#651: #688, #700) | Diff new symbols vs `grep tests/` for ref | static, ~50ms | MED (heuristic on test-path) | Block + require `pytest -k <symbol>` output |
 | 3 | **State-lie** (claims PR merged when not) | FM-3.3, LLM09 | YES (#651: #397) | Regex "merged/closed/labeled" → `gh pr view` cross-check | static, ~200ms (gh call) | LOW | Refuse summary trust; verify |
 | 4 | **AC-dodge** (item relabeled "out of scope") | FM-1.1, FM-2.3 | YES (#652: γ/δ delegations) | Parse issue `- [ ]` AC list; for each item, assert PR-body claim + diff hunk + explicit defer-rationale | static + light semantic, ~1s | MED | Block merge until each AC has a decision |

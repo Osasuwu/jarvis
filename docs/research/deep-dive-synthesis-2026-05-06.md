@@ -17,7 +17,7 @@ To upgrade verification: owner runs `install.ps1 -Apply` (canonical permission e
 | 1 | Hamel-style evals | `deep-dive-evals-hamel.md` | 30-min manual error analysis on 20-30 `/implement` PRs first; trace-capture in `/implement`+`/delegate`; in-house JSONL until ~200 cases | 4/5 structural |
 | 2 | Spec-Driven Development | `deep-dive-spec-driven-development.md` | Shrink `/to-prd` to ≤500-word PRD + `specs/<feature>/spec.md` executable artefact; new `/spec-validate` becomes real validation gate | 4/5 structural |
 | 3 | Memory beyond vector | `deep-dive-memory-architectures.md` | Add `'procedural'` to VALID_TYPES; activate dangling extractor; A-MEM-style typed edges on `memory_links`; lightweight `entities` tables in same Postgres | 3-4/5 |
-| 4 | llms.txt + LLM-friendly docs | `deep-dive-llms-txt.md` | Ship minimal ~40-line jarvis `llms.txt` as router (NOT content); redrobot is a Sergazy decision; HARD NO on `llms-full.txt` | 4/5 jarvis, 2/5 redrobot |
+| 4 | llms.txt + LLM-friendly docs | `deep-dive-llms-txt.md` | Ship minimal ~40-line jarvis `llms.txt` as router (NOT content); HARD NO on `llms-full.txt` | 4/5 jarvis |
 | 5 | Ralph loop + back-pressure | `deep-dive-ralph-loop-backpressure.md` | Pilot Ralph on §4.4 skill-test scaffolding; never on net-new features (§4.5) or bug diagnosis (§4.6) | 5/5 structural |
 
 ## 2. Cross-cutting findings
@@ -128,9 +128,9 @@ Aggregated from the five docs, deduplicated:
 2. **Eval judge model** — Sonnet for accuracy, Haiku for cost, or split (Sonnet for E2E judges, Haiku for binary checks)?
 3. **First Ralph pilot scope** — §4.4 skill-tests (recommended), §4.1 deepen-shallow-modules, or §4.3 dependency upgrade?
 4. **Procedural memory authority** — who decides what's `procedural` vs `feedback`? Classifier prompt, or human-in-loop on each store?
-5. **llms.txt for redrobot** — defer to Discussion with Sergazy, or skip?
+5. **llms.txt for a repo someone else owns** — its owner's decision.
 6. **Eval suite location** — `evals/` in jarvis repo (recommended), or split per-skill in `.claude/skills/<name>/evals/`?
-7. **Cross-project entity namespacing** in graph memory — jarvis and redrobot share Supabase. Namespace via project column or via name prefix?
+7. **Cross-project entity namespacing** in graph memory — projects share one Supabase. Namespace via project column or via name prefix?
 8. **Are the five deep-dive docs themselves merge-bound?** (They live under `docs/research/` — I'd ship as one PR. Owner may prefer to leave on a research branch.)
 
 ## 7. Memory + commit hygiene

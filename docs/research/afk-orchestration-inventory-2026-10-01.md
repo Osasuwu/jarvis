@@ -1,6 +1,6 @@
 # AFK orchestration — leftovers inventory (2026-10-01)
 
-Read-only subagent inventory, verbatim except three redactions for publication (a local path, a private repo's details, a local key file). Spot-verified: agent-dispatch run counts (1 success, 1 failure, 54 cancelled, 222 skipped).
+Read-only subagent inventory, verbatim except redactions for publication (local paths, device names, a local key file, details of private repos). Spot-verified: agent-dispatch run counts (1 success, 1 failure, 54 cancelled, 222 skipped).
 
 AFK/orchestration leftovers inventory, read-only, compiled 2026-10-01. No files, labels, comments or GitHub state were changed.
 
@@ -84,10 +84,6 @@ Status uses the brief's values. Most items are `live`; `stale` means the premise
 | 173, 170, 164, 161, 159, 146, 203 | carry `afk:2-plan` | afk:2-plan | live; no planner exists in jarvis-oss either | C |
 | ~15 docs/skill items | carry afk:3-human | afk:3-human | live | — |
 
-**jarvis-private:** no issues. PRs 1–5 are all merged.
-
-**redrobot:** private fork with issues disabled, last pushed 2026-06-24.
-
 ### Closed in the last ~6 months: not-planned, superseded or half-done (jarvis unless noted)
 
 - **Autonomous loop v1 (Apr):** #113–#116, #133 executable orchestrator, #138, #55 cron triage. Superseded.
@@ -161,7 +157,7 @@ Status uses the brief's values. Most items are `live`; `stale` means the premise
 
 **G. Test quality / H. Research / I. Interactive harness.** Adjacent, not orchestration. G matters because the worker cannot run tests (#1951), so every test-touching worker PR is held.
 
-**J. Scheduled jobs.** The only live cron is jarvis-oss `quote-cron.yml` (Mondays 06:17 UTC). Workshop Routines (#1804) are the claimed routine host, but nothing in the repos verifies them.
+**J. Scheduled jobs.** The only live cron is jarvis-oss `quote-cron.yml` (Mondays 06:17 UTC). Routines on a second device (#1804) are the claimed routine host, but nothing in the repos verifies them.
 
 ---
 
@@ -203,12 +199,6 @@ Status uses the brief's values. Most items are `live`; `stale` means the premise
 - **quote-cron.yml**: weekly cron.
 - Also: doc-review, quote-check, structure-gate, tests, gitleaks.
 
-### jarvis-private
-- `skills-tests.yml` only. No review bot; merges are manual.
-
-### redrobot (private fork, dormant since 2026-06-24)
-- *[Redacted for publication: the workflow list of a private repo.]* It still carries `owner-queue-guard.yml` and a Supabase event-dispatch workflow.
-
 ### User-level skills (jarvis-private `skills/`)
 - **/dispatch v4.0.0** (applies `agent:dispatch`). Five-condition gate at `dispatch/SKILL.md:41-62`:
   - condition 0: repo match, citing #1651 and M58;
@@ -236,12 +226,12 @@ Status uses the brief's values. Most items are `live`; `stale` means the premise
 |---|---|---|---|
 | 1 | Apr 2026 | **Autonomous Work Loop v1** (`docs/design/autonomous-loop.md`): perception skills, daily orchestrator, GH Actions → Supabase events. Milestone #14, #113–#138 | Superseded; the doc is frozen at 2026-05-17 |
 | 2 | Apr–Jun | **Pillar 7**: LangGraph dispatcher, Ollama, APScheduler/NSSM service, task_queue, Telegram ingest. Milestones #18, #20, #21, #29, #31, #32 | Superseded by sandcastle and reactive-core |
-| 3 | May | **Sandcastle**: Docker AFK loop on Workshop PC, PowerShell watchdog, Ollama → DeepSeek tier ladder. Milestone #38; #534 epic NOT_PLANNED; AFK rework milestone #41 with watcher daemon #639 | Folded into #4 and #5, then demolished (#1802) |
+| 3 | May | **Sandcastle**: Docker AFK loop on a second device, PowerShell watchdog, Ollama → DeepSeek tier ladder. Milestone #38; #534 epic NOT_PLANNED; AFK rework milestone #41 with watcher daemon #639 | Folded into #4 and #5, then demolished (#1802) |
 | 3a | Jun–Aug | **Ralph-loop** script | Retired 2026-08-08 in favour of reactive-core (`docs/reference/ralph-loop.md`) |
 | 4 | May–Aug | **Reactive-core** (milestone #44): events/task_queue, wake_driver LISTEN/NOTIFY, local-model orchestrator, executor spawning `claude -p` in sandcastle; loop-closure paths A and B | Closed 08-08; demolished in Sep (#1802) |
 | 5 | Jul–Sep | **Executor → sandcastle convergence** (milestone #58, #959): single spawn substrate, slot-chain ladder, sweeper. Research declared out of scope | Partly built (#1119, #1121); #959 NOT_PLANNED 09-24; demolished |
 | 6 | Aug | **Plan-review stage** (milestone #68, grill #1573, PRD locked 08-24): class vocabulary, planner + critics, hash lock, drain, CI diff-gate | Python modules and agents remain; runtime and CI gate gone; milestone still open (2 issues) |
-| 7 | 2026-09-04/06 | **Rebuild: native Claude Code** (milestone #70, spec grill-rethink-0904): claude-code-action by label with a PAT; Supabase paused (F1); sandcastle, memory and reactive-core demolished; 14 workflows culled; Workshop Routines | Live. agent-dispatch shipped #1839, auto-merge #1843, hardening through #1954 |
+| 7 | 2026-09-04/06 | **Rebuild: native Claude Code** (milestone #70, spec grill-rethink-0904): claude-code-action by label with a PAT; Supabase paused (F1); sandcastle, memory and reactive-core demolished; 14 workflows culled; routines on a second device | Live. agent-dispatch shipped #1839, auto-merge #1843, hardening through #1954 |
 | 7a | Sep 12–21 | **jarvis-oss**: its own agent-dispatch fork, human-merge model, machinery-guard and authority detector, agent review replacing human sign-off (2026-Q3.md, 2026-09-21) | Live and diverging from jarvis |
 | 8 | 2026-10-01 | **"AFK orchestration" milestone** (journal, decisions.md:414-434): `implement` / `implement-afk` split; automation triggers skills by conditions **without `/dispatch`**; owns merge-by-risk, the risk line plus `waiting-human-review`, the `## Plan` format and the `afk:*`/`needs-*` contract. Separate grill for the plan lane (decisions.md:362) | Not started. This inventory is its input |
 
@@ -276,7 +266,7 @@ Status uses the brief's values. Most items are `live`; `stale` means the premise
    - `to-tickets/SKILL.md:69` names "the reactive-core orchestrator's `emit_task` route" and the `task_queue` glossary.
    - `triage/SKILL.md:44` names "reactive-core event substrate (jarvis: events)".
    - jarvis `CONTEXT.md:27,103` say the AFK-fit checklist decides "the `sandcastle` label". Lines 31 and 107-109 describe `events` and `strategic_proposal_queue` tables.
-   - `CONTEXT.md:191` says "Workshop PC = sole routine host"; this is not verified.
+   - `CONTEXT.md:191` names one device as the sole routine host; this is not verified.
 7. **Stale reference docs still on origin/main:**
    - `docs/reference/afk-delegation.md` (supervisor, queue, `/delegate`);
    - `docs/reference/dispatch-ship-gate.md` (SQL gate for #1085, which is NOT_PLANNED);
@@ -287,7 +277,6 @@ Status uses the brief's values. Most items are `live`; `stale` means the premise
    - The agent-dispatch prompt cites decision `a2d10d70-…` (lines 69-74).
    - `wayfinder/SKILL.md:10` cites `9e3584e4…` and `7085a34a`.
    - The plan-review PRD's D1–D14/П1–П7 lived in the retired memory MCP.
-   - The jarvis-private journal itself has only one old UUID: `6fd2df1d-…` at decisions.md:49. It is flagged as revisited, not resolvable.
    - The grill-rethink-0904 `spec_locked.md`, cited by #1808, #1809, #1810 and the milestone 70 description, was not found anywhere.
 9. **Label vocabulary drift.**
    - jarvis: `afk:2-plan`, `afk:3-human`, `agent:dispatch`, `plan:locked`, `needs-plan`, `status:rework-in-progress`, `automerge-withheld:review-blind`. The last three have no live writer.
@@ -297,7 +286,7 @@ Status uses the brief's values. Most items are `live`; `stale` means the premise
    - `ready-for-agent` / `ready-for-human` (`/triage`) exist in no repo.
 10. **Owner-account identity.** The dispatch PAT, review bot and owner share one account, so notifications are invisible (#1927, closed by failing red), and the agent can release its own holds. jarvis-oss documents this ("a hold, not proof") and added an authority detector; jarvis has no equivalent. #1894 is the open audit.
 11. **Ungated auto-merge path.** Worker PRs auto-merge with only the code-gate. The gate has known fail-closed and fail-open bugs (#1782, #1872, #1073; music-intel-mcp#226 is fail-open). Under CLAUDE.md's "fail-OPEN gate freezes merges" rule, #226 and #1073 should freeze those check-classes, but nothing records a freeze.
-12. **redrobot.** The owner-queue-guard and the Supabase event-dispatch workflows still exist, contradicting "deleted in every owned repo". It is a dormant fork, so it is unclear whether it counts as owned.
+12. *Withheld: concerned a private repo.*
 13. **#1761** (wake_driver notify) and **#1913** (advancer) are open against deleted infrastructure. Local `~/.claude/scheduled-tasks/jarvis-autonomous-watchdog` still contains a prompt that calls `mcp__memory__*`, which no longer exists.
 14. **#1941's injection chain is live as described.** unblock-ready runs on any issue close, and the worker auto-merges, so an auto-merged report can promote a dependent. jarvis-oss's machinery-guard pattern is the existing counter-design.
 
@@ -313,5 +302,5 @@ Status uses the brief's values. Most items are `live`; `stale` means the premise
 6. **Research lane (#1941).** The milestone-58 PRD put non-code AFK out of scope, and the 2026-09-30 journal keeps `needs-research` binding on a dead end. Which holds?
 7. **Spec location.** Where is grill-rethink-0904 `spec_locked.md`? Without it, the AC-6.x acceptance on #1808, #1809 and #1810 cannot be checked.
 8. **Worker workload.** Is a quota/volume baseline (#1809) a precondition for designing the scheduler, given only 2 completed jarvis worker runs exist?
-9. **Cleanup.** Bulk-delete the dead-stack residue (Supabase migrations, #1913 scope, stale docs in section 5 items 6-7, redrobot workflows, local scheduled-task directories) before or inside the new milestone?
-10. **Workshop PC.** Is it still the routine host (#1804, CONTEXT.md:191)? Nothing on GitHub shows which routines are registered there.
+9. **Cleanup.** Bulk-delete the dead-stack residue (Supabase migrations, #1913 scope, stale docs in section 5 items 6-7, local scheduled-task directories) before or inside the new milestone?
+10. **Routine host.** Is the second device still the routine host (#1804, CONTEXT.md:191)? Nothing on GitHub shows which routines are registered there.

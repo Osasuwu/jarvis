@@ -123,7 +123,7 @@ The user's split — issues for state, PRs for code, Discussions for RFC, memory
 
 - **Source**: [gh-dash repo](https://github.com/dlvhdr/gh-dash), [gh-poi repo](https://github.com/seachicken/gh-poi), [awesome-gh-cli-extensions](https://github.com/kodepandai/awesome-gh-cli-extensions)
 - **How it works**: `gh-dash` = customizable terminal dashboard of PRs/issues across repos, vim keys, supports multiple config files for different "personas" (work, side-project, agent-supervision). `gh-poi` = safely deletes local branches that are merged, including squash-merges (which lack traditional merge history).
-- **Fit**: For a solo dev across 3 devices and 2+ repos (jarvis + redrobot), `gh-dash` gives a single cross-repo view that replaces tab-shuffling. `gh-poi` solves the "30 stale local branches after a sprint of `/delegate`" problem cleanly. Both install in seconds.
+- **Fit**: For a solo dev across 3 devices and 2+ repos, `gh-dash` gives a single cross-repo view that replaces tab-shuffling. `gh-poi` solves the "30 stale local branches after a sprint of `/delegate`" problem cleanly. Both install in seconds.
 
 ### 7. Rulesets with bypass for self-approval
 
@@ -151,7 +151,7 @@ The user's split — issues for state, PRs for code, Discussions for RFC, memory
 **Worth *not* importing (would double-track):**
 
 - ADR markdown files in `docs/adr/`. He uses `record_decision` already — markdown ADRs would decay against memory.
-- GitHub Projects v2 sprint planning. Milestones already do this; Projects v2 only helps for *cross-repo* roll-ups (jarvis + redrobot).
+- GitHub Projects v2 sprint planning. Milestones already do this; Projects v2 only helps for *cross-repo* roll-ups.
 - Conventional Commits with strict scopes/footers. His current `feat(grill):` discipline is the right level.
 - Tracking/meta/epic issue terminology. He's already banned "epic" — keep milestones as the only grouping primitive.
 

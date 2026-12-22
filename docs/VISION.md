@@ -56,8 +56,8 @@ for the principal.
 | Fact | Source |
 |---|---|
 | Money: the Claude subscription only. No other spend unless it pays for itself, and always ask first | principal 2026-11-30 |
-| Principal's time: at least 2 h a day under any conditions, up to 6 h on weekdays, 4 h median of active work. Everything Jarvis asks or reports spends it | principal 2026-11-30 |
-| Devices: two Windows machines (desktop, laptop) and a phone through Remote Control. No always-on server: the former workshop PC is now part of a company Linux cluster, reachable only over the network | principal 2026-11-30 |
+| Principal's time is limited: everything Jarvis asks or reports spends it | principal 2026-11-30 |
+| Devices: personal Windows machines and a phone through Remote Control. No always-on server | principal 2026-11-30 |
 | Other people's data: not used unless that person consented | principal 2026-11-30 |
 | Physical world: no direct access | principal 2026-11-28 |
 
@@ -111,7 +111,7 @@ column is the agent's draft.
 | `/orchestrate` with `/implement` workers | EXPERIMENT | the best way to run a batch of issues today | — | agent |
 | `weekly-release`, scheduled CI reader and fixer, Telegram notices | EXPERIMENT | | | agent |
 | Adaptation loop: find a missing tool, connect it, use it; propose work nobody filed (Ideate) | EXPERIMENT, not built | the gap named in §1 | — | principal 2026-11-28 |
-| Always-on host: cloud routines or the desktop left on | ? | the workshop PC is gone | billing of cloud routines | principal 2026-11-30 |
+| Always-on host: cloud routines or the desktop left on | ? | no host is always on today | billing of cloud routines | principal 2026-11-30 |
 | `/retro`, `/decision-retro`, the decision journal | ? | | | agent |
 | Personal context about the principal | ? | minimal on purpose: noise for work, useful elsewhere | | principal 2026-11-28 |
 | Jarvis for others: clone it, adapt it with the agent, later take what you want by asking the agent; no sync machinery, passive support | ? | replaceability already gives most of it; personal data lives in `jarvis-private` by design | | principal 2026-11-30 |

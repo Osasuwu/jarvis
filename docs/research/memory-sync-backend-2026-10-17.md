@@ -59,7 +59,7 @@ So the choice is between two setups [C364]:
 - **(a)** A private GitHub repo. This accepts the same trust jarvis-private already places in GitHub (inference, not fetched).
 - **(b)** A plaintext bare repo on a machine of your own, reachable over a private network. This meets "private infra" and keeps union merges.
 
-The choice is Пётр's. The research does not settle it.
+The choice is the operator's. The research does not settle it.
 
 **Claude Code constraints any setup must handle.**
 
@@ -91,7 +91,7 @@ For the delegate-shadow question that prompted this run: a per-device `delegate-
 - **C111** [quoted] User settings ~/.claude/settings.json apply to every project on this machine only, not a teammate's machine or a cloud session — "**`~/.claude/settings.json`**: every project on your machine, and nothing on your teammate's or in the cloud session" — [S4], Where settings apply
 - **C112** [quoted] The settings reference describes claude.ai-account sync for skills and plugins (syncClaudeAiSkills / syncClaudeAiPlugins opt-outs), not for memory — "Stop loading the [skills enabled on your claude.ai account](/docs/en/skills#how-synced-skills-behave) and stop downloading new ones" — [S2], settings table, syncClaudeAiSkills
 - **C113** [quoted] Memory files are excluded from the cleanupPeriodDays transcript retention sweep — "excludes the memory files in the memory directory from that [retention sweep]" — [S1], Auto memory > Storage location
-- **C114** [measured] On this device the redrobot repo has 71 project dirs under ~/.claude/projects (one per worktree path, for transcripts) but only the main-checkout dir C--Users-petrk-GitHub-redrobot has a memory/ subdir — the memory key is the encoded main repo root path — Own measurements, M6
+- **C114** [measured] On this device a repo with many worktrees has one project dir per worktree path under ~/.claude/projects (for transcripts) but only the main-checkout dir has a memory/ subdir — the memory key is the encoded main repo root path — Own measurements, M6
 - **C115** [inference] Because the default key is an encoded absolute path, the same repo cloned at different paths or under different usernames on the 3 devices gets different <project> dir names; a sync must map them or pin autoMemoryDirectory per device — from [C108], [C114], [C101]
 - **C116** [quoted] MarimerLLC/claude-utils claude-memsync is a background daemon syncing ~/.claude/projects/<hash>/memory/ across workstations via a private git repo, with a custom merge driver that unions MEMORY.md section blocks — "merge driver unions `MEMORY.md` section blocks instead of producing line-level" — [S5], top section
 - **C117** [measured] MarimerLLC/claude-utils: 13 stars, last push 2026-07-24, latest release v0.1.8 (2026-05-09), MIT, Go, self-described pre-1.0 — Own measurements, M7
@@ -346,7 +346,7 @@ Tools: Firecrawl was not used. The floor (WebSearch, curl, gh) was used througho
 
 ## Own measurements
 
-All runs on mainPC, git 2.44.0.windows.1, Git Bash, in a temp directory; scripts in the scratch dir `exp/`.
+All runs on one Windows device, git 2.44.0.windows.1, Git Bash, in a temp directory; scripts in the scratch dir `exp/`.
 
 ### M1 — concurrent appends to an append-only file across two git clones
 
@@ -377,16 +377,14 @@ No conflict was reported. Both contradictory versions of the line were kept, sil
 
 Command: `cd ~/.claude/projects && for d in */memory; do … ls | wc -l; cat * | wc -c; done`
 
-Output (non-empty dirs):
+Output (public repos only; `<home>` stands for the encoded home path):
 
 | Directory | Files | Bytes |
 |---|---|---|
-| `C--Users-petrk-GitHub-redrobot/memory` | 24 | 454789 |
-| `C--Users-petrk-GitHub-jarvis/memory` | 19 | 301607 |
-| `C--Users-petrk-GitHub-jarvis-oss/memory` | 11 | 123621 |
-| `C--Users-petrk-GitHub-jarvis-private/memory` | 6 | 63322 |
+| `<home>-GitHub-jarvis/memory` | 19 | 301607 |
+| `<home>-GitHub-jarvis-oss/memory` | 11 | 123621 |
 
-Four more directories hold under 15 KB each. There are 213 project dirs in total, 21 of them with a `memory/` subdir. A session in a redrobot worktree uses the main checkout's memory dir. This totals about 1 MB of text, small for a git repo.
+Only a minority of the project dirs have a `memory/` subdir: a session in a worktree uses the main checkout's memory dir. All memory dirs together, the withheld ones included, total about 1 MB of text, small for a git repo.
 
 ### M4 — merge=union through a git-crypt-like clean/smudge filter
 
@@ -431,12 +429,12 @@ DevKitRU/claude-memory-sync 1 2026-06-14
 gjoris/claude-memory-sync 0 2026-06-04
 ```
 
-### M6 — redrobot project dirs vs memory dir (Q1 subagent)
+### M6 — worktree project dirs vs memory dir (Q1 subagent)
 
 Commands:
 
-- `ls ~/.claude/projects | grep -i redrobot` → 71 dirs.
-- `test -d <dir>/memory` → true only for `C--Users-petrk-GitHub-redrobot`.
+- `ls ~/.claude/projects | grep -i <repo>` → one dir per worktree path (count withheld: measured on a private repo).
+- `test -d <dir>/memory` → true only for the main checkout's dir.
 
 ### M7 — repo metadata for the Q1 projects (Q1 subagent)
 
@@ -493,12 +491,12 @@ Command: `gh repo view` on GermanCoding/SyncTrayzor and canton7/SyncTrayzor, 202
 - **Q2 — Claude Code's write pattern.** It is not established whether Claude Code rewrites a memory file whole or appends to it. This decides whether union sees an append. Settled by: diffing a memory file before and after an Edit-tool append in a test repo.
 - **Q3 — Syncthing encrypted untrusted device.** Not tested in practice; it is beta [C319].
 - **Q4 — atomic rename and locking on mounts.** Atomic rename-over-existing and file locking on WinFsp/rclone mounts on Windows: no source found. Cloud Files API details are prior knowledge only [C450].
-- **Privacy choice.** Private GitHub or a self-hosted bare remote is a decision for Пётр, not a research gap. A self-hosted remote's availability and backup were not examined.
+- **Privacy choice.** Private GitHub or a self-hosted bare remote is a decision for the operator, not a research gap. A self-hosted remote's availability and backup were not examined.
 - **Q1 (audit) — memory placement is unverified.** The claims on autoMemoryDirectory had no disconfirming search, and whether one git tree can hold the same project's memory on all three devices is untested. Settled by: the `ls ~/.claude/projects` comparison and junction trial above, plus a search of claude-code issues for autoMemoryDirectory failures.
 - **Q2 (audit) — gitwatch mid-rebase behaviour is prior only.** That `-M` misses a stopped rebase (C228) was not fetched, so C217 was narrowed. Settled by: reading `is_merging` in gitwatch.sh, or a conflicting-rebase run.
 - **Q3 (audit) — Syncthing conflict cause and the untrusted mode are unresolved.** Single-device conflict reports are explained by a forum regular (near-simultaneous saves) and, in one reply, by a v1.22 bug; no maintainer statement or current-version test settles it, and the encrypted untrusted device was not tried. Settled by: a maintainer source or a two-device test on the current release, including one untrusted peer.
 - **Q4 (audit) — two claims could not be checked.** The gridfs-fuse README is 404 (C434) and the Cloud Files API comparison is prior knowledge (C450); atomic rename and locking on mounts have no source. Settled by: Microsoft's cfapi documentation, and a rename-over-existing and lock test on a WinFsp/rclone mount.
-- **Label verdict (audit) — what keeps it open.** The question requires private infra or E2E; the Summary leaves that choice open, and the per-device memory placement under git is untested. Settled by: Пётр choosing private GitHub or a self-hosted remote, and a three-device placement trial (project keys plus autoMemoryDirectory or junction) that works.
+- **Label verdict (audit) — what keeps it open.** The question requires private infra or E2E; the Summary leaves that choice open, and the per-device memory placement under git is untested. Settled by: the operator choosing private GitHub or a self-hosted remote, and a three-device placement trial (project keys plus autoMemoryDirectory or junction) that works.
 
 ## Sources
 
@@ -590,7 +588,7 @@ Command: `gh repo view` on GermanCoding/SyncTrayzor and canton7/SyncTrayzor, 202
 | C111 | SUPPORTED |  |
 | C112 | PARTIAL | "the only built-in sync" goes beyond the quote (S2 also lists account-synced settings); narrowed to skills/plugins account sync |
 | C113 | SUPPORTED | --quotes reports NOT FOUND because the page has the words inside a markdown link "[retention sweep](...)"; text present in the fetched memory.md, line 542 |
-| C114 | SUPPORTED | re-ran: 71 redrobot dirs, memory/ only in C--Users-petrk-GitHub-redrobot |
+| C114 | SUPPORTED | re-ran: memory/ only in the main checkout's dir |
 | C115 | SUPPORTED |  |
 | C116 | SUPPORTED |  |
 | C117 | SUPPORTED | M7 records the command, not the output; re-ran gh api, values match |
@@ -794,5 +792,5 @@ Command: `gh repo view` on GermanCoding/SyncTrayzor and canton7/SyncTrayzor, 202
 | C449 | PARTIAL | named claims cover the client only; "the one self-hosted option" (Syncthing in Q3 also keeps local files) and the server-storage clause rest on no named claim; narrowed |
 | C450 | UNCHECKABLE | prior |
 
-Label verdict: open — the privacy requirement is left as Пётр's choice between a private GitHub repo and a self-hosted remote rather than answered, and the Q1 gap (how the same project's memory lands in one git tree on three devices whose project keys may differ, with per-project autoMemoryDirectory blocked in auto mode [C144] and the junction route untested) would, resolved unfavourably, change how the recommended git setup is built.
+Label verdict: open — the privacy requirement is left as the operator's choice between a private GitHub repo and a self-hosted remote rather than answered, and the Q1 gap (how the same project's memory lands in one git tree on three devices whose project keys may differ, with per-project autoMemoryDirectory blocked in auto mode [C144] and the junction route untested) would, resolved unfavourably, change how the recommended git setup is built.
 Quote check: Quote check memory-sync-backend-2026-10-17.md: 170 quoted claim(s): 168 found, 2 NOT FOUND, 0 unfetchable, 0 no source
