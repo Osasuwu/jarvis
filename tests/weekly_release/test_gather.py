@@ -18,6 +18,7 @@ from scripts.weekly_release_gather import (
     _gather_prior_releases,
     _gather_remaining_issues,
     gather,
+    main,
 )
 
 WINDOW_START = "2026-08-01T00:00:00+00:00"
@@ -452,6 +453,15 @@ def test_gather_reports_error_on_repos_conf_parse_error():
     assert result.repos == []
     assert any("repos.conf parse error" in e for e in result.errors)
     assert result.provenance[WeeklyReleaseSourceKind.REPOS_CONF]["ok"] is False
+
+
+def test_main_reads_the_list_it_is_given(tmp_path, capsys, monkeypatch):
+    monkeypatch.setenv("JARVIS_HOME", str(tmp_path / "no-list-here"))
+    conf = tmp_path / "list"
+    conf.write_text("o/r\n", encoding="utf-8")
+    assert main(["--repos-conf", str(conf)]) == 0
+    assert json.loads(capsys.readouterr().out)["errors"] == []
+    assert main([]) == 1
 
 
 def test_gather_reports_error_on_empty_repos_conf():

@@ -18,6 +18,7 @@ weekly-release skill as the intended consumer of parse_repos_conf_entries.
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -429,6 +430,7 @@ def _gather_remaining_issues(
 def gather(
     jarvis_home: str = "",
     *,
+    repos_conf: str = "",
     now: str = "",
     # Injectable I/O callbacks (defaults = real implementations)
     read_repos_conf_entries_fn: ReadReposConfEntriesFn | None = None,
@@ -442,6 +444,8 @@ def gather(
         jarvis_home: Root path of the jarvis repo. If empty, resolve from
                      $JARVIS_HOME, then `git rev-parse --show-toplevel`,
                      then CWD.
+        repos_conf: Path of the repo list. If empty, `config/repos.conf` under
+                    jarvis_home (hand-written, gitignored).
         now: ISO-8601 UTC anchor for compute_window()'s `now` input; empty
              defaults to now_fn()'s current time. Kept as an explicit string
              so callers driving compute_window() off the same instant this
@@ -466,7 +470,7 @@ def gather(
 
     jarvis_home = resolve_jarvis_home(jarvis_home)
 
-    conf_path = str(Path(jarvis_home) / REPOS_CONF_RELPATH)
+    conf_path = repos_conf or str(Path(jarvis_home) / REPOS_CONF_RELPATH)
     try:
         entries = _read_entries(conf_path)
     except ValueError as exc:
@@ -562,7 +566,9 @@ def gather(
 
 
 def main(argv: list[str] | None = None) -> int:
-    result = gather()
+    parser = argparse.ArgumentParser(description="Print the weekly-release state as JSON.")
+    parser.add_argument("--repos-conf", default="", help="the repo list; default config/repos.conf")
+    result = gather(repos_conf=parser.parse_args(argv).repos_conf)
     json.dump(result.to_dict(), sys.stdout, indent=2, default=str)
     return 0 if not result.errors else 1
 

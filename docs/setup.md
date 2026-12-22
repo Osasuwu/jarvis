@@ -21,9 +21,10 @@ git clone https://github.com/Osasuwu/jarvis.git
 cd jarvis
 ```
 
-**Edit `config/repos.conf` before running `/triage`** — it ships with the
-original author's repos. Replace those lines with your own (`owner/repo` format, one per
-line) so skill output refers to your projects, not someone else's.
+**Write `config/repos.conf`** (gitignored): the repos you track, `owner/repo`, one per line. The
+optional tokens after the name, like `releases=weekly`, are in `scripts/repos_conf.py`. To keep the
+list elsewhere, pass its path: `--repos-conf <path>` to `scripts.weekly_release_gather`,
+`JARVIS_REPOS_CONF` to `token-refresh.py`.
 
 ## 2. Create the Python environment
 
@@ -175,7 +176,7 @@ Then open the project in Claude Code and run `/triage`.
 | What | Path |
 |------|------|
 | Personality template | `config/SOUL.md` |
-| Tracked repos | `config/repos.conf` |
+| Tracked repos | `config/repos.conf` (gitignored, hand-written), or a path you pass |
 | Per-device config | `config/device.json` (gitignored, hand-written): `{"routine_host": true}` on the one device that runs `/weekly-release` and the scheduled CI reader |
 | Native memory | `~/.claude/projects/<project>/memory/`, or a synced memory store if your plugin sets one up |
 | User-level skills | your private dotfiles repo, delivered as a Claude Code plugin (clone at `~/.claude/plugins/marketplaces/<marketplace>/`) — not in this repo |

@@ -76,7 +76,7 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 - **Slice** — one PR, vertical. A single independent slice with no dependencies ships without a milestone.
 - **Skill** — an atomic, reusable agent capability, `skills/<name>/SKILL.md` in the `jarvis-private` repo, which also carries the skills' tests and CI. Loaded as a plugin skill (`/<plugin>:<name>`, bare `/<name>` too). This repo carries no skill copy.
 - **Subagent** — an agent dispatched via the `Agent` tool from a parent session. Runs in isolation (own context, own worktree if requested) and reports back. Not the same as a skill.
-- **Special-class repo** — a foreign-owner repo (e.g. `SergazyNarynov/redrobot`) the principal has authorized Jarvis to manage as its own, declared by the `class=special` token in `config/repos.conf`. The scope is the work surface (issue/PR comments, labels, claims under the repo's own rules); repo settings and protection stay with its owner.
+- **Special-class repo** — a foreign-owner repo (e.g. `SergazyNarynov/redrobot`) the principal has authorized Jarvis to manage as its own, declared by the `class=special` token in the operator's `repos.conf`, kept in his private config repo. The scope is the work surface (issue/PR comments, labels, claims under the repo's own rules); repo settings and protection stay with its owner.
 - **Backlog vs ready** — workflow state lives in `status:*` labels; automation (triage, `/implement`) reads labels, never the ProjectV2 board, which nothing keeps in sync. `ready` = carries `status:ready`; `in-progress` = `status:in-progress`; `backlog` = open with neither.
 
 ### Merge gates
@@ -162,7 +162,6 @@ jarvis/
 ├── REVIEW.md            ← the rules the CI code reviewer judges by
 ├── config/
 │   ├── SOUL.md          ← identity of the Jarvis the principal talks to
-│   ├── repos.conf       ← tracked repos and their classes
 │   ├── protected-paths.json  ← per-repo protected zones (AFK class, risk tier)
 │   ├── plan_review.yaml ← plan-review and classifier config
 │   └── scheduled-ci.conf

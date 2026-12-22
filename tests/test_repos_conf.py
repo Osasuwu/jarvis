@@ -11,11 +11,9 @@ Two entry points, deliberately different strictness:
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from scripts.repos_conf import REPOS_CONF_RELPATH, parse_repos_conf, parse_repos_conf_entries
+from scripts.repos_conf import parse_repos_conf, parse_repos_conf_entries
 
 
 def test_parse_repos_conf_bare_lines():
@@ -94,12 +92,11 @@ def test_parse_repos_conf_entries_lang_requires_nonempty_tokens():
         parse_repos_conf_entries("Osasuwu/jarvis lang=ru,,en\n")
 
 
-def test_parse_repos_conf_entries_current_config_has_no_warnings(capsys):
-    # #2269: the shipped config/repos.conf uses only keys the parser knows,
-    # so a weekly-release run parses it without a forward-compat warning.
-    # Before the fix the redrobot line's `experiments=` key warned on every run.
-    raw = (Path(__file__).resolve().parents[1] / REPOS_CONF_RELPATH).read_text(encoding="utf-8")
-    parse_repos_conf_entries(raw)
+def test_every_token_the_operators_list_uses_parses_without_a_warning(capsys):
+    # #2269: a key the list uses and the parser does not know warned on every run.
+    parse_repos_conf_entries(
+        "o/r project=1 releases=weekly lang=ru,en class=special experiments=docs/plans/,reports/\n"
+    )
     assert capsys.readouterr().err == ""
 
 

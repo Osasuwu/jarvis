@@ -62,7 +62,7 @@ jarvis/
   AGENTS.md          <- agent rules (read natively by Claude Code)
   CONTEXT.md         <- domain model: glossary, architectural shape
   REVIEW.md          <- the code reviewer's rules
-  config/            <- SOUL.md template, repos.conf, protected-paths.json, plan_review.yaml
+  config/            <- SOUL.md template, protected-paths.json, plan_review.yaml
   agents/            <- plan-review grammar and path policy (Python package)
   scripts/           <- scripts the skills and routines call (weekly release, scheduled CI, ...)
   .github/           <- workflows, required checks, pinned actions
