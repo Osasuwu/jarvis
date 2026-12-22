@@ -43,7 +43,7 @@ You (desktop, laptop, phone via Remote Control)
 Most of Jarvis's behaviour — skills such as `/implement`, `/triage`, `/orchestrate`,
 `/research`, `/weekly-release` — lives in the operator's private dotfiles repo, delivered as a
 Claude Code plugin, not here. This repo holds the project rules, the CI gates and their scripts,
-the plan-review grammar (`agents/`), and the scripts the skills call.
+the plan-review grammar (`agents/`), and maintenance scripts.
 
 **Design principle:** Claude Code native first — skills, hooks, subagents, native memory; custom
 code is justified on merit ([`docs/reference/native-first-substrate.md`](docs/reference/native-first-substrate.md)).
@@ -64,7 +64,7 @@ jarvis/
   REVIEW.md          <- the code reviewer's rules
   config/            <- SOUL.md template, protected-paths.json, plan_review.yaml
   agents/            <- plan-review grammar and path policy (Python package)
-  scripts/           <- scripts the skills and routines call (weekly release, scheduled CI, ...)
+  scripts/           <- AFK-fit helper, gate backtests, maintenance checks
   .github/           <- workflows, required checks, pinned actions
   .claude/           <- project hooks (secret scanner, protected files) and plan-review subagents
   tests/             <- see tests/README.md

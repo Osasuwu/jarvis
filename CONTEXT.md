@@ -53,10 +53,6 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 - **Research-pass gate** — A research artifact must exist before certain skills publish.
 - **TDD-mode** — `/implement` mode: one acceptance criterion at a time, red→green.
 - **Testable interface** — Designed so behaviour is verifiable without reaching into the implementation.
-- **Trust ramp** — `/weekly-release` publishes directly once a repo's last 3 releases were published.
-- **Fact-anchoring linter** — Every release-note line cites a PR/issue from the window.
-- **Draft-aware anchor** — The release window starts at the last release or a pending draft's anchor.
-- **Retraction marker** — `Reverts #N` in a PR body or commit message.
 - **Type 1 trigger** — Event/cron-driven skill invocation in a fresh session.
 - **Type 2 trigger** — Intent-shaped prompt matched to a skill description.
 - **Type 3 trigger** — Mid-task self-trigger by the model; not designed for (ADR-0001).
@@ -112,13 +108,6 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 - **TDD-mode** — `/implement` mode that runs red→green one acceptance criterion at a time; refactor is a separate pass over the whole green suite. Engaged when the grill trigger checkbox fires.
 - **Testable interface** — behaviour verifiable without reaching into the implementation: (1) take dependencies as parameters; (2) return results instead of hidden side effects; (3) keep the surface small.
 
-### Weekly release
-
-- **Trust ramp** — the first releases per repo stop as drafts for the operator; once the 3 most recent releases are all published, `trust_ramp_state()` returns `"auto"` and the skill publishes directly. Read live from the GitHub releases API, no local state. Notification for both outcomes goes through `scripts/notify_telegram.py`.
-- **Fact-anchoring linter** — `lint_release_notes`: every release-note line must cite ≥1 PR/issue number from the collected window or be rejected. Checks provenance, not phrasing.
-- **Draft-aware anchor** — `compute_window()`: the window starts at the last published release or a pending draft's original anchor, capped at 30 days with the truncation disclosed. Re-running against a pending draft updates it in place.
-- **Retraction marker** — `Reverts #N` in a PR body or commit message (`_REVERTS_RE` in `scripts/weekly_release_gather.py`), so the notes' "Отозвано" section can name the original and the revert. Required whenever a fix reverts already-released behaviour.
-
 ### Skill trigger model (ADR-0001)
 
 - **Type 1 trigger** — event- or cron-driven skill invocation (hook, scheduled task, webhook). The skill fires in a fresh session without the model deciding.
@@ -163,15 +152,14 @@ jarvis/
 ├── config/
 │   ├── SOUL.md          ← identity of the Jarvis the principal talks to
 │   ├── protected-paths.json  ← per-repo protected zones (AFK class, risk tier)
-│   ├── plan_review.yaml ← plan-review and classifier config
-│   └── scheduled-ci.conf
+│   └── plan_review.yaml ← plan-review and classifier config
 ├── .claude/             ← project-scoped: secret and protected-file hooks
 ├── .github/
 │   ├── actions/         ← shared actions run at a pinned commit (risk-tier, code-review)
 │   ├── scripts/         ← the gate scripts the workflows run
 │   └── workflows/
 ├── agents/              ← plan review and the change classifier
-├── scripts/             ← weekly release, scheduled CI reader/fixer, maintenance checks
+├── scripts/             ← AFK-fit helper, gate backtests, maintenance checks
 ├── tests/
 └── docs/
     ├── VISION.md        ← the frame: what is fixed, decided, experimental or open

@@ -6,7 +6,6 @@
 
 # .env files: LF only, never CRLF
 *.env         eol=lf -text
-.env.example  eol=lf -text
 
 # Shell scripts: LF only
 *.sh    eol=lf
