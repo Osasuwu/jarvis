@@ -97,7 +97,7 @@ For Jarvis the priority order is (2, 7, 1) — the others are already adequate o
 
 ### §4.1 Slack interactive messages
 
-`block_actions` payloads, `action_id` + optional `value`, response URL allows the bot to **update the original message** to show "Approved by Petr at 14:32" instead of re-sending. Pattern is universal across Slack approval bots (Wrangle, Tines, Zapier).
+`block_actions` payloads, `action_id` + optional `value`, response URL allows the bot to **update the original message** to show "Approved by the user at 14:32" instead of re-sending. Pattern is universal across Slack approval bots (Wrangle, Tines, Zapier).
 
 Key insight: the **post-decision message edit is mandatory**. Without it, stale buttons fire again later when the user scrolls back, and approval audit trail dissolves into "did I actually click that?"
 

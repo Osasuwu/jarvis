@@ -154,10 +154,10 @@ Marker `[в системе]` = уже отражено в Jarvis (skill / memory
 
 4. **llms.txt + LLM-friendly docs стандарт (3.2, 9.4)** для собственных репозиториев.
    *Почему:* быстрая победа — Cursor / Copilot / Claude Code уже умеют. CONTEXT.md уже есть, но llms.txt = публичный контракт.
-   *Действие:* Fern post + llms.txt spec → решить, нужен ли в jarvis/redrobot.
+   *Действие:* Fern post + llms.txt spec → решить, нужен ли в jarvis.
 
 5. **Long-horizon back-pressure / Ralph Wiggum (2.6, 2.7)**.
-   *Почему:* Huntley описывает workflow для миграций / portов, который у нас слабо покрыт. Применимо к refactor-задачам redrobot и к будущему «digital twin».
+   *Почему:* Huntley описывает workflow для миграций / portов, который у нас слабо покрыт. Применимо к крупным refactor-задачам.
    *Действие:* читать ghuntley.com/loop/ + ghuntley.com/pressure/ + ralph-wiggum-ai-coding (Leanware).
 
 ## Сознательно не углубляли

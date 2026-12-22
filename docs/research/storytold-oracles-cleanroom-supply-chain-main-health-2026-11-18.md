@@ -3,38 +3,38 @@ topic: storytold-oracles-cleanroom-supply-chain-main-health
 tags: area:process, research
 source_provenance: /research invocation in session b065a837 — fifth run, the second of two covering the next runs proposed in docs/research/storytold-project-side-2026-11-18.md (PR #2235)
 status: open
-audit: 2026-11-19 — 204 claims: 176 SUPPORTED, 27 PARTIAL, 1 UNSUPPORTED, 0 UNCHECKABLE
+audit: 2026-11-19 — 204 claims: 176 SUPPORTED, 27 PARTIAL, 1 UNSUPPORTED, 0 UNCHECKABLE — counts are those of the full report; claims resting on a private repo are withheld here
 ---
 
 ## Question
 
-The user, verbatim, quoting the earlier report's list of questions not yet asked, which ended with "Как 543 внешних автора узнают правила, и что это значит, если у redrobot появятся новые участники.":
+The user, verbatim, quoting the earlier report's list of questions not yet asked (the last one: how 543 outside authors learn the rules, and what that means for a repo that gains collaborators):
 
 "вот эти ещё не посмотрели. И теперь по новой инфе можно ещё попробовать вопросы задать, которые с их проектов получится узнать
 
 Грилл чуть позже, пока инфу собираем, откладываем как вход на грилл"
 
-The list has seven questions, and the user asks for new ones on top. A run takes at most four sub-questions, so they are split into two runs, done in parallel. This run takes three from the list (test oracles, clean-room and licensing, supply chain) and one new question drawn from the latest information. Our third run measured redrobot's red-main baseline (`docs/research/ci-red-main-baseline-and-relaxation-options-2026-11-18.md`, PR #2237); the open counterpart is how healthy main stays at storytold, where CI is advisory. The companion run `storytold-contribution-scale-rules-sync-autocraft-2026-11-18` takes the other four list questions. The /grill the user deferred is not part of either run; both feed it.
+The list has seven questions, and the user asks for new ones on top. A run takes at most four sub-questions, so they are split into two runs, done in parallel. This run takes three from the list (test oracles, clean-room and licensing, supply chain) and one new question drawn from the latest information. Our third run measured how often main is red in a private repo (`docs/research/ci-red-main-baseline-and-relaxation-options-2026-11-18.md`, PR #2237; its figures are withheld here); the open counterpart is how healthy main stays at storytold, where CI is advisory. The companion run `storytold-contribution-scale-rules-sync-autocraft-2026-11-18` takes the other four list questions. The /grill the user deferred is not part of either run; both feed it.
 
 Sub-questions:
-- Q1 — reference corpora and parity floors as test oracles, and whether redrobot can use recorded robot runs the same way;
+- Q1 — reference corpora and parity floors as test oracles, and whether recorded runs of a physical system can serve the same way;
 - Q2 — clean-room and licensing discipline when an agent studies a reference product;
 - Q3 — storytold's shared security and supply-chain checks against our gitleaks and minimum release age;
-- Q4 — (new) how healthy photocraft's main is under advisory CI, measured with the same method as our redrobot baseline.
+- Q4 — (new) how healthy photocraft's main is under advisory CI, measured with the same method as our earlier baseline.
 
 ## Summary
 
-**Main health under advisory CI (Q4, new).** On the same method as our redrobot baseline, photocraft's main is red far more than redrobot's master: 94 of 196 main commits red by the whole check rollup, red 61% of the time, and 58 of 192 red counting the shared gate job alone, 32% of the time [C402], [C403], [C431]. It swings by window, from 3% to 42% gate-red [C404]. A typical red streak lasts about an hour, but one ran 25 hours after a framework port, and 24 commits merged through it, 16 PRs in 23 minutes [C408], [C409], [C410], [C432]. The cause mix is the reverse of redrobot's: 6 of 9 sampled streak starts were deterministic — a compile error, lockfile drift, stale generated files, tests on renamed labels — mostly interaction between merges or generated files going stale between merges [C412], [C413], [C414], [C419], [C433]. photocraft never reverts; every traced streak ends with a named fix-forward PR, the longest after about a day, and no rule in AGENTS.md covers red main, retries or quarantine [C420], [C421], [C426], [C427], [C429]. A red main reaches every open PR: in October one issue counted 194 of 489 open PRs failing for main's reasons [C424]. In short, advisory CI at storytold's volume buys throughput at the price of a main that is often red and fixed by hand. Main almost never lacks a result, because CI runs on every push to main [C411], [C434].
+**Main health under advisory CI (Q4, new).** photocraft's main is often red: 94 of 196 main commits red by the whole check rollup, red 61% of the time, and 58 of 192 red counting the shared gate job alone, 32% of the time [C402], [C403]. It swings by window, from 3% to 42% gate-red [C404]. A typical red streak lasts about an hour, but one ran 25 hours after a framework port, and 24 commits merged through it, 16 PRs in 23 minutes [C408], [C409], [C410], [C432]. The causes were mostly not flakiness: 6 of 9 sampled streak starts were deterministic — a compile error, lockfile drift, stale generated files, tests on renamed labels — mostly interaction between merges or generated files going stale between merges [C412], [C413], [C414], [C419], [C433]. photocraft never reverts; every traced streak ends with a named fix-forward PR, the longest after about a day, and no rule in AGENTS.md covers red main, retries or quarantine [C420], [C421], [C426], [C427], [C429]. A red main reaches every open PR: in October one issue counted 194 of 489 open PRs failing for main's reasons [C424]. In short, advisory CI at storytold's volume buys throughput at the price of a main that is often red and fixed by hand. Main almost never lacks a result, because CI runs on every push to main [C411], [C434].
 
-**Reference corpora as test oracles (Q1).** photocraft's PSD corpus is files storytold generates in Photoshop by script, pinned by commit and sha256, compared against Photoshop's own composite within 2/255 per channel; CI always runs it [C101], [C103], [C108], [C109]. The test asserts no crashes plus pass counts at or above raise-only floors per source, and the Photoshop floor rose from 133 to 190 in ten days with no decrease in the commits read [C111], [C112], [C113]. Wrong references are kept with a reason rather than deleted [C115], [C116], [C119], [C171]. The menu-parity floor counts wired commands, not behaviour; fidelity rests on the corpus [C124], [C128]. Outside sources name the same limits: regenerating a snapshot over a bug records the bug, and a regression oracle assumes the old version was right [C133], [C140]. redrobot already has the pattern in miniature — a committed trace catalog with a hardware/mock flag, per-trace tolerance, comparison by travelled path, verbatim-flagged controller envelopes, and measured controller hypotheses re-checked in CI [C154], [C155], [C156], [C157], [C158], [C164], [C169]. The gap is volume: one hardware trace, no tools, no MovC with rotation, no alarms [C159], [C160], [C167]. Its level-1 leveling golden came from the engine's own run, so a physics bug present at blessing passes forever [C148], [C172]. Replay through the mock checks the controller model, not new motions far from the recording [C170]. **Recommendation:** treat robot days as corpus capture — same-day commit of verbatim wire-logs and traces, a raise-only floor over hardware-trace passes, a known-bad list with reasons, and a progression set for traces the mock cannot match yet [C173].
+**Reference corpora as test oracles (Q1).** photocraft's PSD corpus is files storytold generates in Photoshop by script, pinned by commit and sha256, compared against Photoshop's own composite within 2/255 per channel; CI always runs it [C101], [C103], [C108], [C109]. The test asserts no crashes plus pass counts at or above raise-only floors per source, and the Photoshop floor rose from 133 to 190 in ten days with no decrease in the commits read [C111], [C112], [C113]. Wrong references are kept with a reason rather than deleted [C115], [C116], [C119]. The menu-parity floor counts wired commands, not behaviour; fidelity rests on the corpus [C124], [C128]. Outside sources name the same limits: regenerating a snapshot over a bug records the bug, and a regression oracle assumes the old version was right [C133], [C140]. A golden recorded from the engine's own run has the same limit: a bug present at blessing passes forever [C172]. Replaying a recording through a simulator checks the simulator, not new behaviour far from the recording [C170]. **Recommendation:** where references can only be recorded from a physical system, treat each session with it as corpus capture — same-day commit of raw logs, a raise-only floor over passing recordings, a known-bad list with reasons, and a progression set for recordings the simulator cannot match yet [C173].
 
-**Clean-room and licensing (Q2).** storytold has a written clean-room procedure for file formats in craft-libs: assumptions written before any reading and never edited, a log of every URL and search, a frozen format before implementation, a never-consult list, and a contamination rule [C224], [C225], [C226], [C227], [C228], [C229], [C230]. It is a single-team logged derivation, not the classic two-team split [C233]. App look and behaviour rest on short rules with no procedure or record — learn from behaviour and public specs, copy no code, assets, strings or artwork — plus a licence allowlist, ATTRIBUTION.md and a naming rule, while photocraft's guide reuses the reference app's menu ids and shortcuts [C201], [C202], [C203], [C207], [C210], [C234]. Legally a clean room is best practice, not a requirement; formats and functionality are free, manual wording is not [C241], [C243], [C244]. The chardet 7.0 relicensing showed that an agent's prior exposure is the open question, and no storytold rule read addresses training-data exposure [C245], [C246], [C249]. jarvis and music-intel-mcp are MIT, redrobot has no licence file, and attribution of outside material is ad hoc [C235], [C236], [C239].
+**Clean-room and licensing (Q2).** storytold has a written clean-room procedure for file formats in craft-libs: assumptions written before any reading and never edited, a log of every URL and search, a frozen format before implementation, a never-consult list, and a contamination rule [C224], [C225], [C226], [C227], [C228], [C229], [C230]. It is a single-team logged derivation, not the classic two-team split [C233]. App look and behaviour rest on short rules with no procedure or record — learn from behaviour and public specs, copy no code, assets, strings or artwork — plus a licence allowlist, ATTRIBUTION.md and a naming rule, while photocraft's guide reuses the reference app's menu ids and shortcuts [C201], [C202], [C203], [C207], [C210], [C234]. Legally a clean room is best practice, not a requirement; formats and functionality are free, manual wording is not [C241], [C243], [C244]. The chardet 7.0 relicensing showed that an agent's prior exposure is the open question, and no storytold rule read addresses training-data exposure [C245], [C246], [C249]. jarvis and music-intel-mcp are MIT, and attribution of outside material is ad hoc [C235], [C236], [C239].
 
-**Supply chain (Q3).** No storytold shared security or supply-chain check blocks a merge: main requires a PR with zero approvals and no status checks, the SBOM-and-signing workflow is opt-in and uncalled, SonarCloud does not wait on its quality gate, and no sampled CI checks Rust advisories [C303], [C304], [C312], [C322], [C324]. Third-party actions are SHA-pinned, but 138 workflow files call the org's own shared workflows at @main, release jobs with signing secrets included, so one merged zero-approval PR to that repo runs everywhere [C317], [C318], [C320], [C321], [C363]. jarvis is stricter: gitleaks and ruff required, everything SHA-pinned including its own lanes, a 7-day cooldown on Dependabot and uv [C340], [C342], [C343], [C350]. Its gaps: Dependabot security updates and alerts are off, so the cooldown's security bypass does not reach it; no advisory lookup; CI installs uv unpinned [C346], [C347], [C348], [C349]. music-intel-mcp's gitleaks is not required [C352]. redrobot has a well-hardened gitleaks but no branch protection, weekly-only audits, no Dependabot and 46 tag-pinned actions [C354], [C356], [C357], [C358]. Outside data supports a week-long cooldown for most attacks — 8 of 10 had windows under a week — with known long-game exceptions [C333], [C334], [C332].
+**Supply chain (Q3).** No storytold shared security or supply-chain check blocks a merge: main requires a PR with zero approvals and no status checks, the SBOM-and-signing workflow is opt-in and uncalled, SonarCloud does not wait on its quality gate, and no sampled CI checks Rust advisories [C303], [C304], [C312], [C322], [C324]. Third-party actions are SHA-pinned, but 138 workflow files call the org's own shared workflows at @main, release jobs with signing secrets included, so one merged zero-approval PR to that repo runs everywhere [C317], [C318], [C320], [C321], [C363]. jarvis is stricter: gitleaks and ruff required, everything SHA-pinned including its own lanes, a 7-day cooldown on Dependabot and uv [C340], [C342], [C343], [C350]. Its gaps: Dependabot security updates and alerts are off, so the cooldown's security bypass does not reach it; no advisory lookup; CI installs uv unpinned [C346], [C347], [C348], [C349]. music-intel-mcp's gitleaks is not required [C352]. Outside data supports a week-long cooldown for most attacks — 8 of 10 had windows under a week — with known long-game exceptions [C333], [C334], [C332].
 
 ## Findings
 
-### Q1 — Reference corpora and parity floors as test oracles, and recorded robot runs in redrobot — answered with a gap
+### Q1 — Reference corpora and parity floors as test oracles, and recorded runs of a physical system — answered with a gap
 
 - **C101** [quoted] Corpus PSDs are made in Photoshop by storytold's own scripts and tests compare against Photoshop's stored rendering, file by file — "Each file stores Photoshop's rendering of itself, and PhotoCraft's tests compare their output with that rendering, file by file." — [S1], header
 - **C103** [quoted] Apps fetch the corpus at a pinned commit plus sha256 manifest — "so test results can't change without a reviewed pin bump." — [S1], What this is
@@ -74,32 +74,9 @@ Sub-questions:
 - **C142** [quoted] Closed-loop re-simulation degrades as behaviour diverges from the log — "it can become inaccurate if the behavior of the re-simulated autonomous system diverges too much from the behavior in the original drive data file." — [S14], Log re-simulation
 - **C143** [quoted] Open-loop replay cannot react to changed behaviour — "As open-loop log replay is unable to respond to differing stack behavior, it cannot evaluate how motion planning and control systems would have behaved" — [S15], Open-Loop Log Replay
 - **C144** [quoted] Unsolved cases go to a separate progression suite — "programs can add it to a progression test suite that evaluates the stack’s progress toward aspirational goals." — [S14], issue does not re-appear
-- **C146** [quoted] Tier 2 (simulation, golden baselines) requires golden/replay tests — "Golden/replay tests are mandatory." — [S16], Research Tiers
-- **C147** [quoted] The level-1 golden hashes the sand map after replaying strokes; a physics edit needs re-blessing — "A physics edit therefore turns this tier-2 test red and needs an explicit re-blessing." — [S17], module doc
-- **C148** [quoted] The golden came from the engine's own run, not hardware — "must equal the recorded one, which came from the engine's own run, not from this replay." — [S17], module doc
-- **C149** [quoted] Re-blessing is copying JSON from the runner log — "that JSON from the log of the self-hosted runner's ``pr-fast`` run into ``golden/``." — [S17], module doc
-- **C150** [quoted] A tolerance at level 1 was rejected; bitwise equality is the criterion — "Допуск (allclose) на уровне 1 — отказ: побитовость — сам критерий продвижения." — [S18], alternatives
-- **C152** [quoted] The envelope corpus exists because unit tests check invented rules, fixtures check what the controller sent — "проверяет правило, которое я *придумал*. Фикстура проверяет форму, которую" — [S19], intro
-- **C153** [quoted] Robot day 2026-07-26 lost three day-blockers to that gap — "контроллер *прислал*. Робот-день 2026-07-26 стоил трёх day-blocker'ов подряд" — [S19], intro
-- **C154** [quoted] Envelopes carry a verbatim flag; the 07-26 ones are reconstructed — "Конверты робот-дня 2026-07-26 идут с `verbatim: false`: wire-log (#1736/#1737)" — [S19], verbatim
-- **C155** [quoted] A committed trace catalog exists after 2026-06-22 runs were lost to a gitignored folder — "`.gitignore`** и обязан таким остаться — прогоны 2026-06-22 писались в" — [S20], intro
-- **C156** [quoted] Origin hardware vs mock bounds what a trace proves; a mock trace guards only regression — "построению воспроизводит H, и сравнение с ним проверяет отсутствие регрессии," — [S20], origin
-- **C157** [quoted] Tolerance lives per trace: poll step, controller accuracy, run cleanliness — "`tolerance` живёт в записи, а не константой в коде: допуск складывается из шага" — [S20], sidecar
-- **C158** [quoted] Traces are aligned by travelled path, not time — "Почему сравнение идёт по **пройденному пути**, а не по времени: время в трейсе" — [S21], module doc
-- **C159** [quoted] The one hardware trace is matched within 0.029 deg / 0.038 mm vs 2 deg / 5 mm; wrong hypotheses miss by 180 or 7.8 deg — "под `slerp` — 7.8°, так что допуск различает гипотезы." — [S20], catalog state
-- **C160** [quoted] It does not cover tools, MovC with rotation or alarms — "Чего этот трейс не покрывает: инструмент (только фланец, tool 0), MovC с" — [S20], catalog state
-- **C161** [quoted] The trace was first held out: a mock frame bug would fail it under any law — "Из-за этого первый hardware-трейс НЕ положен в каталог паритета (тест был бы красным" — [S22], section 5
-- **C163** [quoted] A recorded J6 limit was a harness-timeout artifact (wrong reference) — "артефакт фиксированного таймаута нашей обвязки при длинном возврате на 6% скорости," — [S22], section 2
-- **C164** [quoted] Measured controller hypotheses need trace and tolerance, re-verified every CI run — "`trace` and `tolerance` are required, and a verifier in" — [S23], header
-- **C165** [measured] Registry: 6 measured, 8 uncharacterized — Own measurements, L1-M4
-- **C166** [quoted] Decision: mock-robot divergence is fixed by parity, not by a document — "Правило шире #3144: расхождение мока с роботом чинится паритетом, а не документом." — [S24], Почему
-- **C167** [measured] 2 catalog traces (1 hardware), 11 envelopes, 3 robot-day folders; the 08-08 report lists 10 divergences — Own measurements, L1-M5
-- **C168** [inference] storytold regenerates references by script on demand; redrobot gets references only on robot days, so its corpus grows per site visit — from [C104], [C105], [C153], [C167]
-- **C169** [inference] redrobot already has the corpus pattern in miniature (committed refs, provenance flag, per-record tolerance, fail on missing); the gap is volume and coverage — from [C154], [C155], [C157], [C159], [C160], [C167]
-- **C170** [inference] Replaying robot runs through the mock checks the controller model; it cannot judge new motions far from the recording — from [C141], [C142], [C143], [C158], [C159]
-- **C171** [inference] Both meet wrong references (recording artifacts, convention mismatches); storytold keeps its known-bad files listed with a reason, and redrobot held its first hardware trace out of the catalog with the reason recorded — from [C115], [C116], [C119], [C161], [C163]
-- **C172** [inference] The level-1 golden is a pure regression oracle: a physics bug present at blessing passes forever — from [C133], [C140], [C147], [C148]
-- **C173** [inference] Robot runs as oracle needs: same-day capture with verbatim wire-logs, a raise-only floor over hardware-trace passes, a reasoned known-bad list, and a progression set for unmatched traces — from [C106], [C115], [C144], [C154], [C164], [C169]
+- **C170** [inference] Replaying recorded runs through a simulator checks the simulator's model; it cannot judge new behaviour far from the recording — from [C141], [C142], [C143]
+- **C172** [inference] A golden recorded from the engine's own run is a pure regression oracle: a bug present at blessing passes forever — from [C133], [C140]
+- **C173** [inference] Recorded runs of a physical system as an oracle need: same-day capture of raw logs, a raise-only floor over passing recordings, a reasoned known-bad list, and a progression set for unmatched recordings — from [C106], [C115], [C144]
 ### Q2 — Clean-room and licensing discipline when an agent studies a reference product — answered with a gap
 
 - **C201** [quoted] The suite-wide Rust house rules (copied into photocraft AGENTS.md from craft-contrib standards/house-rules-rust.md) carry a one-sentence clean-room rule: learn from behaviour and public specs, copy no code, assets, strings or artwork — "2. **Clean room.** Learn from observed behaviour and public specifications. Do not copy another product's code, assets, strings or artwork. Check a dependency's licence before adding it." — [S25], Rust Craft repositories block, rule 2
@@ -135,11 +112,10 @@ Sub-questions:
 - **C232** [quoted] The CRW record shows the procedure applied: LibRaw's pre-built binary was run as a black box and its shipped source never opened — "only `unprocessed_raw.exe` was ever run, as a black box. The source tree shipped alongside it was never opened, read or searched." — [S33], What stayed local
 - **C233** [inference] storytold's procedure is a single-team logged derivation (assumptions, source log, freeze, verification) rather than the classic two-team separation; separation of people appears only as a remedy after contamination — from [C224], [C227], [C228], [C229], [C230]
 - **C234** [inference] The written procedure covers file formats derived for libraries; the app rules read for UI and behaviour parity are short rules with no procedure or record, and photocraft's command guide reuses the reference app's menu ids and shortcuts — from [C201], [C205], [C210], [C224]
-- **C235** [measured] jarvis and music-intel-mcp are MIT (GitHub licence field); redrobot is private with no licence detected and no LICENSE, NOTICE or attribution file at its root — Own measurements, L2-M1
+- **C235** [measured] jarvis and music-intel-mcp are MIT (GitHub licence field) — Own measurements, L2-M1
 - **C236** [measured] jarvis's only third-party notice is THIRD_PARTY_LICENSES/aihero-skills-MIT.txt (Matt Pocock skills); no storytold or AutoCraft notice exists on jarvis main, and jarvis-private master carries the same single file — Own measurements, L2-M2
 - **C237** [quoted] jarvis issue #2233 (open, 2026-11-18) plans a review prompt that follows AutoCraft's OPUS_REVIEW, citing repo, file, commit and licence — "The second review follows AutoCraft's Opus review (`storytold/autocraft`, `src/prompts/index.ts`, `OPUS_REVIEW` at commit `d8e45b5`, licensed MIT OR Apache-2.0)" — [S34], Area
-- **C238** [quoted] redrobot's architecture doc records a licence column for its libraries, listing Warp's licence as NVIDIA — "| **NVIDIA Warp** | GPU DEM particle physics | NVIDIA |" — [S35], Technology Stack (private, gh api)
-- **C239** [inference] Attribution of outside material in our repos is ad hoc: one third-party notice file in jarvis, a citation in an open issue, and no licence file in redrobot — from [C235], [C236], [C237]
+- **C239** [inference] Attribution of outside material in our repos is ad hoc: one third-party notice file in jarvis and a citation in an open issue — from [C235], [C236], [C237]
 - **C240** [quoted] Classic method: one person examines the system and writes a spec, a lawyer reviews it, a team with no connection to the examiners implements it — "The specification is then implemented by a team with no connection to the original examiners." — [S36], lead, para 3
 - **C241** [quoted] Clean-room design is usually best practice, not strictly required by law — "Clean-room design is usually employed as best practice, but not strictly required by law." — [S36], Case law
 - **C242** [quoted] In Sony v. Connectix the appeal court accepted direct disassembly where there was no other way to learn behaviour — "the direct disassembly and observation of proprietary code was necessary because there was no other way to determine its behavior" — [S36], Sony v. Connectix
@@ -189,11 +165,6 @@ Sub-questions:
 - **C351** [quoted] jarvis' check on that self-pin is advisory — "Advisory only: push/dispatch triggers, never a pull_request check, never required, never fails" — [S56], header
 - **C352** [measured] music-intel-mcp requires require-linked-issue, lint, test, verify-verdict, waiting-human-review; its gitleaks workflow is not required. 20/20 refs SHA-pinned; no exclude-newer — Own measurements, L3-M6, L3-M4, L3-M8
 - **C353** [quoted] music-intel-mcp Dependabot covers github-actions only, monthly, with no cooldown key, and a test fails on a movable tag — "tests/test_workflow_action_pins.py fails if a `uses:` falls back to a movable tag" — [S57], header
-- **C354** [measured] redrobot master is unprotected (status checks off); rulesets need Pro (403) — Own measurements, L3-M7
-- **C355** [quoted] redrobot AGENTS.md: merging is a manual step, not a gated one — "PR workflows report but do not block; merging is a manual, disciplined step, not a gated one." — [S58], lines 105-111
-- **C356** [quoted] redrobot gitleaks pins the binary by version and sha256, uses the base branch's config on PRs and fails closed on a shallow clone — "GITLEAKS_SHA256: \"551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb\"" — [S59], env and step Resolve the range
-- **C357** [quoted] redrobot's pip-audit, uv.lock audit, bandit and npm audit run weekly and on dispatch, not on PRs; a red lock audit files an issue — "cron: \"0 6 * * 1\"" — [S60], on.schedule
-- **C358** [measured] redrobot: no dependabot.yml or renovate.json; 17 workflows hold 46 tag pins (actions/checkout@v4 etc.), 4 SHA pins, 5 local; no exclude-newer — Own measurements, L3-M4, L3-M7, L3-M8
 - **C330** [quoted] Since 2026-07-14 Dependabot holds a release 3 days before a version-update PR by default; security updates open immediately — "Security updates still open immediately, so critical fixes are never delayed." — [S61], body
 - **C331** [quoted] GitHub: the chalk/debug poisoned versions were live about two hours — "The poisoned versions were live for roughly two hours before the community caught them and npm pulled them." — [S62], intro
 - **C332** [quoted] GitHub states the cooldown's limit: long-game attacks — "It does little against attacks that play a longer game, including backdoors planted in releases and left dormant, maintainer sabotage, or a compromised build system." — [S62], limits section
@@ -208,8 +179,8 @@ Sub-questions:
 - **C361** [quoted] tj-actions/changed-files (CVE-2025-30066): attackers moved version tags to a malicious commit that dumped CI secrets into logs, over 23,000 repos, 14-15 March 2025 — "Attackers retroactively modified multiple version tags to reference a malicious commit, exposing CI/CD secrets in workflow logs." — [S67], summary
 - **C362** [quoted] GitHub: pin actions to a full-length SHA; a tag can be moved; the same applies to reusable workflows — "Pin actions to a full-length commit SHA" — [S68], Using third-party actions
 - **C363** [inference] A branch ref is weaker than a tag: it moves on every merge by design. storytold's exposure is in-org: one merged PR to craft-common-actions main (0 approvals, no required checks) runs in 138 caller workflows, signing-secret release jobs included. Their SHA pins close the tj-actions vector of a moved third-party ref — from [C317], [C318], [C320], [C321], [C322], [C361], [C362]
-- **C365** [inference] Cooldowns: jarvis 7 d on Dependabot and uv; music-intel a 3-d default on actions only; redrobot none; storytold 7 d on shared-repo actions, a 3-d default on app crates, no install-side age (stable Cargo has none) — from [C316], [C330], [C342], [C343], [C353], [C358], [C360]
-### Q4 — How healthy photocraft's main is under advisory CI, by the redrobot baseline's method — answered with a gap
+- **C365** [inference] Cooldowns: jarvis 7 d on Dependabot and uv; music-intel a 3-d default on actions only; storytold 7 d on shared-repo actions, a 3-d default on app crates, no install-side age (stable Cargo has none) — from [C316], [C330], [C342], [C343], [C353], [C360]
+### Q4 — How healthy photocraft's main is under advisory CI, by our earlier baseline's method — answered with a gap
 
 - **C401** [measured] Three windows gave 58, 113 and 26 first-parent main commits (Nov 15 15:53–Nov 18 17:01, Nov 9 10:38–Nov 10 23:55, Nov 3 00:27–20:39), 197 in all, from five samples of 200 commits — Own measurements, L4-M1
 - **C402** [measured] By the baseline's rollup definition, 94 of 196 photocraft main commits with a result were red, and main was red 61% of the time (82.9 h of 136.0 h) — Own measurements, L4-M5
@@ -241,10 +212,9 @@ Sub-questions:
 - **C428** [quoted] The CI nextest profile is set to collect all failures in one run — "Collect all failures in one integration run" — [S73], [profile.ci] comment
 - **C429** [measured] No test quarantine: code search for "quarantine" returns 6 paths, none test-related (macOS packaging, web presets, atomic meta, release docs); "#[ignore" with "flaky" returns 1 file, where the ignored test is a benchmark — Own measurements, L4-M9
 - **C430** [measured] 18 photocraft issues/PRs have "flaky" in the title, e.g. #12697 opened 2026-11-09, closed 2026-11-10 — Own measurements, L4-M9
-- **C431** [inference] photocraft main is red much more than redrobot master: gate-only 32% of the time and rollup 61% against redrobot's 12%; red commits 58/192 (gate) or 94/196 (rollup) against 23/153 — from [C402], [C403]
-- **C432** [inference] Typical streaks are similar in length (median ~1.0–1.4 h against ~0.8 h), but photocraft has a 25 h streak with 24 commits merged through it — from [C408], [C409], [C410]
-- **C433** [inference] The cause mix is inverted: redrobot's red was mostly timing-flaky tests (16 of 23), while photocraft's sampled gate reds were mostly deterministic (6 of 9) — from [C412], [C419]
-- **C434** [inference] photocraft almost never lacks a result on main (1 of 197 against redrobot's 46 of 200), because CI runs on every push to main — from [C411]
+- **C432** [inference] Typical streaks are short (median ~1.0–1.4 h), but photocraft has a 25 h streak with 24 commits merged through it — from [C408], [C409], [C410]
+- **C433** [inference] Flaky tests were not the main cause: photocraft's sampled gate reds were mostly deterministic (6 of 9) — from [C412], [C419]
+- **C434** [inference] photocraft almost never lacks a result on main (1 of 197), because CI runs on every push to main — from [C411]
 
 ## Disconfirming evidence
 
@@ -253,10 +223,9 @@ Sub-questions:
 - C131: search `coverage ratchet "never decrease" problems gaming threshold` — snippet-level criticism only (deletion distorts percentage ratchets; arbitrary thresholds invite gaming); nothing on count floors hiding swaps.
 - C133/C172: search `golden master snapshot tests problems regenerate accept incorrect output` — sources agree snapshots check stability, not correctness; Sampson defends the velocity trade (C136/C137), not a refutation.
 - C141–C143/C170: search `log replay testing autonomous robots open-loop non-reactive limitation resimulation` — all hits agree; none claims open-loop replay validates planning.
-- C169: catalog contents (L1-M5) and the README itself state one hardware trace and its limits (C160).
-- C173: search `robot simulator validation against recorded hardware trajectories industrial arm` — no accepted per-joint/TCP tolerance found; Robotarium ~5 mm sim-hardware error, mobile robots (snippet, not entered).
+- C173: a search on validating a simulator against recorded trajectories — no accepted tolerance found; Robotarium ~5 mm sim-hardware error, mobile robots (snippet, not entered).
 - For [C233]: gh code search "clean-room" org:storytold (30 paths); only craft-libs docs/clean-room.md is a procedure; "someone else" appears only after contamination. Nothing against.
-- For [C239]: git grep, gh issue search for storytold/autocraft in jarvis and jarvis-private: only research docs and #2233. redrobot: one licence code search only.
+- For [C239]: git grep, gh issue search for storytold/autocraft in jarvis and jarvis-private: only research docs and #2233.
 - For [C247]: counters [C245], [C246]; Meeker's own heading "Clean Room is Rarely a Real Solution".
 - For [C243]: EUR-Lex fetch returned 0 bytes; Directive Art. 5(3)/6 unverified first-hand.
 - For the no-blocking claim (C324): checked for a required-checks rule, a Sonar gate wait and any supply-chain.yml caller (L3-M1, L3-M2, L3-M5); nothing against, and the earlier report agrees. Gap: an org rule hidden from a non-member cannot be ruled out.
@@ -279,7 +248,7 @@ Sub-questions:
 | Channel | Read | Gap |
 |---|---|---|
 | Users | storytold PR and issue threads on main red, flaky tests, corpus floors ([C114], [C117], [C413], [C424]); the chardet relicensing dispute ([C245], [C246]) | Reddit not used; no forum discussion of storytold's practices found |
-| Specialists | storytold's own docs, RFCs, test code and shared workflows; Jest, WPT, Sampson and Applied Intuition on oracles and replay; GitHub, PyPI, Woodruff and Nesbitt on cooldowns and pinning; Meeker on clean room; our repos' rules, workflows and fixtures | craftrules `standards/test-corpora.md` returned 404; SonarCloud's own quality-gate settings live outside GitHub |
+| Specialists | storytold's own docs, RFCs, test code and shared workflows; Jest, WPT, Sampson and Applied Intuition on oracles and replay; GitHub, PyPI, Woodruff and Nesbitt on cooldowns and pinning; Meeker on clean room; our repos' rules and workflows | craftrules `standards/test-corpora.md` returned 404; SonarCloud's own quality-gate settings live outside GitHub |
 | Data | own measurements over the GitHub API: corpus and parity floor history, photocraft main check rollups in three windows, gate logs, org code search for workflow refs, branch protection (L1-M1..L4-M12); Woodruff's 10 attacks, PyPI's response times | the main-health windows are short (6–75 h) and the causes rest on 9 Linux gate logs; Woodruff's sample is 10 attacks |
 | Adversarial | disconfirming searches per load-bearing claim; storytold's own red-main issues; tj-actions advisory; legal limits of clean room ([C241], [C222]) | no incident found where an org's own @main shared workflow was abused |
 
@@ -289,9 +258,8 @@ Declared overruns:
 - Q3: 9 full page reads against a ceiling of 3, because the question has three parts; about 45 API calls.
 - Q4: about 46 API calls, within budget; no web search.
 
-The redrobot baseline figures this report compares against (12% red time, 23 red of 153, 16 of 23 flaky, 46 of 200 without a result) come from the third run, `docs/research/ci-red-main-baseline-and-relaxation-options-2026-11-18.md` (PR #2237), not from a measurement in this run.
 
-No fetched page addressed instructions to the agents. No redrobot content went into an external request. No search-and-scrape connector was used.
+No fetched page addressed instructions to the agents. No private repo content went into an external request. No search-and-scrape connector was used.
 
 ## Own measurements
 
@@ -308,14 +276,6 @@ No fetched page addressed instructions to the agents. No redrobot content went i
 
 `curl -sL https://raw.githubusercontent.com/storytold/photocraft/HEAD/docs/parity-checklist.md`: "**664 of 664 menu items live (100.0%).**"
 
-### L1-M4
-
-`python count_status.py rr/hyp.yaml`: {'uncharacterized': 8, 'measured': 6}
-
-### L1-M5
-
-redrobot git tree (recursive, not truncated): tests/fixtures/traces/{mock_movl_uvw_slerp.csv, movl_orientation_ref_20260808_151957.csv}; controller_envelopes/*.json = 11; reports/robot_day/{2026-07-26, 2026-08-08, 2026-08-21}. `grep -c "^## [0-9]" mock_div.md` → 10
-
 ### L1-M6
 
 `curl -sL https://raw.githubusercontent.com/storytold/photocraft/HEAD/crates/ui-egui/src/parity.rs` → "404: Not Found"; commit 086bdba30 2026-10-26 "refactor(ui-egui): move menus modules under menus/".
@@ -323,7 +283,7 @@ redrobot git tree (recursive, not truncated): tests/fixtures/traces/{mock_movl_u
 <!-- ledger Q2 -->
 ### L2-M1
 
-python -I ours.py (gh api repos/<r>, contents/): "Osasuwu/jarvis private= False license= MIT" · "SergazyNarynov/redrobot private= True license= None" root licence-like: ['.gitattributes'] · "Osasuwu/music-intel-mcp private= False license= MIT" ['LICENSE']
+python -I ours.py (gh api repos/<r>, contents/): "Osasuwu/jarvis private= False license= MIT" · "Osasuwu/music-intel-mcp private= False license= MIT" ['LICENSE']
 
 ### L2-M2
 
@@ -344,7 +304,7 @@ craft-anything xtask main.rs: `Some("ci") => { status::check(&root) && layers(&r
 
 ### L3-M4
 
-`pin_count.py`: `redrobot: files=17 {'tag': 46, 'local': 5, 'sha': 4}`; `music-intel-mcp: files=7 {'sha': 20}`; `jarvis: files=17 {'local': 2, 'sha': 43}`; `photocraft(ci,release): files=2 {'branch': 12, 'sha': 55, 'tag': 3}`; `craft-common-actions(gate,sonarcloud,supply-chain,release): files=4 {'sha': 88, 'branch': 50}`.
+`pin_count.py`: `music-intel-mcp: files=7 {'sha': 20}`; `jarvis: files=17 {'local': 2, 'sha': 43}`; `photocraft(ci,release): files=2 {'branch': 12, 'sha': 55, 'tag': 3}`; `craft-common-actions(gate,sonarcloud,supply-chain,release): files=4 {'sha': 88, 'branch': 50}`.
 
 ### L3-M5
 
@@ -356,11 +316,11 @@ craft-anything xtask main.rs: `Some("ci") => { status::check(&root) && layers(&r
 
 ### L3-M7
 
-redrobot: `.github/dependabot.yml: NOT FOUND`, `renovate.json: NOT FOUND`; `protected=False ... "enforcement_level": "off"`; rulesets `HTTP 403 Upgrade to GitHub Pro`; `vuln_alerts.py`: jarvis, music-intel-mcp, redrobot `HTTP/2.0 404 Not Found` (for redrobot possibly token scope).
+`vuln_alerts.py`: jarvis, music-intel-mcp `HTTP/2.0 404 Not Found`.
 
 ### L3-M8
 
-`grep -i "exclude-newer\|\[tool.uv\]"` on redrobot and music-intel-mcp pyproject.toml → no output.
+`grep -i "exclude-newer\|\[tool.uv\]"` on music-intel-mcp pyproject.toml → no output.
 
 <!-- ledger Q4 -->
 ### L4-M1
@@ -416,10 +376,10 @@ streak-ending commits: "2026-11-10T23:00:07Z de9add28 SUCCESS gate=GREEN | Merge
 
 - Q4 — the causes of photocraft's red main rest on 9 Linux gate logs; the Windows test jobs, which fail often, were not read. Settled by reading the first failing Windows job log of each streak in the three windows.
 - Q4 — whether the red share holds over a longer period. Settled by the same sampling over two more weeks, spaced apart.
-- Q1 — how storytold's `standards/test-corpora.md` frames corpora (404 in this run), and redrobot's replay-format-2, sigma and `f2_oracle_gate` decisions, which were not read.
-- Q1 — what tolerance is accepted for comparing industrial-arm trajectories; no source was found. Settled by a vendor or standards source on path accuracy, or by redrobot's own repeatability measurements.
+- Q1 — how storytold's `standards/test-corpora.md` frames corpora (404 in this run).
+- Q1 — what tolerance is accepted for comparing recorded and simulated trajectories; no source was found. Settled by a vendor or standards source on path accuracy, or by repeatability measurements on the system itself.
 - Q2 — whether any storytold rule addresses an agent's training-data exposure to the reference product; none was found in the files read. RFC-0027 and the lightcraft ARW derivation were not read.
-- Q3 — SonarCloud's quality-gate setting (outside GitHub) and whether redrobot's Dependabot alerts 404 is token scope or the real setting.
+- Q3 — SonarCloud's quality-gate setting (outside GitHub).
 - Q4 — when each red streak started (the break-to-fix times of #13023 and #15196 were not recorded). Settled by the merge time of the PR that first turned main red in each traced streak.
 - Q2 — whether storytold has any written procedure for app UI and behaviour parity beyond the short rules, and whether our repos have a rule for studying a reference product; both rest on searches not recorded as measurements. Settled by a recorded org code search and a grep of our rules files.
 - Q3 — when SonarCloud's job goes red: the shared workflow continues the scan when tests fail (sonarcloud.yml line 456), so what does fail it was not established. Settled by reading the workflow's failure paths and a failed SonarCloud run.
@@ -441,15 +401,6 @@ streak-ending commits: "2026-11-10T23:00:07Z de9add28 SUCCESS gate=GREEN | Merge
 - [S13] https://web.eecs.umich.edu/~weimerw/2018-481/readings/testoracles.pdf — passage
 - [S14] https://appliedintuition.com/blog/log-management-handbook-part-3 — passage
 - [S15] https://www.appliedintuition.com/blog/closed-loop-log-replay — passage
-- [S16] https://github.com/SergazyNarynov/redrobot/blob/master/AGENTS.md — passage
-- [S17] https://github.com/SergazyNarynov/redrobot/blob/master/tests/leveling/test_golden_replay.py — passage
-- [S18] https://github.com/SergazyNarynov/redrobot/blob/master/docs/decisions/2026-10-21-leveling-engine-promotion.md — passage
-- [S19] https://github.com/SergazyNarynov/redrobot/blob/master/tests/fixtures/controller_envelopes/README.md — passage
-- [S20] https://github.com/SergazyNarynov/redrobot/blob/master/tests/fixtures/traces/README.md — passage
-- [S21] https://github.com/SergazyNarynov/redrobot/blob/master/redrobot/driver/trace_parity.py — passage
-- [S22] https://github.com/SergazyNarynov/redrobot/blob/master/reports/robot_day/2026-08-08/mock_divergences_2026_08_08.md — passage
-- [S23] https://github.com/SergazyNarynov/redrobot/blob/master/assets/controller_hypotheses.yaml — passage
-- [S24] https://github.com/SergazyNarynov/redrobot/blob/master/docs/decisions/2026-11-12-mock-robot-read-only-parity.md — passage
 - [S25] https://raw.githubusercontent.com/storytold/photocraft/HEAD/AGENTS.md — passage
 - [S26] https://raw.githubusercontent.com/storytold/photocraft/HEAD/docs/contributing.md — passage
 - [S27] https://raw.githubusercontent.com/storytold/craft-contrib/HEAD/rfcs/0006-coding-agents.md — passage
@@ -460,7 +411,6 @@ streak-ending commits: "2026-11-10T23:00:07Z de9add28 SUCCESS gate=GREEN | Merge
 - [S32] https://raw.githubusercontent.com/storytold/craft-libs/HEAD/docs/clean-room.md — passage
 - [S33] https://raw.githubusercontent.com/storytold/craft-libs/HEAD/crates/crw/clean-room/README.md — passage
 - [S34] https://github.com/Osasuwu/jarvis/issues/2233 — passage
-- [S35] https://github.com/SergazyNarynov/redrobot/blob/master/docs/pipeline_v3_architecture.md — passage
 - [S36] https://en.wikipedia.org/w/index.php?title=Clean-room_design&action=raw — passage
 - [S37] https://en.wikipedia.org/w/index.php?title=SAS_Institute_Inc_v_World_Programming_Ltd&action=raw — passage
 - [S38] https://www.theregister.com/2026/03/06/ai_kills_software_licensing/ — passage
@@ -483,9 +433,6 @@ streak-ending commits: "2026-11-10T23:00:07Z de9add28 SUCCESS gate=GREEN | Merge
 - [S55] https://github.com/Osasuwu/jarvis/blob/main/.github/workflows/ruff.yml — passage
 - [S56] https://github.com/Osasuwu/jarvis/blob/main/.github/workflows/lane-pin-drift.yml — passage
 - [S57] https://github.com/Osasuwu/music-intel-mcp/blob/main/.github/dependabot.yml — passage
-- [S58] https://github.com/SergazyNarynov/redrobot/blob/master/AGENTS.md — passage, read via gh api
-- [S59] https://github.com/SergazyNarynov/redrobot/blob/master/.github/workflows/gitleaks.yml — passage
-- [S60] https://github.com/SergazyNarynov/redrobot/blob/master/.github/workflows/security.yml — passage
 - [S61] https://github.blog/changelog/2026-07-14-dependabot-version-updates-introduce-default-package-cooldown/ — passage
 - [S62] https://github.blog/security/supply-chain-security/the-case-for-a-cooldown-why-dependabot-now-waits-before-issuing-version-updates/ — passage
 - [S63] https://blog.yossarian.net/2025/11/21/We-should-all-be-using-dependency-cooldowns — passage
@@ -545,30 +492,7 @@ streak-ending commits: "2026-11-10T23:00:07Z de9add28 SUCCESS gate=GREEN | Merge
 | C142 | SUPPORTED |  |
 | C143 | SUPPORTED |  |
 | C144 | SUPPORTED |  |
-| C146 | SUPPORTED |  |
-| C147 | SUPPORTED |  |
-| C148 | SUPPORTED |  |
-| C149 | SUPPORTED |  |
-| C150 | SUPPORTED |  |
-| C152 | SUPPORTED |  |
-| C153 | SUPPORTED |  |
-| C154 | SUPPORTED |  |
-| C155 | SUPPORTED |  |
-| C156 | SUPPORTED |  |
-| C157 | SUPPORTED |  |
-| C158 | SUPPORTED |  |
-| C159 | SUPPORTED |  |
-| C160 | SUPPORTED |  |
-| C161 | SUPPORTED |  |
-| C163 | SUPPORTED |  |
-| C164 | SUPPORTED |  |
-| C165 | SUPPORTED |  |
-| C166 | SUPPORTED |  |
-| C167 | SUPPORTED |  |
-| C168 | SUPPORTED |  |
-| C169 | SUPPORTED |  |
 | C170 | SUPPORTED |  |
-| C171 | PARTIAL | S22 shows the J6 artifact still treated as a bound in the registry note, not annotated; narrowed to the known-bad list and the held-out trace |
 | C172 | SUPPORTED |  |
 | C173 | SUPPORTED |  |
 | C201 | SUPPORTED |  |
@@ -607,7 +531,6 @@ streak-ending commits: "2026-11-10T23:00:07Z de9add28 SUCCESS gate=GREEN | Merge
 | C235 | SUPPORTED |  |
 | C236 | SUPPORTED |  |
 | C237 | PARTIAL | S34 does not say whether text is copied; clause dropped. Open, created 2026-11-18 confirmed via gh |
-| C238 | PARTIAL | table says only 'NVIDIA'; 'non-OSI' is not in the source; narrowed |
 | C239 | PARTIAL | C235-C237 show licences and notices, not the absence of a rule for studying a reference product; narrowed to ad hoc attribution |
 | C240 | SUPPORTED |  |
 | C241 | PARTIAL | quote supports best practice / not required; 'evidence of independent creation' is in a different passage of S36; narrowed |
@@ -656,11 +579,6 @@ streak-ending commits: "2026-11-10T23:00:07Z de9add28 SUCCESS gate=GREEN | Merge
 | C351 | SUPPORTED | quote present across a YAML comment line break ('never\n# fails'); script reports NOT FOUND for that reason |
 | C352 | SUPPORTED | music-intel-mcp has .github/workflows/gitleaks.yml; not in required contexts |
 | C353 | PARTIAL | S57 confirms actions-only, monthly, no cooldown; '3-day default applies' comes from S61, not S57; dropped. Quote present across a YAML comment line break |
-| C354 | SUPPORTED |  |
-| C355 | SUPPORTED |  |
-| C356 | SUPPORTED |  |
-| C357 | SUPPORTED |  |
-| C358 | SUPPORTED |  |
 | C330 | SUPPORTED |  |
 | C331 | SUPPORTED |  |
 | C332 | SUPPORTED |  |
@@ -707,17 +625,16 @@ streak-ending commits: "2026-11-10T23:00:07Z de9add28 SUCCESS gate=GREEN | Merge
 | C428 | PARTIAL | comment says collect all failures; nothing about retries; 'not to retry' dropped |
 | C429 | SUPPORTED |  |
 | C430 | PARTIAL | L4-M9 gives the title count only; 'handled as issues with a fix' not shown; narrowed |
-| C431 | SUPPORTED | redrobot figures (12%, 23/153) checked against the PR #2237 branch report |
-| C432 | SUPPORTED | redrobot median ~0.8 h checked against the PR #2237 branch report |
-| C433 | PARTIAL | follows C419's narrowing: 'merge skew' dropped, 'deterministic (6 of 9)' kept; redrobot 16 of 23 matches PR #2237 |
-| C434 | SUPPORTED | redrobot 46 of 200 matches PR #2237; push-event checks in L4-M6 |
+| C432 | SUPPORTED |  |
+| C433 | PARTIAL | follows C419's narrowing: 'merge skew' dropped, 'deterministic (6 of 9)' kept |
+| C434 | SUPPORTED | push-event checks in L4-M6 |
 
 Label verdict: open — every sub-question has a gap that could move its answer: Q4's red share rests on three windows of 6–75 h whose gate-red time ranges from 3% to 42%, and its cause mix on 9 logs; Q2's absence findings rest on unrecorded searches; Q3's 'nothing blocks a merge' cannot exclude an org rule hidden from a non-member.
 
-Quote check storytold-oracles-cleanroom-supply-chain-main-health-2026-11-18.md: 141 quoted claim(s): 113 found, 4 NOT FOUND, 24 unfetchable, 0 no source — the 4 NOT FOUND are verified by hand (C351, C353: the quote breaks across a YAML `#` comment line; C415, C418: verbatim in the PR/issue body via gh api, absent from the rendered page the script reads); the 24 unfetchable are private redrobot files and one storytold raw URL, all read via gh api.
+Quote check storytold-oracles-cleanroom-supply-chain-main-health-2026-11-18.md: 141 quoted claim(s): 113 found, 4 NOT FOUND, 24 unfetchable, 0 no source — the 4 NOT FOUND are verified by hand (C351, C353: the quote breaks across a YAML `#` comment line; C415, C418: verbatim in the PR/issue body via gh api, absent from the rendered page the script reads); the 24 unfetchable are files in a private repo and one storytold raw URL, all read via gh api.
 
 ## Disposition
 
 | Recommendation | State | Where |
 |---|---|---|
-| treat robot days as corpus capture — same-day commit of verbatim wire-logs and traces, a raise-only floor over hardware-trace passes, a known-bad list with reasons, and a progression set for traces the mock cannot match yet | deferred | unfiled: a redrobot process change; the user is still collecting input for the deferred /grill on redrobot's CI rules (2026-11-18), and it goes there before any issue |
+| treat each session with a physical system as corpus capture — same-day commit of raw logs, a raise-only floor over passing recordings, a known-bad list with reasons, and a progression set for recordings the simulator cannot match yet | deferred | unfiled |

@@ -122,7 +122,7 @@ The real causal story Maio nails (May 6, 2026): "*A coding agent that reads befo
 
 ### Replit Agent, v0, Lovable, Bolt
 
-- Frontend-only / web-app generation. Not relevant for your jarvis+redrobot work.
+- Frontend-only / web-app generation. Not relevant for your work.
 
 ### GitHub Copilot Workspace
 
@@ -160,12 +160,12 @@ The token-cost gap is large enough to matter: one measured task burned **6.23M C
 
 ## What this user should consider given his context
 
-**Your stack is the high-friction case.** 40+ global skills, custom Python MCP memory server (`mcp-memory/server.py` shared with redrobot), three-way doc split (CLAUDE.md / SOUL.md / CONTEXT.md) loaded via SessionStart hook in `scripts/session-context.py`, Telegram bot bridge, sandcastle worktrees, autonomous loops, hook lattice (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop). The Blake Crosley migration guide is written by someone with 744 entries / 84 hooks / 48 skills / 19 agents — and even *they* call wholesale migration the wrong move. Codex has fewer hook lifecycle events and weaker ordering guarantees; you'd lose your SessionStart auto-loader pattern and have to rebuild memory recall around Codex's session model.
+**Your stack is the high-friction case.** 40+ global skills, custom Python MCP memory server (`mcp-memory/server.py`), three-way doc split (CLAUDE.md / SOUL.md / CONTEXT.md) loaded via SessionStart hook in `scripts/session-context.py`, Telegram bot bridge, sandcastle worktrees, autonomous loops, hook lattice (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop). The Blake Crosley migration guide is written by someone with 744 entries / 84 hooks / 48 skills / 19 agents — and even *they* call wholesale migration the wrong move. Codex has fewer hook lifecycle events and weaker ordering guarantees; you'd lose your SessionStart auto-loader pattern and have to rebuild memory recall around Codex's session model.
 
 **Three concrete reasons to stay:**
 
 1. **The Anthropic incident is resolved and over.** Apr 20 (v2.1.116) fixed all three bugs. Rate limits doubled in May. Anthropic publicly committed to gradual rollouts + soak periods for intelligence-affecting changes. Defecting now is reacting to a closed event.
-2. **Your work mix favors Opus 4.7's strengths**: ambiguous design (your `/grill`, `/reason` skills exist *because* you value depth-first reasoning), multi-file MCP server changes, cross-project (jarvis + redrobot) refactors needing 1M context, safety-critical sandcastle orchestration. Codex's 25% blind-review win rate confirms it's the wrong tool for "is this architecturally sound" decisions.
+2. **Your work mix favors Opus 4.7's strengths**: ambiguous design (your `/grill`, `/reason` skills exist *because* you value depth-first reasoning), multi-file MCP server changes, cross-project refactors needing 1M context, safety-critical sandcastle orchestration. Codex's 25% blind-review win rate confirms it's the wrong tool for "is this architecturally sound" decisions.
 3. **Your ~year of investment is partially unportable.** Skills like `/implement`, `/grill`, `/delegate` lean on Claude Code's specific hook ordering and the `record_decision` MCP contract. Porting requires rewriting, not copying.
 
 **One concrete reason to add Codex as side-channel** (don't replace, augment):

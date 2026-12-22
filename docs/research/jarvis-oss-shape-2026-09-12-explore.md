@@ -77,7 +77,7 @@ Recommendation: **retire the squashed template mirror and ship a docs + examples
 - **Installer/CLI (`npx jarvis-setup`)** — rejected for now: schema drift against Claude Code's hooks format broke code-review-graph's generator; the file list ends up inside the installer (citypaul). Better when: the number of adopters grows beyond a handful and the harness matrix stabilises.
 - **Heavy multi-mode wizard emitting JSON config** — rejected: compound-engineering replaced theirs with a ~60-line, one-file version and called the original over-engineered.
 - **Ship skills only via `npx skills add Osasuwu/jarvis`, no docs repo** — partially adopted: this is the right distribution primitive for the *skills* (vercel-labs/skills), but it does not carry the persona, gate config, or the "what does not port" explanations, so a docs repo is still needed.
-- **Full `.agents/skills/` multi-harness layout in the main repo** — deferred: 70.6 % of repos target one tool; "Start with Claude Code only" (forge) is the common risk mitigation; revisit if an OpenCode/Antigravity contributor actually appears on redrobot.
+- **Full `.agents/skills/` multi-harness layout in the main repo** — deferred: 70.6 % of repos target one tool; "Start with Claude Code only" (forge) is the common risk mitigation; revisit if an OpenCode/Antigravity contributor actually appears.
 
 ## Sources
 
@@ -169,5 +169,5 @@ Convergent, multi-channel evidence on the harness-portability facts (A, C) and o
 6. **Hedge the Q D gap in the skill itself:** every generated line carries the answer it derived from as a comment, and the skill's one runnable check diffs the output of two contrasting answer sets — if they collide, the interview is decorative. Carrier: code gate (the skill's test).
 7. **Onboarding docs lead with the three things newcomers actually trip on:** global skills path (`~/.claude/skills`), the permission system, and the settings-file precedence — not installation (HN 45619537, Avila, raplsworks).
 8. **Adopt the `CLAUDE.md` = `@AGENTS.md` + "on `/init` edit AGENTS.md, not this file" idiom in the examples** (laravel-love), which this repo already follows; document it as the migration path for OpenCode users whose `AGENTS.md` habits carry over unchanged.
-9. **Distribute skills via `npx skills add Osasuwu/jarvis` rather than clone instructions**; the docs repo explains, the skills repo installs (vercel-labs/skills). Keep the main repo Claude-Code-first; add `.agents/skills/` mirroring only when a non-CC contributor appears on redrobot (forge: "Start with Claude Code only").
+9. **Distribute skills via `npx skills add Osasuwu/jarvis` rather than clone instructions**; the docs repo explains, the skills repo installs (vercel-labs/skills). Keep the main repo Claude-Code-first; add `.agents/skills/` mirroring only when a non-CC contributor appears (forge: "Start with Claude Code only").
 10. **Write a dated `docs/handoff`-style note for anyone who cloned the old mirror** — the repo, not the retirement PR's chat, is what the next agent will read (arXiv:2607.14390; specweave/wscanplus). Carrier: pull-only reference; one-off, not a standing rule.

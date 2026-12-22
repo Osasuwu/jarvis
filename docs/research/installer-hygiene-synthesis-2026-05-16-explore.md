@@ -36,7 +36,7 @@ Each tracker is one violation of that promise:
 
 Stated as one design rule the installer is missing: **the installer must (a) auto-trigger on manifest change, (b) be bidirectional, and (c) be idempotent against its own outputs.** Today it satisfies (b) in plan-time semantics (orphan loop exists) but fails (a) entirely and (c) for the quarantine label.
 
-Behavioral implication: even with a perfect manifest and a perfect device, the live skill set on that device drifts from the manifest **between** human-triggered `-Apply` calls. The drift is silent (no banner, no test failure, no CI signal) and per-device (Main PC may be in sync while laptop is two manifest-revisions behind).
+Behavioral implication: even with a perfect manifest and a perfect device, the live skill set on that device drifts from the manifest **between** human-triggered `-Apply` calls. The drift is silent (no banner, no test failure, no CI signal) and per-device (device A may be in sync while laptop is two manifest-revisions behind).
 
 ## §3 — The installer's correctness model — what `-Apply` is supposed to guarantee
 
@@ -98,7 +98,7 @@ Each tracker proposed mitigations independently. Cross-tabulating to find levera
 
 ### L1 — Today, 15 min, no chain action (owner only)
 
-1. Run `install.ps1 -Apply` on Main PC. Resolves #655 (TODAY) and #656 (TODAY) for this device. **Caveat: re-orphans `dnd.bak.orphan` to `dnd.bak.orphan.bak.orphan-<ts>`** until C lands. Owner judgment whether to live with that for 24h or pause `-Apply` until C ships.
+1. Run `install.ps1 -Apply` on device A. Resolves #655 (TODAY) and #656 (TODAY) for this device. **Caveat: re-orphans `dnd.bak.orphan` to `dnd.bak.orphan.bak.orphan-<ts>`** until C lands. Owner judgment whether to live with that for 24h or pause `-Apply` until C ships.
 
 ### L2 — One PR, ~1h (idempotence fix for #659)
 

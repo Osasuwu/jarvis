@@ -3,7 +3,7 @@ topic: storytold-human-role-work-selection-shared-code-economics
 tags: area:process, research
 source_provenance: /research invocation in session b065a837 — sixth run on the storytold ecosystem, after docs/research/artcraft-ecosystem-autocraft-2026-11-18.md and PRs #2235–#2239
 status: open
-audit: 2026-11-19 — 211 claims: 170 SUPPORTED, 41 PARTIAL, 0 UNSUPPORTED, 0 UNCHECKABLE
+audit: 2026-11-19 — 211 claims: 170 SUPPORTED, 41 PARTIAL, 0 UNSUPPORTED, 0 UNCHECKABLE — counts are those of the full report; claims resting on a private repo are withheld here
 ---
 
 ## Question
@@ -15,10 +15,10 @@ The user, verbatim:
 Asked which direction, the user chose all four offered:
 - "Human role, escalation" — what storytold maintainers actually do each day, how decisions reach a person (RFCs, owner statements, "not a maintainer decision"), and how much of the work is the human's;
 - "What to build" — how agents pick work: parity scorecards against a reference app, roadmaps, menu catalogs as the spec; how "done" is defined for a feature, and how UI is checked visually;
-- "Shared code, 20 apps" — craft-libs and craft-common, RFC-0040 "shared libraries first": how common code is factored out and versioned across repos, compared with our jarvis-private, skills and three repos;
+- "Shared code, 20 apps" — craft-libs and craft-common, RFC-0040 "shared libraries first": how common code is factored out and versioned across repos, compared with our jarvis-private, skills and repos;
 - "Fleet economics" — which models run which stages, what an agent PR costs, limits and budgets, and how spend is held down at their volume, compared with our code-gate, /implement and the shadow review in #2233.
 
-Four directions fit one run. The /grill on redrobot's CI rules stays deferred and is not part of this run. Earlier runs this report builds on, as leads only: `docs/research/artcraft-ecosystem-autocraft-2026-11-18.md`, and PRs #2235 (project side), #2236 (reliability, roadmaps), #2237–#2239 (CI baseline, contribution at scale, oracles and supply chain). #2236's roadmap question overlaps Q2; this run takes how a feature is chosen and judged done, not roadmap form.
+Four directions fit one run. The /grill on our CI rules stays deferred and is not part of this run. Earlier runs this report builds on, as leads only: `docs/research/artcraft-ecosystem-autocraft-2026-11-18.md`, and PRs #2235 (project side), #2236 (reliability, roadmaps), #2237–#2239 (CI baseline, contribution at scale, oracles and supply chain). #2236's roadmap question overlaps Q2; this run takes how a feature is chosen and judged done, not roadmap form.
 
 Sub-questions:
 - Q1 — the human role at storytold: what maintainers do, how decisions and escalations reach a person, and what share of the work is human; compared with our orchestrator and owner-escalation model;
@@ -42,7 +42,7 @@ Nothing on visual UI checks or on work selection is recommended: neither has an 
 - **Decisions on direction.** RFCs merge on a maintainer's approval other than the author's, and owners can overrule [C101], [C103], [C104]. In practice one login merged 17 of 30 craft-contrib PRs and gave 21 of the 30 approvals [C107], [C108].
 - **A decision inbox.** Where AutoCraft runs, models read, review, fix up and merge in-rule PRs. A person answers six kinds of question: scope, merge outside the rule, close, duplicate, reference behaviour, and label disagreements [C109], [C111]. Operators' answers count, and so do write-access maintainers' where an operator has switched that on; other maintainers and contributors' own agents (through an MCP server) give display-only feedback [C112], [C114], [C115]. An unanswered question blocks only its own item [C113].
 
-AutoCraft's no-ask merge class is narrow and set by content: a take verdict, size S or M, bugfix or infra, a whitelisted author, green CI, and no README, CI or agent-instruction files [C117], [C118]. Ours is set by risk tier [C144], [C149], [C159].
+AutoCraft's no-ask merge class is narrow and set by content: a take verdict, size S or M, bugfix or infra, a whitelisted author, green CI, and no README, CI or agent-instruction files [C117], [C118]. Ours is set by risk tier [C144], [C159].
 
 AutoCraft runs on few apps. Its note appears on 347 of 460 designcraft PRs but 3 of 1,973 photocraft PRs [C136], [C138]. photocraft's and wordcraft's merges are all by personal logins, with CodeRabbit writing about half the reviews [C133], [C135]. Login share overstates human work, though: a human-login comment reads like agent output, and batch PRs go out under personal logins, not a bot [C139], [C140], [C141], [C161].
 
@@ -56,7 +56,7 @@ storytold spreads judgement across several maintainers and roles, while ours put
 - **"Done" in the rules.** For a PhotoCraft tool, done means a command, a UI and tests [C224]. Craft Anything's PR template splits Verified from Not verified [C232], and FilmCraft's done includes a reviewed screenshot [C233].
 - **Visual checks.** These are self-review of a rendered PNG plus screenshots in the PR body; 5 of 70 merged PRs carried one [C234], [C235], [C236]. PhotoCraft commits no golden images, though craft-libs has golden screen tests [C237], [C238]. A UI framework port produced an epic of 60 regression issues, at least one found afterwards by side-by-side comparison with the previous release [C239], [C240], [C241], [C242].
 
-Ours: in jarvis, work comes from people and session findings through `/file-issue` and `/to-tickets` with outcome-only acceptance criteria. `/triage` shows what needs attention and leaves the pick to the maintainer, and nothing external generates work [C243], [C244], [C247], [C249]. Our PR template ties each criterion to a red test, command output or reading [C250]. No visual-check rule exists for product UI; redrobot's frontend has no screenshot tests and 3 of 98 merged PRs carried an image [C251], [C252].
+Ours: in jarvis, work comes from people and session findings through `/file-issue` and `/to-tickets` with outcome-only acceptance criteria. `/triage` shows what needs attention and leaves the pick to the maintainer, and nothing external generates work [C243], [C244], [C247], [C249]. Our PR template ties each criterion to a red test, command output or reading [C250]. No visual-check rule exists for product UI, and 0 of 90 recent jarvis merged PRs carried an image [C252].
 
 **Shared code across ~20 apps (Q3).** storytold shares three things three ways [C360].
 - **Code.** It is one Rust workspace of about 115 crates in craft-libs, taken as git dependencies pinned to a commit. There are no tags, releases or crates.io publishing, and every crate is version 0.1.0 [C301], [C302], [C303], [C304], [C305]. All 401 dependency entries across 20 repos pin by `rev` [C310].
@@ -129,7 +129,6 @@ Ours: code-gate runs on a subscription token with no `--model` or `--max-turns`.
 - **C146** [quoted] /orchestrate batches questions into one packet and asks only for the Owed list — "Questions are only for the items *Owed to the user* lists, and they go in the packet." — [S9], invariant 8
 - **C147** [quoted] Owed to the user includes HIGH/CRITICAL holds, design forks, irreversible actions, admin-merges — "**HIGH or CRITICAL holds:** approving the head SHA, or releasing `waiting-human-review`." — [S9], Owed to the user
 - **C148** [quoted] jarvis risk-tier holds a HIGH+ PR only when its author lacks the releasing role (admin, not a bot) — "a HIGH+ PR whose author lacks the releasing role (admin, not a `Bot` account, not the lane's bot login) stays red until a holder of that role approves the head SHA" — [S10], Merge rules
-- **C149** [quoted] redrobot: agent merges LOW/MEDIUM with green verdict and checks; a person merges HIGH/CRITICAL, held, or denylisted paths — "An agent merges a PR itself when its `Risk:` line says LOW or MEDIUM, `code-review/verdict` is green for the head SHA and every check is green. A person merges when risk is HIGH or CRITICAL" — [S11], Merge denylist
 - **C150** [quoted] Our stated direction: UP axis, orchestrator layers free the owner's altitude — "UP (orchestrator layers free the owner's altitude)" — [S12], line 12
 - **C151** [quoted] The Tier 0/1/2 action-gate model was a Q2 design: Tier 0 executes, Tier 1 queues — "gate() that executes Tier 0, queues Tier 1" — [S13], line 274
 - **C152** [measured] No code implements the Tier 0/1/2 gate in jarvis today; matches are only in test fixtures — Own measurements, L1-M12
@@ -139,7 +138,7 @@ Ours: code-gate runs on a subscription token with no `--model` or `--max-turns`.
 - **C156** [measured] Of 41 jarvis PRs merged 10-20..11-18, 22 declare Risk HIGH, 7 MEDIUM, 12 LOW; 18 carried waiting-human-review, labelled and released by the same login — Own measurements, L1-M15
 - **C157** [quoted] The user wants reliability, not strictness, and is weighing advisory CI with autonomous merge and a breaker — "я не хочу строгость, от строгости я как раз хочу уйти. Я хочу reliability." — [S15], body
 - **C158** [inference] Ours concentrates every human decision on one principal via a packet; storytold spreads it across several maintainers and a role-gated inbox — from [C143], [C145], [C146], [C154]
-- **C159** [inference] Our auto-merge class is by risk tier (LOW/MEDIUM); AutoCraft's is content-based (take, S/M, bugfix/infra, whitelisted author, no README/CI/agent files, no owner-statement conflict) — from [C117], [C118], [C149], [C144]
+- **C159** [inference] Our auto-merge class is by risk tier (LOW/MEDIUM); AutoCraft's is content-based (take, S/M, bugfix/infra, whitelisted author, no README/CI/agent files, no owner-statement conflict) — from [C117], [C118], [C144]
 - **C160** [inference] On jarvis, 22 of 41 recent PRs declared HIGH and 18 carried a waiting-human-review hold, placed and released under the user's login (by the user or an agent is not shown); in AutoCraft's design an unanswered question stalls only its item — from [C150], [C156], [C113]
 - **C161** [inference] Login-based human share cannot be measured in either org: agents act under human tokens in both — from [C140], [C139], [C155], [C156]
 - **C162** [inference] Under our admin login, risk-tier's role check is passed by authorship, so HIGH holds in jarvis rest on the label convention, not on the role gate — from [C148], [C155], [C156], [C163]
@@ -192,9 +191,8 @@ Ours: code-gate runs on a subscription token with no `--model` or `--max-turns`.
 - **C246** [quoted] Our jarvis task form still offers a stale phase list and generic default acceptance criteria — "- \"P1 OpenClaw Migration + PM Skills\"" — [S34], phase dropdown (d5c93cd7)
 - **C247** [measured] jarvis issue rate and form: 21 issues created 2026-11-01..18 (vs 3,083 in PhotoCraft); all 43 most recent by Osasuwu; 41 of them have an "Acceptance criteria" heading — Own measurements, L2-M11
 - **C248** [quoted] Our /implement starts with an already-done audit of each acceptance criterion — "**Already-done audit first.** Grep each acceptance criterion's symbols and read the hits." — [S35], line 94
-- **C249** [inference] jarvis has no measured external spec (reference app, catalog, scorecard) that generates work; its work comes from humans and session findings via /file-issue and /to-tickets, each with its own AC; redrobot's work source was not measured — from [C243], [C244], [C247], [C251]
+- **C249** [inference] jarvis has no measured external spec (reference app, catalog, scorecard) that generates work; its work comes from humans and session findings via /file-issue and /to-tickets, each with its own AC — from [C243], [C244], [C247]
 - **C250** [quoted] Our PR template ties each acceptance criterion to a test that goes red, a command output, or reading — "Each acceptance criterion: the test that goes red for it, a command's output, or\n    (one-off static facts only) reading." — [S36], ## Testing comment
-- **C251** [measured] redrobot has a frontend (77 files under frontend/src) but no UI snapshot or screenshot test in the tree; its golden tests are for leveling and a sandbox replay; its PR template asks for before/after screenshots in a comment; 3 of 98 recent merged PRs carry an image-like token — Own measurements, L2-M12
 - **C252** [measured] jarvis-private skills and references contain no visual-check rule for UI work; the only visual rule is the user-level CLAUDE.md line on subagent-rendered widgets; 0 of 90 recent jarvis merged PRs carry an image — Own measurements, L2-M11, L2-M13
 - **C253** [quoted] The user-level rule for visual work is self-check of the rendered result by a subagent — "Visual work (widgets, Figma, Mermaid) runs in a subagent that keeps its source in a file and checks the rendered result, dark mode included" — [S37], Session habits
 ### Q3 — How shared code is factored and versioned across ~20 apps, against our plugin, rules and copied files — answered with a gap
@@ -248,7 +246,6 @@ Ours: code-gate runs on a subscription token with no `--model` or `--max-turns`.
 - **C350** [measured] The ported code_gate_verdict.py has drifted: last changed in music-intel-mcp 2026-10-16, while jarvis's copy took at least six later commits (e.g. #2085 red-check fix, the daily sweep: 8 mentions of sweep vs 0) — Own measurements, L3-M10
 - **C351** [quoted] One shared Python helper is kept byte-identical, with lint exemptions to preserve that — "Kept byte-identical to Osasuwu/jarvis's copy (jarvis#1981 AC4), whose lint does not select SIM." — [S55], tool.ruff per-file-ignores
 - **C352** [measured] No Python package is shared: music-intel-mcp's pyproject has no jarvis dependency; sharing is by copy — Own measurements, L3-M12
-- **C353** [measured] redrobot's 17 workflows neither call nor cite jarvis workflows on its default branch — Own measurements, L3-M11
 - **C360** [inference] storytold shares three things three ways: format/codec code as a library pinned by commit, rules as generated stamped copies with a CI integrity check, CI as reusable workflows at @main — from [C302], [C310], [C332], [C334], [C336]
 - **C361** [inference] The rev-pin model costs storytold fragmentation (up to 18 revs per repo, duplicate crates in lockfiles) and bump PRs that list behaviour changes per consumer and absorb breaking changes; no semver or release signals compatibility — from [C303], [C304], [C311], [C312], [C315], [C316], [C318]
 - **C362** [inference] RFC-0040 is a rule against new duplication; the existing duplication is a separate, still-open migration (RFC-0036) with test-porting as the gate — from [C321], [C323], [C326], [C329]
@@ -292,9 +289,9 @@ Ours: code-gate runs on a subscription token with no `--model` or `--max-turns`.
 - **C437** [quoted] claude -p and Agent SDK usage still draw from subscription limits — "For now, nothing has changed: Claude Agent SDK, claude -p, and third-party app usage still draw from your subscription limits." — [S65], banner
 - **C438** [quoted] Max/Ultra/Team monthly API credits do not cover Claude Code — "| **Doesn’t cover** | Claude Code, extra usage in the Claude apps                               |" — [S66], summary table
 - **C439** [inference] Opus 5.5 costs 2x Sonnet 5.5 per token at list price, so the ~6x gap in #2233 ($0.80 vs $0.13) implies roughly 3x the tokens; which of turns, effort or format drives it is not shown, and it rests on two PRs — from [C435], [C436], [C447]
-- **C440** [measured] code-gate (Code Review workflow) in jarvis, redrobot and music-intel-mcp authenticates with a subscription OAuth token and sets neither --model nor --max-turns — Own measurements, L4-M4
+- **C440** [measured] code-gate (Code Review workflow) in jarvis and music-intel-mcp authenticates with a subscription OAuth token and sets neither --model nor --max-turns — Own measurements, L4-M4
 - **C441** [measured] One reviewed jarvis code-gate run (PR #2234) ran claude-sonnet-5-5, 5 turns, CLI-reported $0.074 — Own measurements, L4-M5
-- **C442** [measured] 7-day Code Review run counts from 2026-11-12: jarvis 76 runs (53 success, 19 skipped, 4 cancelled) over 28 head branches; music-intel-mcp 21 over 8; redrobot at least 300 (list limit hit) over 54 branches — Own measurements, L4-M6
+- **C442** [measured] 7-day Code Review run counts from 2026-11-12: jarvis 76 runs (53 success, 19 skipped, 4 cancelled) over 28 head branches; music-intel-mcp 21 over 8 — Own measurements, L4-M6
 - **C443** [measured] code-gate skips the model for drafts, cosmetic-only diffs, incomplete file lists and untrusted authors; 5 of the 6 newest successful jarvis runs were cosmetic skips — Own measurements, L4-M7
 - **C444** [quoted] code-gate cancels an in-progress review when a new push arrives for the same PR — "cancel-in-progress: true" — [S67], concurrency, line 50
 - **C445** [measured] Our model routing: plan-review planner floor claude-opus-5, critics claude-sonnet-5; /orchestrate gives workers a Sonnet id only for mechanical work and otherwise inherits the PM's model; HIGH diffs get a fresh opus review; the AFK lane caller pins claude-sonnet-5-5; the coding agent frontmatter pins claude-haiku-4-5 — Own measurements, L4-M8
@@ -303,7 +300,7 @@ Ours: code-gate runs on a subscription token with no `--model` or `--max-turns`.
 - **C448** [quoted] A May 2026 draft research doc (jarvis) says Claude Code under Max costs ~$0 at the margin and only rate limits bind — "For a Claude Max subscriber, **the token cost of Claude Code itself is effectively $0 at the margin**" — [S70], TL;DR (status: draft)
 - **C449** [quoted] Our AFK-lane retrospective recorded CLI costs up to $10.88 for a run that hit the 100-turn cap — "run 35710992984 (oss):     \"num_turns\": 101  \"total_cost_usd\": 10.8767  \"Reached maximum number of turns (100)\"" — [S71], line 359
 - **C450** [inference] Both sides run on subscription logins, so the binding budget is plan rate-limit headroom, not dollars; storytold manages it with several accounts, usage polling and a priority queue, we only skip cosmetic PRs and cancel superseded runs — from [C423], [C424], [C437], [C440], [C443], [C444], [C448]
-- **C451** [inference] Our review volume is jarvis ~11 Code Review runs a day and redrobot at least ~43, of unknown reviewed share; nothing caps review calls per PR, so on #2233's two-PR comparison an AutoCraft-style Opus review would cost ~6x per reviewed run — from [C442], [C443], [C444], [C447]
+- **C451** [inference] Our review volume in jarvis is ~11 Code Review runs a day, of unknown reviewed share; nothing caps review calls per PR, so on #2233's two-PR comparison an AutoCraft-style Opus review would cost ~6x per reviewed run — from [C442], [C443], [C444], [C447]
 - **C452** [inference] storytold controls that fit us: per-PR review cap and interval, explicit model and effort per stage (code-gate inherits the default), per-run cost recorded by stage, usage-headroom pausing; outside-author budget and surge breaker matter little with one or two authors — from [C405], [C413], [C414], [C415], [C421], [C423], [C440], [C441]
 
 ## Disconfirming evidence
@@ -323,14 +320,14 @@ Ours: code-gate runs on a subscription token with no `--model` or `--max-turns`.
 - [C236] PR screenshots as evidence — query: L2-M4, L2-M5 → 5/70 and 141/1,052; a ceiling, not a rate among UI PRs (gap).
 - [C221] claiming solves duplicates — no post-RFC duplicate count found (gap).
 - [C249] ours has no external spec generating work — query: skills grep → frontier is label-driven (C243); nothing found against.
-- [C252] ours has no visual check rule — query: L2-M13, L2-M12 → only the golden-run oracle; nothing found against.
+- [C252] ours has no visual check rule — query: L2-M13 → only the golden-run oracle; nothing found against.
 - Claim C302/C310 (rev pins only): searched every fetched manifest for craft-libs lines without `rev =` and for `branch = "main"` → 27 hits, all comments; 0 branch pins. Searched crates.io for published crates → storytold publishes none (L3-M2).
 - Claim C311/C361 (fragmentation is a cost): looked for the opposite, repos on one rev → photocraft, wordcraft, lightcraft, materialcraft hold one; consolidation PRs (filmcraft#4917, anicraft#390) are recent, so fragmentation is fixed in places but recurring.
 - Claim C318 (bumps by hand, not bot): query `org:storytold is:pr author:app/dependabot craft-libs` → 10 hits; the one read (deckcraft#2077) does not touch craft-libs. Gap: the other 9 were not read.
 - Claim C326/C362 (duplication still present): RFC-0036 is an open PR dated 2026-11-15 with a table "as of 2026-11-14"; no merged migration found. Not checked: whether any listed copy was removed since.
 - Claim C335 (rule 16 not in copies): expected lag, RFC merged 2 days ago; the check only warns on an older copy (C334). Not evidence of breakage.
 - Claim C350 (our port drift): checked remote history, not only the 6-behind local clone → still no commit after 2026-10-16. Not checked: whether any drifted fix matters for music-intel-mcp's traffic.
-- Claim C352 (no shared package): grep of music-intel-mcp pyproject for jarvis/git+ → none. redrobot pyproject not read.
+- Claim C352 (no shared package): grep of music-intel-mcp pyproject for jarvis/git+ → none.
 - [C405]/[C406] model map — read the prompt definitions directly rather than the README; the README stage table agrees (Duplicates "Jev, Haiku, Opus, Sonnet"); defaults could be overridden on the Pipeline page for decide.prepare only (C404 "first is the default"). Nothing against.
 - [C427] limits not dollars — grep for "cap_usd|spend cap|cost" in pipeline.md and schema.sql: a dollar cap exists only on security scans (C419); token_usage records cost without a cap. Nothing found against.
 - [C423]/[C426] subscription accounts — query "Claude Max subscription automated pipeline claude -p headless allowed usage policy" found reports of a June 2026 move of claude -p to a separate credit pool; the official support page says that change is paused (C437). Supports, with the caveat that the rule changed once and may change again.
@@ -355,7 +352,7 @@ Declared overruns:
 - Q3: about 70 GitHub API calls against about 60 (40 tree reads for the pin census), and more than three full reads.
 - Q4: page reads past three, because AutoCraft's facts span five files; read by section.
 
-No fetched page addressed instructions to the agents. redrobot content was read through `gh api` and kept local; only counts, template headings and one denylist sentence enter this report. No search-and-scrape connector was used.
+No fetched page addressed instructions to the agents. No search-and-scrape connector was used.
 
 ## Own measurements
 
@@ -461,10 +458,6 @@ photocraft ui-egui dev-deps: "egui_kittest = { workspace = true, features = [\"w
 
 measure_prs_issues.py Osasuwu/jarvis: "merged=90 merged_with_image_in_body=0"; "issue authors (login,type): Osasuwu/User=43"; "top issue body headings: acceptance criteria=41; parent=35; ..."; search_counts: "21  repo:Osasuwu/jarvis is:issue created:2026-11-01..2026-11-18".
 
-### L2-M12
-
-redrobot (private, read locally): tree grep `\.(tsx|jsx|vue|html|qml|ui)$` → 78 (77 under frontend/src); golden/snapshot test paths are leveling and sandbox replays only, none for UI; PR template: "<!-- SCREENSHOTS: If UI changed, add before/after screenshots below -->"; measure_prs_issues.py: "merged=98 merged_with_image_in_body=3".
-
 ### L2-M13
 
 Grep -i `screenshot|visual check|visually|golden|snapshot test` over jarvis-private skills/ and reference/ *.md → only to-tickets/SKILL.md:79,81 (golden run oracle); jarvis AGENTS.md → 0.
@@ -514,10 +507,6 @@ cmp_ours.py (music-intel-mcp local 9a51df8, 6 behind origin): workflows code-gat
 
 `gh api repos/Osasuwu/music-intel-mcp/commits?path=.github/scripts/code_gate_verdict.py` → `72d215e 2026-10-16`, `55edd84 2026-10-08`. jarvis `git log` same path → 0a2bb7c3 11-04, 4d79e197 11-04, b7d63baa 10-27, a30b6a20 10-17 (#2085), plus 10-16 commits; `grep -c sweep` jarvis 8, music-intel 0.
 
-### L3-M11
-
-gh3.py: `repos/SergazyNarynov/redrobot/contents/.github/workflows` → 17 files; `uses: Osasuwu/` matches 0; jarvis-port mentions 0. Content not recorded.
-
 ### L3-M12
 
 `grep -i "jarvis\|git+" music-intel-mcp/pyproject.toml` → only the description line and the byte-identical comment.
@@ -537,7 +526,7 @@ HN Algolia `photocraft` (top 50 of 665), `autocraft storytold` (38), author_eche
 
 ### L4-M4
 
-grep of code-review.yml: jarvis line 156 "claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}", no `--model`/`--max-turns`; redrobot (gh api contents) lines 127, 236 same token, no model; music-intel-mcp lines 146, 269 same, no model.
+grep of code-review.yml: jarvis line 156 "claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}", no `--model`/`--max-turns`; music-intel-mcp lines 146, 269 same, no model.
 
 ### L4-M5
 
@@ -545,7 +534,7 @@ grep of code-review.yml: jarvis line 156 "claude_code_oauth_token: ${{ secrets.C
 
 ### L4-M6
 
-`gh run list --workflow code-review.yml --created ">=2026-11-12" --limit 300` → "Osasuwu/jarvis runs>= 2026-11-12 76 {'success': 53, 'skipped': 19, 'cancelled': 4} distinct head branches 28" / "Osasuwu/music-intel-mcp ... 21 {'success': 15, 'skipped': 3, 'cancelled': 3} ... 8" / "SergazyNarynov/redrobot ... 300 {'success': 249, 'cancelled': 4, 'skipped': 47} ... 54".
+`gh run list --workflow code-review.yml --created ">=2026-11-12" --limit 300` → "Osasuwu/jarvis runs>= 2026-11-12 76 {'success': 53, 'skipped': 19, 'cancelled': 4} distinct head branches 28" / "Osasuwu/music-intel-mcp ... 21 {'success': 15, 'skipped': 3, 'cancelled': 3} ... 8".
 
 ### L4-M7
 
@@ -565,7 +554,7 @@ jarvis `config/plan_review.yaml` → "planner: \"claude-opus-5\"" / "critic: \"c
 - Q2 — whether davidmann4's "Done when" issues are written by an agent, and whether duplicate work fell after RFC-0003.
 - Q3 — whether the fixes music-intel-mcp's `code_gate_verdict.py` missed matter for its traffic; a diff of the two copies against its recent runs would settle it.
 - Q3 — the other 9 Dependabot hits and the merged/open split of the 49 pin PRs.
-- Q4 — storytold's production limit values; our subscription tier and seat count; what share of redrobot's 300+ weekly Code Review runs actually ran the model.
+- Q4 — storytold's production limit values.
 - Q4 — whether #2233's ~6x cost gap holds beyond two PRs, and how much of it is turns, effort and format rather than model.
 - Q2 — whether an org-level template (storytold/.github) defines the "Done when" issue form; reading that repo's ISSUE_TEMPLATE would settle it.
 - Q3 — craft-libs `main` README announces a coordinated v0.1.0 release taken by `tag`, yet the repo has no tags or releases; whether tag pins are replacing rev pins would change the versioning answer. Re-reading tags, releases and app manifests after that release would settle it.
@@ -585,7 +574,6 @@ jarvis `config/plan_review.yaml` → "planner: \"claude-opus-5\"" / "critic: \"c
 - [S8] https://github.com/Osasuwu/jarvis-private/blob/main/reference/merge-gates.md — passage
 - [S9] https://github.com/Osasuwu/jarvis-private/blob/main/skills/orchestrate/SKILL.md — passage
 - [S10] https://github.com/Osasuwu/jarvis/blob/main/AGENTS.md — passage
-- [S11] https://github.com/SergazyNarynov/redrobot/blob/main/AGENTS.md — passage
 - [S12] https://github.com/Osasuwu/jarvis-private/blob/main/memory/osasuwu/jarvis/MEMORY.md — passage
 - [S13] https://github.com/Osasuwu/jarvis/blob/main/docs/decisions/2026-Q2.md — passage
 - [S14] https://github.com/Osasuwu/jarvis/blob/main/CONTEXT.md — passage
@@ -692,7 +680,6 @@ jarvis `config/plan_review.yaml` → "planner: \"claude-opus-5\"" / "critic: \"c
 | C146 | SUPPORTED | private repo, read via gh api on the default branch (master), not the cited blob/main URL |
 | C147 | SUPPORTED | private repo, read via gh api on the default branch (master), not the cited blob/main URL |
 | C148 | SUPPORTED | quote found in the cited source |
-| C149 | SUPPORTED | private redrobot AGENTS.md, read via gh api on master |
 | C150 | SUPPORTED | private repo, read via gh api on the default branch (master), not the cited blob/main URL |
 | C151 | SUPPORTED | quote found in the cited source |
 | C152 | SUPPORTED | matches the ledger output |
@@ -753,9 +740,8 @@ jarvis `config/plan_review.yaml` → "planner: \"claude-opus-5\"" / "critic: \"c
 | C246 | SUPPORTED | S34 also has default AC 'Implementation complete / Tests pass / Documentation updated' |
 | C247 | SUPPORTED | matches the ledger output |
 | C248 | SUPPORTED | private repo, read via gh api on the default branch (master), not the cited blob/main URL |
-| C249 | PARTIAL | rewritten: redrobot's work source was not measured |
+| C249 | PARTIAL | rewritten: narrowed to jarvis |
 | C250 | SUPPORTED | quote has a literal \n; found in S36 |
-| C251 | SUPPORTED | matches the ledger output |
 | C252 | SUPPORTED | matches the ledger output |
 | C253 | SUPPORTED | private repo, read via gh api on the default branch (master), not the cited blob/main URL |
 | C301 | SUPPORTED | quote found in the cited source |
@@ -807,7 +793,6 @@ jarvis `config/plan_review.yaml` → "planner: \"claude-opus-5\"" / "critic: \"c
 | C350 | SUPPORTED | re-run: 9 jarvis commits after 2026-10-16T04:22Z, at least 6 non-docs |
 | C351 | PARTIAL | rewritten: 'by hand' not in S55 |
 | C352 | SUPPORTED | matches the ledger output |
-| C353 | SUPPORTED | matches the ledger output |
 | C360 | SUPPORTED | follows from the cited claims |
 | C361 | PARTIAL | rewritten: 'hand-written' bumps rest on the repaired C318 |
 | C362 | SUPPORTED | follows from the cited claims |

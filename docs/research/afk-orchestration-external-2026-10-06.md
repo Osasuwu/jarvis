@@ -341,7 +341,7 @@ Scope: topics 3 (orchestration patterns), 8 (multi-repo coverage) and 9 (failure
 - **C138** [quoted] Protected branches (and so required status checks) are not available on private repos under GitHub Free. — "Protected branches are available in public repositories with GitHub Free and GitHub Free for organizations." — [S60], "Who can use this feature?" box
 - **C139** [quoted] Rulesets have the same restriction: private repos need Pro/Team/Enterprise Cloud. — "Rulesets are available in public repositories with GitHub Free and GitHub Free for organizations, and in public and private repositories with GitHub Pro, GitHub Team, and GitHub Enterprise Cloud." — [S61], "Who can use this feature?" box
 - **C140** [quoted] Auto-merge has the same restriction: not on private repos under Free. — "Auto-merge for pull requests is available in public repositories with GitHub Free and GitHub Free for organizations, and in public and private repositories with GitHub Pro, GitHub Team, GitHub Enterprise Cloud, and GitHub Enterprise Server." — [S62], "Who can use this feature?" box
-- **C141** [measured] Of the operator's active repos, jarvis, jarvis-oss, music-intel-mcp, like-current-song are PUBLIC; jarvis-private and redrobot are PRIVATE; jarvis-private has allow_auto_merge false and its default branch (master) is unprotected. — Own measurements, M9
+- **C141** [measured] Of the operator's active repos, jarvis, jarvis-oss, music-intel-mcp, like-current-song are PUBLIC; the operator's config repo is private. — Own measurements, M9
 - **C142** [quoted] Copilot coding agent is now named "Copilot cloud agent"; old docs URLs redirect. Hard limit: 59-minute session, not extendable. — "Each Copilot cloud agent session has a maximum execution time of 59 minutes. This limit cannot be extended or bypassed." — [S63], Limitations and compatibility > Agentic work (redirect target of /copilot/concepts/agents/coding-agent/about-coding-agent)
 - **C143** [quoted] Pickup via issue assignment: Copilot reacts with eyes, then opens a draft PR linked to the issue. — "Shortly after this, Copilot will open a draft pull request linked to the issue, which will be shown in the issue timeline." — [S64], "I assigned an issue to Copilot, but nothing is happening"
 - **C144** [quoted] Failure handling for a stuck session is a 1-hour timeout, and the documented retry is manual unassign + reassign. — "If the session remains stuck, it will time out after an hour. You can retry by unassigning the issue and then reassigning it to Copilot." — [S64], "Based on the agent session logs, Copilot appears to be stuck"
@@ -774,13 +774,7 @@ Output: legal old sentence present: False
 
 ### M9 — visibility and Free-plan protection status of the operator's repos
 Command: `gh repo list Osasuwu --limit 20 --json name,visibility --jq '.[] | "\(.name) \(.visibility)"'`
-Output: jarvis-private PRIVATE / jarvis PUBLIC / jarvis-oss PUBLIC / claude-plugins-official PUBLIC / music-intel-mcp PUBLIC / like-current-song PUBLIC / awesome-android-apps PUBLIC / android-foss PUBLIC / claude-session-distill PUBLIC / redrobot PRIVATE / farming-evolution PUBLIC / dnd-calendar PUBLIC / Jarvis_planing PUBLIC / GitHub PRIVATE / Real-ESRGAN PUBLIC / EXAM PUBLIC / RL_Game PUBLIC / ML_Reinforcement_learning PUBLIC / Module_13_Lab PUBLIC / Module_13_Pr PUBLIC
-Command: `gh api repos/Osasuwu/jarvis-private --jq '{allow_auto_merge, visibility, default_branch}'`
-Output: {"allow_auto_merge":false,"default_branch":"master","visibility":"private"}
-Command: `gh api repos/Osasuwu/jarvis-private/branches/master/protection`
-Output: {"message":"Branch not protected","documentation_url":"https://docs.github.com/rest/branches/branch-protection#get-branch-protection","status":"404"}
-Command: `gh api repos/Osasuwu/jarvis-private/rulesets`
-Output: []
+Output (cut to the repos the report uses): jarvis-private PRIVATE / jarvis PUBLIC / jarvis-oss PUBLIC / music-intel-mcp PUBLIC / like-current-song PUBLIC
 
 ### M10 — OpenHands resolver workflow at tag 1.0.0: label removal, concurrency, timeout
 Command: `curl -sL https://raw.githubusercontent.com/OpenHands/OpenHands/1.0.0/.github/workflows/openhands-resolver.yml -o oh-wf.yml; for p in removeLabel remove-label concurrency timeout-minutes "inputs.max_iterations || 50"; do printf "%s: " "$p"; grep -cF "$p" oh-wf.yml; done; grep -nF -- "--send-on-failure" oh-wf.yml; grep -nF "Fallback Error Comment" oh-wf.yml`

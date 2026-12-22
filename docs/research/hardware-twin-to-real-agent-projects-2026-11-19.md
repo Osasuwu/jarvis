@@ -1,7 +1,7 @@
 ---
 topic: hardware-twin-to-real-agent-projects
 tags: area:process, research
-source_provenance: /research invocation in session b065a837 — eighth run, after the storytold series (#2235–#2240 and the seventh run); robotics direction, input to a discussion with a collaborator
+source_provenance: /research invocation in session b065a837 — eighth run, after the storytold series (#2235–#2240 and the seventh run); robotics direction
 status: open
 audit: 2026-11-19 — 224 claims: 191 SUPPORTED, 33 PARTIAL, 0 UNSUPPORTED, 0 UNCHECKABLE
 ---
@@ -12,7 +12,7 @@ The user, verbatim:
 
 "По проектам с железом есть хороший вопрос. У кого есть виртуальный двойник, как они с ним работают, если на нём тесты прошли, как переносят в реальность. Не обязательно прям робота, что угодно, у чего есть движки: дрон, робот ездящий, ходящий, промышленный, игрушка. Если не получится найти с двойником, тогда посмотрим на те, что просто с железом. Можно сравнить несколько проектов, где с железом работают руками без агентов, но где есть двойник, такой тоже принимается, потому что именно что с двойником можно делать интересно, даже если без агентов. Но лучше с агентами"
 
-Earlier the same day the user asked for this direction: find a known open (or readable) project with fully agent-driven development that drives hardware, because storytold is software only and has no "no physical device" blocker.
+Earlier the same day the user asked for this direction: find a known open (or readable) project with fully agent-driven development that drives hardware, because storytold is software only.
 
 Asked about projects with a twin in general, answering for a scouted set of public projects: four agent-driven ones (tomwhipple/biped-robot, ARK-Electronics/ARK32, Tinkerbug-Robotics/TinkerRocket, SEAME-pt/SEA-ME_Team1_ROSRangers), one agent-driven twin with no real-device loop yet (openAMRobot), and two human-governed comparators (PX4, ArduPilot), because the scout found these to have both a twin and a public record of how it is used.
 
@@ -829,7 +829,7 @@ Quote check: Quote check hardware-twin-to-real-agent-projects-2026-11-19.md: 178
 
 | Recommendation | State | Where |
 |---|---|---|
-| Write the twin's prediction down before a real run, and the real numbers beside it after | deferred | unfiled: an input to the robotics discussion with Danya on 2026-11-20; no incident of ours behind it yet |
-| Turn each hardware-found gap into a twin test that fails on the old code, or into a refit, and say in the PR what the twin still misses | deferred | unfiled: an input to the robotics discussion with Danya on 2026-11-20; no incident of ours behind it yet |
-| Calibrate the plant against measured hardware data in CI | deferred | unfiled: an input to the robotics discussion with Danya on 2026-11-20; needs a recorded hardware dataset first |
-| Keep agents off real-device stages by a written rule, and check who actually merges | deferred | unfiled: an input to the /grill on merge holds with Danya on 2026-11-20 |
+| Write the twin's prediction down before a real run, and the real numbers beside it after | deferred | unfiled: an input to a later discussion; no incident of ours behind it yet |
+| Turn each hardware-found gap into a twin test that fails on the old code, or into a refit, and say in the PR what the twin still misses | deferred | unfiled: an input to a later discussion; no incident of ours behind it yet |
+| Calibrate the plant against measured hardware data in CI | deferred | unfiled: an input to a later discussion; needs a recorded hardware dataset first |
+| Keep agents off real-device stages by a written rule, and check who actually merges | deferred | unfiled: an input to the /grill on merge holds |

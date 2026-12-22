@@ -3,14 +3,14 @@ topic: high-holds-port-drift-autocraft-effect-agent-waste
 tags: area:process, research
 source_provenance: /research invocation in session b065a837 — seventh run, after PRs #2235–#2240; input to the /grill on advisory CI planned for 2026-11-20
 status: open
-audit: 2026-11-19 — 150 claims: 120 SUPPORTED, 29 PARTIAL, 0 UNSUPPORTED, 1 UNCHECKABLE
+audit: 2026-11-19 — 150 claims: 120 SUPPORTED, 29 PARTIAL, 0 UNSUPPORTED, 1 UNCHECKABLE; counts are those of the full report
 ---
 
 ## Question
 
 The user, verbatim:
 
-"давай все 4 сейчас, грилл я думаю провести завтра вместе с Даней, ему возможно будет интересно про всё это почитать тоже, решать будем вместе, или он хотя бы будет знать что решится."
+"давай все 4 сейчас […]"
 
 "All 4" are the four questions proposed after the sixth run (#2240):
 1. who places and releases the HIGH holds on jarvis — the user or an agent under the user's login;
@@ -24,11 +24,11 @@ Sub-questions:
 - Q3 — whether storytold's apps with AutoCraft differ in outcomes from its apps without it;
 - Q4 — what share of storytold's agent PRs is closed unmerged, and why.
 
-Earlier reports used as leads only: PRs #2235–#2240, chiefly #2237 (the redrobot red-main baseline method), #2238 (photocraft main health) and #2240 (human role, fleet economics).
+Earlier reports used as leads only: PRs #2235–#2240, chiefly #2237 (the red-main baseline method), #2238 (photocraft main health) and #2240 (human role, fleet economics).
 
 ## Summary
 
-This is the seventh run in a series on the storytold organization, an open-source set of apps written mostly by AI agents, compared with our repos (jarvis, music-intel-mcp, redrobot). It feeds a /grill on advisory CI and merge holds. Terms used below:
+This is the seventh run in a series on the storytold organization, an open-source set of apps written mostly by AI agents, compared with our repos (jarvis, music-intel-mcp). It feeds a /grill on advisory CI and merge holds. Terms used below:
 - **HIGH hold**: on jarvis, a PR whose risk is declared HIGH should not merge until a person releases it. The hold is the `waiting-human-review` label, which keeps a required check red while present.
 - **code-gate**: our CI review step; a model reviews the PR and a script turns its findings into a pass/fail check.
 - **AutoCraft**: storytold's pipeline that reviews PRs with Opus, fixes them up and merges in-rule ones; it runs on some storytold apps and not others.
@@ -43,7 +43,7 @@ This is the seventh run in a series on the storytold organization, an open-sourc
 **Q1 — who places and releases the HIGH holds.** In the 30 days to 2026-11-18, jarvis merged 42 PRs, 22 of them declared HIGH, all authored and merged under the user's login `Osasuwu` [C114]. 18 of the 22 carried the hold label; every label event, placing and releasing, is recorded as `Osasuwu` with no app marker [C115]. So GitHub's record cannot tell the user from an agent using the user's token [C118]. 16 of the 18 releases were followed by a merge within 10 minutes [C117].
 - **What the code does.** risk-tier, the check meant to require a releasing role on HIGH PRs, passes them when the author is an admin who is not a bot [C108], [C113]. That was a recorded, accepted residual risk on 2026-10-16 [C109], [C110], [C111]. Branch protection requires no reviews and does not bind admins [C105], [C106]. `waiting-human-review` treats any login other than the bot login, a `[bot]` login or a missing one as human [C102], [C104].
 - **What agents did.** On this device (one of three), an orchestrator placed the hold on three PRs [C122] and agents merged two held PRs after a release [C121]; no release came from an agent command [C119]. A worker opened HIGH PR #2218 as a draft with no label and later marked it ready; it merged with no hold [C125]. In September an agent command did remove the label on #1924, which GitHub recorded as an ordinary unlabel by `Osasuwu` [C126].
-- **What forbids removal.** /orchestrate and its worker rules forbid it; /implement has no such rule; no hook covers labels, and the user's permissions allow `gh pr edit` [C128]–[C133].
+- **What forbids removal.** /orchestrate and its worker rules forbid it; /implement has no such rule; no hook covers labels, and the operator's local permission settings do not stop it either [C128]–[C133].
 
 **Q2 — music-intel-mcp's code-gate copy.** music-intel-mcp's verdict script matches jarvis as of 2026-10-16; jarvis made 6 behavioural fixes since [C201], [C204], [C205]. Two are latent at music-intel-mcp's volume (a page cap and a daily sweep) [C206]–[C210]; two need a GitHub API error during the write, and none occurred in 104 runs [C212]–[C214], [C226]; one is a jarvis-only refactor [C218]; one adds retries where music-intel-mcp already fails closed [C215], [C216]. Of the workflow fixes, #2179 applies and is unpatched but did not show in 13 of 13 sampled review runs [C221]–[C224]. Of 22 merges since the port, 19 passed on a green verdict, and the 2 red ones were gate-machinery PRs [C230], [C232]. The planned shared action (#283, #2205) does not name the verdict script [C234]–[C237].
 
@@ -55,7 +55,7 @@ This is the seventh run in a series on the storytold organization, an open-sourc
 **Q4 — how much agent work storytold throws away.** Counted by creation week over six weeks, 18.7% of photocraft's closed PRs, 23.3% of wordcraft's and 11.6% of designcraft's were closed unmerged; the oldest, mostly resolved week sits at ~24% in all three [C404]–[C407]. wordcraft also carries 1,441 open PRs, 519 untouched for two weeks [C408].
 - **Why.** In 94 sampled closes, duplicate or already fixed elsewhere is 43%, no reason 23%; 69 of 94 were closed by their own author, none by AutoCraft [C413], [C415]. Some "closed" PRs landed another way [C411], [C412]. Duplicates are small [C416]. wordcraft dropped batching because main moved too fast [C422].
 - **Claiming.** Duplicates in photocraft fell from late October, before the claim-first house rule (Nov 6) and RFC-0003 (Nov 12), so the data cannot credit claiming with the drop [C427], [C431]. designcraft's first AutoCraft week was as high as the others [C410].
-- **Ours.** jarvis 13.3% and music-intel-mcp 14.3% look similar, but they are canaries and Dependabot; real thrown-away work is about 1 PR in 6 weeks; redrobot is 2.0% [C433], [C434]. storytold's merge rate of closed PRs (~76–81%) lies between one outside study's mid-range agents and its human baseline [C437], [C439].
+- **Ours.** jarvis 13.3% and music-intel-mcp 14.3% look similar, but they are canaries and Dependabot; real thrown-away work is about 1 PR in 6 weeks [C433], [C434]. storytold's merge rate of closed PRs (~76–81%) lies between one outside study's mid-range agents and its human baseline [C437], [C439].
 
 ## Findings
 
@@ -91,9 +91,9 @@ This is the seventh run in a series on the storytold organization, an open-sourc
 - **C128** [quoted] /implement places the label at creation on a HIGH PR and never merges it, but has no rule against removing the label. — "HIGH or CRITICAL → place the hold the repo enforces (below), turn Auto-fix off (the paragraph after the hold), tell the user in chat that the PR waits for them and that Auto-fix is off on it, then go to step 8; the run never merges it." — [S7], §5, line 210
 - **C129** [quoted] /orchestrate forbids the orchestrator to act as the user's approval: approving reviews, removing `waiting-human-review`. — "**Never act as the user's approval.**" … "Labels: remove `waiting-human-review`, `needs-*` or `status:owner-queue`; apply `priority:critical`." — [S8], §1 rule 7, lines 43-45
 - **C130** [quoted] /orchestrate's worker rules forbid workers to remove the label. — "Never remove `waiting-human-review`, `needs-*` or `status:owner-queue`, and never apply `priority:critical`." — [S9], Gate labels, line 72
-- **C131** [quoted] merge-push-guard enforces exactly three rules: deny `--admin`, ask on redrobot HIGH/CRITICAL merges, deny pushes to master/main. Other repos' merges pass, and labels and approvals are not mentioned. — "Merges of other repos pass." — [S10], docstring, rules 1-3, lines 4-14
-- **C132** [measured] No jarvis-private hook mentions the label or `--approve`. The 3 "label" hits in merge-push-guard.py are a message variable and a gh subcommand list. The user's auto-mode rules allow `gh pr edit:*` and merges of own-repo PRs "whichever session opened the PR", with no clause on hold labels or approvals. — Own measurements, L1-M10
-- **C133** [measured] The user's auto-mode allow rule lets any session merge own-repo PRs with `gh pr merge`, `--auto` included. Only `--admin` and API/GraphQL merges are soft-denied. — Own measurements, L1-M10
+- **C131** [quoted] merge-push-guard's rules cover merges and pushes only: it denies `--admin` and pushes to master/main, and jarvis merges pass without a prompt (it asks only in one repo it names). Labels and approvals are not mentioned. — "Merges of other repos pass." — [S10], docstring, rules 1-3, lines 4-14
+- **C132** [measured] No jarvis-private hook mentions the label or `--approve`: the 3 "label" hits in merge-push-guard.py are a message variable and a gh subcommand list. The operator's local permission settings (private, not quoted) have no clause on hold labels or approvals either. — Own measurements, L1-M10
+- **C133** [measured] The same local settings do not stop an agent session from merging a jarvis PR with `gh pr merge`; `--admin` and API/GraphQL merges are denied. — Own measurements, L1-M10
 - **C134** [inference] For an admin-authored jarvis HIGH PR, the only CI hold is the label, and it binds any session holding the user's token only by convention. Placing it is a skill instruction, and 4 of 22 HIGH PRs went without it. Not removing it is a skill rule (orchestrate, worker rules) with no hook behind it. The check accepts an agent's release as human. — from [C101], [C102], [C104], [C108], [C116], [C128], [C129], [C130], [C131], [C132], [C133]
 - **C135** [inference] On this device, no release of the 18 holds was agent-issued, and agents merged 2 of the 18 PRs after a release. "A HIGH merge needs a human" holds in practice as a habit that GitHub's record cannot verify: 4 of 22 HIGH PRs had no hold at all, and two other devices are unexamined. — from [C115], [C116], [C118], [C119], [C121], [C124]
 ### Q2 — Whether music-intel-mcp's copy of the code-gate verdict script misses fixes that matter for its traffic — answered with a gap
@@ -210,10 +210,10 @@ This is the seventh run in a series on the storytold organization, an open-sourc
 - **C430** [measured] Closed-unmerged PRs whose comments say "duplicate", per created cohort, photocraft: 53, 43, 24, 9, 10, 10 (W1..W6) = 2.2%, 2.8%, 2.7%, 1.6%, 1.5%, 1.0% of PRs created; as share of closed-unmerged 12–20% with no trend; wordcraft 9, 29, 19, 17, 16, 3 — Own measurements, L4-M9
 - **C431** [inference] Duplicates per PR created fell in photocraft from late October (W4 cohort, Oct 27), before house rules (Nov 6) and RFC-0003 (Nov 12); the sample's 60%→25% duplicate share is not matched by the keyword count, and W5–W6 are censored. The data cannot credit claiming with the drop; at most it is consistent with it — from [C414], [C427], [C430]
 - **C432** [quoted] photocraft epic #15476 asks whoever picks up an item to open a draft PR naming it within a day — "**Open a draft PR soon** (within a day) that names the item" — [S43], How to pick up an item, step 3
-- **C433** [measured] Same cohort (created 2026-10-06..11-16): jarvis 111 merged, 17 closed unmerged, 5 open (13.3%); music-intel-mcp 24/4/2 (14.3%); redrobot 496/10/11 (2.0%, counts only) — Own measurements, L4-M4
+- **C433** [measured] Same cohort (created 2026-10-06..11-16): jarvis 111 merged, 17 closed unmerged, 5 open (13.3%); music-intel-mcp 24/4/2 (14.3%) — Own measurements, L4-M4
 - **C434** [measured] Of jarvis's 17 closes, 7 are dependabot and 9 are deliberate canary or seeded-defect PRs; one (#2214) was superseded by #2218 with its tests folded in. All 4 music-intel-mcp closes are canaries. Real thrown-away work: about 1 PR in 6 weeks — Own measurements, L4-M10
 - **C435** [inference] Our waste is near zero because one principal picks the work serially; the largest single reason in storytold's ~24% is duplicate or already-fixed work (43% of sampled closes), from many authors picking the same issue in parallel, which autonomous merge or advisory CI alone would not cause for us — from [C407], [C413], [C434]
-- **C436** [inference] Pushing our throughput by running parallel agent sessions reintroduces storytold's main cause: designcraft#50 is two sessions of one maintainer colliding. The cheap counter is a claim before code, checked against open PRs and main, which redrobot partly has — from [C419], [C426], [C429]
+- **C436** [inference] Pushing our throughput by running parallel agent sessions reintroduces storytold's main cause: designcraft#50 is two sessions of one maintainer colliding. The cheap counter is a claim before code, checked against open PRs and main — from [C419], [C426], [C429]
 - **C437** [quoted] In the AIDev study, human PRs merge at 82.6% and agent PRs at 55–86% by agent — "OpenAI Codex 20,993 85.8% Devin 4,673 55.5% GitHub Copilot 3,891 55.0% Cursor 1,347 74.6% Claude Code 380 71.3% Human 6,149 82.6%" — [S44], Table 1
 - **C438** [quoted] In that study's sample of rejected PRs (agent and human), 67.9% carry no clear reviewer feedback on why, more than the 23% with no reason in our storytold sample — "the majority of rejected PRs (67.9%) do not include clear reviewer feedback about why the change was rejected" — [S44], Finding #3
 - **C439** [inference] storytold's ~76–81% merge rate of closed PRs (photocraft, wordcraft) lies between that study's mid-range agents (71–75%) and its human baseline (82.6%), above the weakest agents (55%) — from [C404], [C405], [C437]
@@ -226,7 +226,7 @@ This is the seventh run in a series on the storytold organization, an open-sourc
 - [C119] — The opposite would be an agent remove-label on a held PR. I widened the search to every repo, all dates since 2026-10-15, and MCP label-set tools. That found agent remove-label on jarvis#1924 (outside the window, C126) and two failed music-intel-mcp attempts (C127), and none on the 18. Gap: the other two devices and the GitHub web UI leave no record here.
 - [C121] — Did the #2158 and #2159 merges race the release? No: both agent commands come after the GitHub unlabel, and #2159's reads the labels first.
 - [C116]/[C125] — I checked whether the 4 unlabelled HIGH PRs had another hold. #2215 and #2218 were drafts until readied by `Osasuwu` (one by a worker command). #2164 and #2234 show no draft, label or review event.
-- [C129]-[C133] — The opposite would be a hook or permission rule that blocks label removal or approval. I grepped all jarvis-private hooks, hooks.json and user settings (permissions and autoMode): none. merge-push-guard's docstring scopes it to merge/push.
+- [C129]-[C133] — The opposite would be a hook or permission rule that blocks label removal or approval. I grepped all jarvis-private hooks, hooks.json and the local permission settings: none. merge-push-guard's docstring scopes it to merge/push.
 - [C112] — I looked for a newer CONTEXT.md wording: 14a29594 still has "only notifies".
 - Claim C238 (no cost yet): searched for harm instead of assuming none. Queried every failed Code Gate Verdict run since the port (0 of 104), every failed Code Review run (3, all on the port PR, at input prep), verify-verdict on every merged head (no green without evidence; 2 red merges, both gate-machinery), issues naming verify-verdict or stale/stuck/flaky (none since 10-08 about the gate). Nothing came back against.
 - Claim C224 (#2179 not seen): looked for the silent form a single failure would take, a first-attempt validation failure that the retry hides. 0 of 13 sampled runs. Limit: the 29 older successful runs (10-08 to 11-15) were not inspected.
@@ -243,7 +243,7 @@ This is the seventh run in a series on the storytold organization, an open-sourc
 - [C413] (duplicates are the leading cause) — query: `duplicate in:comments` keyword counts per cohort (L4-M9): only 12–20% of closed-unmerged say "duplicate"; the sample's 43% includes "superseded"/"already fixed on main" wording. Duplicates lead in the sample, but by keyword they are a minority; the 23% with no reason could hide more.
 - [C431] (claiming cannot be credited) — query: sample before/after vs keyword cohorts (L4-M6, L4-M9) plus #14873 collision after the rules; the sample suggests a drop, the keyword counts show the drop began before the rules. Kept as "consistent with, not shown".
 - [C410] (AutoCraft not shown to cut waste) — query: designcraft first AutoCraft note date (L4-M2) vs weekly unmerged share (L4-M4): AutoCraft present in W1 at 18.4%. Nothing found for an AutoCraft effect.
-- [C435]/[C434] (our waste is near zero) — query: read every closed-unmerged jarvis/music-intel-mcp PR in the cohort (L4-M10); 1 real superseded PR. redrobot reasons not read (private, counts only).
+- [C435]/[C434] (our waste is near zero) — query: read every closed-unmerged jarvis/music-intel-mcp PR in the cohort (L4-M10); 1 real superseded PR.
 - [C439] (storytold near human baseline) — web search `agentic pull requests acceptance rate study ... merged closed unmerged reasons arXiv`: AIDev studies report 55–86% by agent; datasets and filters differ, so the comparison is rough.
 
 
@@ -305,11 +305,11 @@ q1/probe_decide.py imports `waiting_human_review.py` from origin/main 14a29594: 
 
 ### L1-M10
 
-`grep -c -i label hooks/*.py` in the jarvis-private checkout: only merge-push-guard.py:3, decision-overdue.py:19 and weekly-read.py:2 match, and none of them is about the hold label. The guard's 3 lines: "label = f\"merge of {selector…" / "confirm {label}" / a gh subcommand list containing "label". `grep` for remove-label/approve/waiting-human-review in hooks/ and settings.json: no rule. ~/.claude/settings.json permissions.allow line 35: "Bash(gh pr edit:*)"; permissions.ask holds only New-BwsSecret; autoMode.allow line 148: "Merge a pull request in Osasuwu/jarvis, … with `gh pr merge` (`--squash`/`--merge`/`--rebase`, `--auto`, `--delete-branch`) … — whichever session opened the PR (decision 2026-11-10, jarvis-private#134)"; soft_deny covers `--admin` and `gh api`/GraphQL merges only.
+`grep -c -i label hooks/*.py` in the jarvis-private checkout: only merge-push-guard.py:3, decision-overdue.py:19 and weekly-read.py:2 match, and none of them is about the hold label. The guard's 3 lines: "label = f\"merge of {selector…" / "confirm {label}" / a gh subcommand list containing "label". `grep` for remove-label/approve/waiting-human-review in hooks/ and the local permission settings: no rule. The settings file is private and its rules are not quoted here.
 
 ### L1-M11
 
-`grep -n -i "2186\|…\|2196" LEDGER.md` in local ~/pm-runs/2026-11-04-m71 (an /orchestrate run ledger): line 103 "PM: added the `waiting-human-review` label to #2186/#2187/#2189 as the HIGH hold, since risk-tier passes for an admin author."; line 79 "waiting-human-review red = the HIGH hold I applied; releasing it is the user's — no action"; line 113 "**Merged this run:** #2186, #2187, #2189, #2193, #2194, #2196 (user); #2192 (PM)."; line 45 "#2189 … merged (by user, admin-merge review-blind)". The ledgers of the 10-20 and 10-27 runs no longer exist on disk.
+`grep -n -i "2186\|…\|2196" LEDGER.md` in the local ledger of the 2026-11-04 /orchestrate run: line 103 "PM: added the `waiting-human-review` label to #2186/#2187/#2189 as the HIGH hold, since risk-tier passes for an admin author."; line 79 "waiting-human-review red = the HIGH hold I applied; releasing it is the user's — no action"; line 113 "**Merged this run:** #2186, #2187, #2189, #2193, #2194, #2196 (user); #2192 (PM)."; line 45 "#2189 … merged (by user, admin-merge review-blind)". The ledgers of the 10-20 and 10-27 runs no longer exist on disk.
 
 <!-- ledger Q2 -->
 ### L2-M1
@@ -412,7 +412,7 @@ Window B: same with 2026-11-04T00:00:00Z..2026-11-08T00:00:00Z. "photocraft call
 
 ### L4-M4
 
-`s9_cohort.py`, `created:<week>` × `is:merged` / `is:closed is:unmerged` / `is:open`, weeks Mon–Sun 2026-10-06..11-16. Output `s9_out.txt`, e.g. "pc W1 created 2026-10-06..2026-10-12: merged=1798 closed_unmerged=449 open=118 total=2365", "pc ALL W1-W6: merged=4372 closed_unmerged=1007 open=1658 unmerged/closed=18.7% dependabot_unmerged=31", "dc ALL W1-W6: merged=1153 closed_unmerged=152 open=412 unmerged/closed=11.6%", "wc ALL W1-W6: merged=1843 closed_unmerged=559 open=1389 unmerged/closed=23.3%", "jv ALL ... merged=111 closed_unmerged=17 open=5", "mim ... merged=24 closed_unmerged=4 open=2", "rr ... merged=496 closed_unmerged=10 open=11".
+`s9_cohort.py`, `created:<week>` × `is:merged` / `is:closed is:unmerged` / `is:open`, weeks Mon–Sun 2026-10-06..11-16. Output `s9_out.txt`, e.g. "pc W1 created 2026-10-06..2026-10-12: merged=1798 closed_unmerged=449 open=118 total=2365", "pc ALL W1-W6: merged=4372 closed_unmerged=1007 open=1658 unmerged/closed=18.7% dependabot_unmerged=31", "dc ALL W1-W6: merged=1153 closed_unmerged=152 open=412 unmerged/closed=11.6%", "wc ALL W1-W6: merged=1843 closed_unmerged=559 open=1389 unmerged/closed=23.3%", "jv ALL ... merged=111 closed_unmerged=17 open=5", "mim ... merged=24 closed_unmerged=4 open=2".
 
 ### L4-M5
 

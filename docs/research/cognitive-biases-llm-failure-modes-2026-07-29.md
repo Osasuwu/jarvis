@@ -162,7 +162,7 @@
 4. Klein, *Performing a Project Premortem*, HBR 85(9):18–19; Mitchell, Russo & Pennington (1989) — проспективный хайндсайт, +30% корректно названных причин.
 5. [Gignac & Zajenkowski (2020), *Intelligence*](https://www.sciencedirect.com/science/article/abs/pii/S0160289620300271) + [комментарий Hiller](https://www.sciencedirect.com/science/article/abs/pii/S0160289623000132) — Даннинг-Крюгер как статартефакт и оспаривание этого.
 6. Parasuraman & Riley (1997) — use/misuse/disuse автоматизации; Perry et al. (Stanford) — AI-ассистент, менее безопасный код, более высокая уверенность.
-7. Graber (2005), Caplan (1991), Sanna/Schwarz/Stocker (2002), Wason 2-4-6, Korteling (2021), Sherbino (2014) — через [SM§6](./scientific-method-2026-07-28.md).
+7. Graber (2005), Caplan (1991), Sanna/Schwarz/Stocker (2002), Wason 2-4-6, Korteling (2021), Sherbino (2014) — через SM§6.
 8. Nemeth (2001) — подлинное несогласие против назначенного адвоката дьявола.
 
 **LLM / failure modes**

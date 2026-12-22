@@ -146,7 +146,7 @@ agent that doesn't have it.*
 | "Show all outcomes downstream of decision D" | Vector returns *similar* outcomes, not *caused-by* outcomes. | 1–N hop traversal `decision -[LED_TO]-> outcome`. |
 | "Which user preferences contradict each other?" | Contradiction is a structural relation, not a semantic one. | Edge `pref -[CONTRADICTS]-> pref` is explicit. (Today: nothing models this.) |
 | "All projects that touch the Supabase schema" | Vector finds *talk about* Supabase; misses projects whose code touches it without saying so. | Edge `project -[DEPENDS_ON]-> shared_resource:supabase_schema`. |
-| "People mentioned in decisions about redrobot in last 30 days" | Multi-filter + entity join — possible in SQL but not in vector. | Three-way join across nodes + temporal filter on edge. |
+| "People mentioned in decisions about project X in last 30 days" | Multi-filter + entity join — possible in SQL but not in vector. | Three-way join across nodes + temporal filter on edge. |
 
 Notice all of these are *recall + reasoning* patterns Jarvis already pays
 for through awkward workarounds (re-reading skills, trusting memory.tags,
@@ -363,7 +363,7 @@ existing decisions/outcomes (3h), docs (2h).
 
 **Payoff.**
 - All five queries from §3 become trivial.
-- Cross-project intel: redrobot decisions become reachable via
+- Cross-project intel: another project's decisions become reachable via
   `entity_neighbors(name='supabase_schema')` regardless of which repo
   recorded them.
 - Bi-temporal stamps unlock "what did I think was true on 2026-04-01?"
@@ -449,9 +449,9 @@ classifier surface area. Resist.
    ("when did this become true?"). Worth it for the Zep-style audit, or
    skip and just rely on `recorded_at`?
 
-4. **Cross-project entities.** If `entity:project='redrobot'` lives in
+4. **Cross-project entities.** If `entity:project='<other>'` lives in
    the shared Supabase, the entity graph spans both repos. That's
-   correct but means a redrobot-side change can affect Jarvis recall
+   correct but means a change on that side can affect Jarvis recall
    semantics. Acceptable, or do we namespace entities per-project?
 
 5. **Extractor cadence.** Once the extractor exists, what's the schedule?

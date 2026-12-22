@@ -253,7 +253,7 @@ The five highest-leverage actions for jarvis are listed in the **Proposals** tab
 
 | # | Proposal | Source | Priority | Notes |
 |---|---|---|---|---|
-| 1 | Set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=65` and `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` in env on all 3 devices (Main PC, Workshop, Laptop) | Sikkema 2026-04 + Anthropic costs doc | **High** | Single-command device-config fix. Forces earlier, smarter compaction; caps at 200K. Test for one week before locking in. |
+| 1 | Set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=65` and `CLAUDE_CODE_DISABLE_1M_CONTEXT=1` in env on all 3 devices (device A, device B, Laptop) | Sikkema 2026-04 + Anthropic costs doc | **High** | Single-command device-config fix. Forces earlier, smarter compaction; caps at 200K. Test for one week before locking in. |
 | 2 | Update `personal_workflow_aihero_adoption` memory to annotate "100K = soft ceiling for routine work, 50K = hard reasoning, primary evidence is NoLiMa (32K) + Gauthier (25–30K), not Anthropic" | This research | **High** | Closes the folklore-vs-evidence gap. One memory edit. |
 | 3 | Audit the 85 skills for: third-person voice, explicit trigger, description <200 chars where feasible; archive skills with zero invocations in last 30 days | Anthropic skill best practices | **Medium** | Each removed skill ≈ 60 tokens permanent system-prompt savings. Total potential savings: 1–3K tokens of baseline budget. |
 | 4 | Add context-window usage to status line (per `/en/statusline#context-window-usage`) | Anthropic costs doc | **Medium** | Continuous visibility. Zero ongoing cost. |

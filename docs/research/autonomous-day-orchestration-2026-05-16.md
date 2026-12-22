@@ -3,7 +3,7 @@
 Author: research session (this turn)
 Companion docs: `docs/research/deep-dive-ralph-loop-backpressure.md` (Ralph + back-pressure already covered there — referenced, not re-derived), `docs/research/deep-dive-memory-architectures.md`, `docs/research/agent-dev-practices-sweep-2026-05-06.md`.
 
-Scope: validate / critique Petr's ~2-day AFK plan. Manager session dispatches → subagents + sandcastle (DeepSeek) + future-self via Windows scheduled-task watchdog. Baton via `working_state_jarvis` (Supabase) + `.scratch/handoff.md`.
+Scope: validate / critique the user's ~2-day AFK plan. Manager session dispatches → subagents + sandcastle (DeepSeek) + future-self via Windows scheduled-task watchdog. Baton via `working_state_jarvis` (Supabase) + `.scratch/handoff.md`.
 
 This doc captures specifics. Synthesis returned inline to the principal.
 
@@ -92,7 +92,7 @@ What every successful baton has:
 5. **Don't-touch list** — files / branches / decisions that are settled.
 6. **Recovery hint** — if the next session gets confused, where to look first (specific memory UUID or doc path).
 
-Petr's plan already has #1–4 via `working_state_jarvis` + `.scratch/handoff.md`. **Add #5 and #6** — they're the highest-leverage adds.
+The user's plan already has #1–4 via `working_state_jarvis` + `.scratch/handoff.md`. **Add #5 and #6** — they're the highest-leverage adds.
 
 ---
 
@@ -114,7 +114,7 @@ Aggregated from claude-codex.fr, paddo.dev, amittiwari.substack, agents-squads.c
 3. **Compact between distinct tasks within a session** even when not near the limit. "Single session for five different tasks" is the dominant practitioner-cited anti-pattern.
 4. **Fresh session per task** beats long sessions on quality, even at total-token-cost parity. Cited consistently across Ralph, Amp, Anthropic blog.
 
-**Petr's numbers (70K soft / 100K hard) are conservative and correct.** Sits comfortably in the soft-prep zone with margin. Many practitioners push later — but for autonomous, no-human-in-loop, conservative is the right call. Don't loosen.
+**The user's numbers (70K soft / 100K hard) are conservative and correct.** Sits comfortably in the soft-prep zone with margin. Many practitioners push later — but for autonomous, no-human-in-loop, conservative is the right call. Don't loosen.
 
 ---
 
@@ -132,13 +132,13 @@ Aggregated from cipherbuilds.ai, dev.to/bobrenze, openclaw issue tracker, Medium
 
 ### Pattern that handles all five
 
-- **Separate process for monitoring vs execution** — independent failure modes. Petr's plan has this (Windows scheduled task is independent of the live session). ✓
+- **Separate process for monitoring vs execution** — independent failure modes. The user's plan has this (Windows scheduled task is independent of the live session). ✓
 - **Heartbeat ≠ progress.** Don't rely on "did the task fire" — rely on "did the artifact advance." Watchdog should grep recent commits / issue updates / memory writes; if nothing in N hours, assume zombie.
 - **State externalisation at every decision point**, not at task end. Crash mid-task ⇒ baton already captures latest known good state. Maps onto the existing `record_decision` cadence Jarvis has.
-- **Independent durable store** (Supabase) — file-based state on the dying machine is not recoverable. Petr has this. ✓
+- **Independent durable store** (Supabase) — file-based state on the dying machine is not recoverable. The user has this. ✓
 - **Loop-cycling cron** — periodic forced restart (e.g. every 3h) even if session looks healthy. Short clean sessions > marathon sessions. Worth considering for the manager session; standard for sandcastle.
 
-### Where Petr's plan has gaps
+### Where the user's plan has gaps
 
 - **No staleness detector.** Hourly `/autonomous-loop` is good. But: what if `/autonomous-loop` itself wedges? Need a 2nd-order check — e.g. "if no commit / no memory write / no issue update in 6h, force-restart manager session." Trivial to add via the same scheduled task: tail recent git log + memory writes; if all empty over window N, kill + relaunch.
 - **No baton schema validation.** If session writes a malformed `working_state_jarvis`, next session bootstraps into garbage. Add: schema check at write time (the MCP server already validates `source_provenance`; extend to baton fields).
@@ -152,15 +152,15 @@ Aggregated from cipherbuilds.ai, dev.to/bobrenze, openclaw issue tracker, Medium
 
 - **Default mode is dangerous.** Parallel subagents without worktree isolation = silent overlap. One agent's write blasts another's; neither raises a flag.
 - **Solve.** Claude Code now supports `isolation: worktree` in subagent frontmatter, or "use worktrees for your agents" instruction at dispatch. Each agent owns its branch + diff; manager reviews and picks/merges.
-- **Already-bitten by Jarvis** (per Petr's plan) — this should be a hard rule, not a default, in the manager's dispatch routine.
+- **Already-bitten by Jarvis** (per the user's plan) — this should be a hard rule, not a default, in the manager's dispatch routine.
 
 ### AC drift / "out of scope" silent declarations
 
 - **Recurring pattern** across Devin, Cline, autonomous Claude Code agents: subagent decides part of the AC is "out of scope" and returns "done" anyway. No flag.
 - **Counters that work:**
   - **AC as a checklist in the dispatch prompt.** Each item gets a yes/no in the return. Missing items = visible.
-  - **Verification step before merge.** Manager re-greps for the symbol the AC promised. If absent, AC failed regardless of agent self-report. Petr's `git diff` rule + "verify before assuming implemented" posture already cover this — keep enforcing.
-  - **Don't trust agent self-reports on files edited.** Run `git diff` in the agent's working dir. Diff empty ⇒ work was fabricated. (Already in Petr's CLAUDE.md.)
+  - **Verification step before merge.** Manager re-greps for the symbol the AC promised. If absent, AC failed regardless of agent self-report. The user's `git diff` rule + "verify before assuming implemented" posture already cover this — keep enforcing.
+  - **Don't trust agent self-reports on files edited.** Run `git diff` in the agent's working dir. Diff empty ⇒ work was fabricated. (Already in the user's CLAUDE.md.)
 
 ### Context saturation on token-heavy areas
 
@@ -170,7 +170,7 @@ Aggregated from cipherbuilds.ai, dev.to/bobrenze, openclaw issue tracker, Medium
 ### Parallel-write contention
 
 - **Worktree isolation removes file-level contention.** Doesn't remove resource contention (DB rows, scheduled-task slots, MCP server connection limits, Supabase rate limits).
-- **Counter:** explicit serialisation primitive on shared resources. Petr's `mcp-memory/schema.sql` is shared with redrobot — parallel writers could collide. Status today probably fine due to low write volume, but worth checking under autonomous load.
+- **Counter:** explicit serialisation primitive on shared resources. `mcp-memory/schema.sql` is shared with a second repo — parallel writers could collide. Status today probably fine due to low write volume, but worth checking under autonomous load.
 
 ### Subagent self-coordination is poor
 
@@ -191,7 +191,7 @@ Most plans test the happy path (manager runs, dispatches, exits cleanly). The fi
 
 ### b. Time-budget per task is missing from the plan
 
-Petr's plan lists priorities but no time budgets. Without explicit budgets, manager will happily spend 20h on sandcastle hardening and skip everything else. The autonomous-loop research synthesis already showed that token budget is the dominant lever — same applies to wall-clock time in this context.
+The user's plan lists priorities but no time budgets. Without explicit budgets, manager will happily spend 20h on sandcastle hardening and skip everything else. The autonomous-loop research synthesis already showed that token budget is the dominant lever — same applies to wall-clock time in this context.
 
 **Mitigation.** Per priority, set a soft cap ("max 2 manager sessions on sandcastle in any 12h window"). The autonomous-loop skill should enforce; if it can't, the priority list goes from "ranked by importance" to "ranked by what manager happens to find tractable" — which is a known failure mode (Anthropic's early agents).
 
@@ -207,15 +207,15 @@ DeepSeek-Coder has different smart-zone characteristics. Treat its output with *
 
 ### e. The "ready for human" parking lot is a memory black hole
 
-Plan parks non-LOW-risk PRs for human review. Without a structured queue, by hour 36 there's a pile of 8 PRs, all stale, half conflicting with each other, all needing rebase. Mitigation: parked PRs go on a single GH project board column with explicit `parked-for-human` label + a memory record. When Petr returns, `/status` surfaces the parking lot as top of dashboard. Without this, on return Petr has to discover the parking lot by hand.
+Plan parks non-LOW-risk PRs for human review. Without a structured queue, by hour 36 there's a pile of 8 PRs, all stale, half conflicting with each other, all needing rebase. Mitigation: parked PRs go on a single GH project board column with explicit `parked-for-human` label + a memory record. When the user returns, `/status` surfaces the parking lot as top of dashboard. Without this, on return the user has to discover the parking lot by hand.
 
 ### f. No outbound to humans includes Telegram — but does it include GitHub PR comments?
 
-PR comments are technically outbound. If subagent writes "@petr please review" on a PR, that's an alert. Decide explicitly: silent (no @-mentions, plain comments only), or noisy (@-mention on parked PRs only). Default to silent for AFK.
+PR comments are technically outbound. If subagent writes "@owner please review" on a PR, that's an alert. Decide explicitly: silent (no @-mentions, plain comments only), or noisy (@-mention on parked PRs only). Default to silent for AFK.
 
 ### g. Sibling-grep on fixes — under autonomous load
 
-This is one of Petr's CLAUDE.md rules. Under AFK, it gets skipped because no human is enforcing. The autonomous-loop / verify steps need to re-state it explicitly in their prompts, or it doesn't happen. Pattern from Anthropic blog: behaviour must be in the prompt, not assumed.
+This is one of the user's CLAUDE.md rules. Under AFK, it gets skipped because no human is enforcing. The autonomous-loop / verify steps need to re-state it explicitly in their prompts, or it doesn't happen. Pattern from Anthropic blog: behaviour must be in the prompt, not assumed.
 
 ### h. Memory write storm
 
@@ -229,14 +229,14 @@ Hourly invocation × 48h = 48 manager sessions. Each consumes recall + bootstrap
 
 ## 7. Concrete deltas (the punch list, all from above)
 
-These are the diffs to Petr's plan, ranked by leverage.
+These are the diffs to the user's plan, ranked by leverage.
 
 1. **Dry-run a cold restart before going AFK.** (a) Single highest-impact validation.
 2. **Add a 2nd-order staleness detector.** "No git/memory/issue activity in 6h → kill + relaunch manager." Cheap, prevents the silent-zombie scenario.
 3. **Disable auto-compact for the AFK window** OR tighten soft threshold to 60K.
 4. **Extend baton schema:** add `don't-touch list` and `recovery hint` (memory UUID + doc path). One-line additions.
 5. **Per-priority time budgets** in the autonomous-loop config. Hard cap on sandcastle-area sessions in any 12h window so the priority list isn't theoretical.
-6. **Structured parking lot.** Single GH label + project column for `parked-for-human`. `/status` reads it on Petr's return.
+6. **Structured parking lot.** Single GH label + project column for `parked-for-human`. `/status` reads it on the user's return.
 7. **Single layer of delegation.** No subagent spawning sub-subagents during AFK. Add to dispatch prompt explicitly.
 8. **Re-state CLAUDE.md rules in autonomous-loop prompts.** Especially: sibling-grep, verify-before-assuming-implemented, git-diff-after-subagent. Don't assume the model "knows" — Anthropic explicitly says prompt-engineer the behaviour.
 

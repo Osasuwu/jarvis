@@ -39,7 +39,7 @@ start 2026-08-03). Other devices are not counted.
    nothing generates UUIDs. `/grill` cites seven such UUIDs as the authority for its own rules —
    none can be resolved. `/to-tickets` makes a full UUID citation mandatory at publish.
 2. **`handoff.md` exists in no project memory directory.** `/end`, `/implement` and `/dispatch`
-   prescribe it as the working-state carrier. `decisions.md` is alive (redrobot 502 lines,
+   prescribe it as the working-state carrier. `decisions.md` is alive (one project 502 lines,
    jarvis-oss 106, jarvis 101, all touched in the last week).
 3. **Two decision formats.** `CLAUDE.md` prescribes a dated entry with answer / why /
    alternatives / reversibility / confidence; the skills prescribe a one-line

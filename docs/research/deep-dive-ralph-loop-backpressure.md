@@ -77,7 +77,7 @@ Example: "deepen all shallow modules in `mcp-memory/` per Ousterhout"; "rename a
 - Termination: checklist of files
 
 ### 4.2 Cross-language / cross-repo migration — STRONG fit (4/5)
-Example: porting a Python memory-utility to TypeScript for a future redrobot front-end; migrating a deprecated MCP API across all servers.
+Example: porting a Python memory-utility to TypeScript for a future front-end; migrating a deprecated MCP API across all servers.
 - Huntley's flagship use-case (codebase porting, Amp blog)
 - Back-pressure: builds + types in target language
 
@@ -159,7 +159,7 @@ done
 ## 8. Open questions for owner
 
 1. Pilot greenlight — is the §6 skill-tests task the right first Ralph? Alternatives: deepen-shallow-modules sweep, or `record_decision` provenance backfill across mcp-memory.
-2. Who owns the killswitch when Ralph runs unattended overnight? (3-device problem — Ralph on Main PC at night, owner on laptop next morning.)
+2. Who owns the killswitch when Ralph runs unattended overnight? (3-device problem — Ralph on device A at night, owner on laptop next morning.)
 3. Should `/ralph-loop` become a Jarvis skill, or stay a one-off bash? Skill gives discoverability and Jarvis-aware safety hooks; bash is faster to ship.
 4. SDD interaction — does Ralph consume `specs/<feature>/spec.md` (deep dive #2 §4) as PRD, or does Ralph need its own checklist format?
 5. Telemetry — capture per-iteration cost + diff stats into Supabase (Pillar 4 outcomes), or filesystem-only?

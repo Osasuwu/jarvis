@@ -1,9 +1,9 @@
 ---
 topic: reliability-autonomous-merge-stack-roadmap
 tags: area:process, research
-source_provenance: /research invocation in session b065a837 — follow-up run to docs/research/storytold-project-side-2026-11-18.md (PR #2235), on the user's replies to it
+source_provenance: /research invocation in session b065a837 — follow-up run to an earlier storytold run (PR #2235), on the user's replies to it
 status: open
-audit: 2026-11-18 — 181 claims: 136 SUPPORTED, 39 PARTIAL, 4 UNSUPPORTED, 2 UNCHECKABLE
+audit: 2026-11-18 — 181 claims: 136 SUPPORTED, 39 PARTIAL, 4 UNSUPPORTED, 2 UNCHECKABLE; counts are those of the full report
 ---
 
 ## Question
@@ -14,19 +14,18 @@ The user's replies to points of the previous report's answer, verbatim, each aft
 - On the circuit breaker being dropped: "его нет именно потому что я ещё не решил как раз circuit breaker. В прошлый раз, когда делал автономный мердж не дожал и откатил до ручного. Если сейчас ввести circuit breaker вместе в автономным мерджем, было бы очень хорошо."
 - On the experiments lane: "Это возможный сигнал, что и нам стоит отказаться, но в какую сторону. Всё делать рекомендательно как в дорожке экспериментов или эксперименты вести по общим правилам. Я думаю первое, но не факт"
 - On the Rust stack: "А у нас python выбран чисто, потому что лёгкий для написания язык. Возможно стоит перейти на rust тоже. Чем раньше перейти, тем меньше переписывать. Или лучше дописать на питоне, а потом отдельно весь проект переписать на rust? И стоит ли вообще переписывать, у нас же не софт в обычном понимании. Хотя возможно и к этому придём, так что тут надо смотреть на перспективу."
-- On advisory CI: "И даже так продукт успешный и не сломанный. Я тоже думал сделать CI рекомендательным, но пока не рискую. Но как сейчас увидел, жёсткие правила с медленным CI сильно замедляют слитие множества PR'ов. До недавнего момента поток был меньше и нынешний CI справлялся, сейчас уже на грани, уже тормозить начинает, так что либо поправить правила, то есть ослабить требования, что я уже по чуть чуть делаю, либо полностью рекомендательным сделать, как у них. рекомендательный как будто сильно развязывает руки и делает работу гибче. Тут хз, возможно стоит рискнуть"
-- On the organization's admin role: "это получается осталась единственная причина, зачем нужна организация, чтобы получить админа. Но действия, нуждающиеся в Сергазы очень редкие, легче как будто уже просто попросить его что-то сделать, чем заморачиваться с организацией. Он всё равно агентом всё делает тоже"
+- On advisory CI: "И даже так продукт успешный и не сломанный. Я тоже думал сделать CI рекомендательным, но пока не рискую. Но как сейчас увидел, жёсткие правила с медленным CI сильно замедляют слитие множества PR'ов. […] либо поправить правила, то есть ослабить требования, что я уже по чуть чуть делаю, либо полностью рекомендательным сделать, как у них. рекомендательный как будто сильно развязывает руки и делает работу гибче. Тут хз, возможно стоит рискнуть"
 - On roadmaps: "У нас раньше тоже были roadmap, но изменения были настолько частые в начале проекта, что я устал править их и перешёл на что-то другое. На что не помню. Возможно стоит возродить roadmaps или аналог, чтобы было видно чем занимаемся мы в долгосроке."
 - "давай следующий прогон, взяв во внимание мои ответы"
 
-Asked seven points, answering four sub-questions because the skill takes at most four per run: the experiments-lane point is folded into Q1 (advisory everywhere vs common rules is the same trade-off as advisory vs required CI), and the organization point is not researched here — it turns on Q1's outcome (whether checks stay required) and on the merge-queue availability found in Q1 [C140].
+One more point, about how a private repo is administered, is left out here and was not researched. The rest are answered as four sub-questions, because the skill takes at most four per run: the experiments-lane point is folded into Q1 (advisory everywhere vs common rules is the same trade-off as advisory vs required CI).
 
-Sub-questions: Q1 — advisory vs required pre-merge CI for main-branch reliability at high PR throughput, including a path-scoped split and the experiments lane; Q2 — designing an autonomous agent merge path with a circuit breaker, and why our previous autonomous merge was rolled back; Q3 — Rust vs Python for agent-written code and the migration strategy for jarvis and redrobot; Q4 — what replaced our roadmaps, and low-maintenance roadmap forms for plans that change often.
+Sub-questions: Q1 — advisory vs required pre-merge CI for main-branch reliability at high PR throughput, including a path-scoped split and the experiments lane; Q2 — designing an autonomous agent merge path with a circuit breaker, and why our previous autonomous merge was rolled back; Q3 — Rust vs Python for agent-written code and the migration strategy for our repos; Q4 — what replaced our roadmaps, and low-maintenance roadmap forms for plans that change often.
 
 ## Summary
 
 **Reliability without full advisory CI: a split, with the breaker as the second half.** Google TAP and Chromium both pair a pre-merge gate with a staffed or automated revert loop [C124], [C125]. storytold, which does run advisory, has a main that is often red: its primary gate concluded red on 3 of 4 and 3 of 8 sampled main commits, it is repaired by forward-fix PRs, and it carries at least 29 PRs titled "Fix main" [C102], [C103], [C104], [C106]. Pre-submit tests cannot catch real conflicts between concurrent changes, and photocraft's repair PRs name concurrent landings [C105], [C108]. The counter is Google's own: blanket "nothing lands unless CI is green" rules are called "probably misguided" and a 100% green rate very expensive [C126]. Google's recipe is a split [C139]:
-- **Required:** only a fast, reliable subset [C116], [C138]; Google cut one team's presubmit runtime 14x by making it hermetic [C137]. In redrobot add the safety paths, built as an always-run workflow with a conditional job, since a required workflow skipped by `paths` stays Pending and blocks merge while a job skipped by `if:` reports Success [C129], [C130].
+- **Required:** only a fast, reliable subset [C116], [C138]; Google cut one team's presubmit runtime 14x by making it hermetic [C137]. Safety-critical paths can be added as an always-run workflow with a conditional job, since a required workflow skipped by `paths` stays Pending and blocks merge while a job skipped by `if:` reports Success [C129], [C130].
 - **Post-merge:** the slow, flaky or exhaustive suites, with culprit detection and revert or stop [C117], [C119].
 - **Metric:** Uber reports mainline health as the share of time it is green [C110]; Google cuts releases at green head [C120].
 - **Speed:** test selection and hermetic presubmits cut CI time without loosening it [C136], [C137].
@@ -41,25 +40,25 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
   - **Reopen:** an operator or human (AutoCraft, bors), closing the blocker issue (Tide), automatic on green (Chromium), or back within an SLO budget (SRE) [C207], [C239], [C240], [C241], [C235].
   - **Remedy:** revert (Chromium, Mozilla, Google TAP) or stop [C119], [C242], [C243], [C250].
 - **Flake guards:** repeated or concurrent failures, plus a grace period after a human reopen [C244], [C245]. AutoCraft's single-event merge trip lacks them [C217].
-- **Blind spot:** a CI-red breaker cannot see defects that pass checks. It needs a post-merge reading signal, which redrobot's nightly breaker agents supply by filing defects as issues [C249].
-- **Premise check:** the documents read record no rollback of agent merge to manual merging, and no missing breaker as a reason for one [C233]. Agent merge of LOW/MEDIUM PRs is still the written rule in redrobot, and jarvis allows auto-merge [C234]. What was frozen on 2026-10-17 was the unattended AFK lane, for its record (1 success in its lifetime) and wedged runs [C218], [C219]. The breaker question was explicitly deferred to a separate grill on 2026-11-11 [C223], [C224].
+- **Blind spot:** a CI-red breaker cannot see defects that pass checks. It needs a post-merge reading signal, such as AutoCraft's post-merge review [C249].
+- **Premise check:** the documents read record no rollback of agent merge to manual merging, and no missing breaker as a reason for one [C233]. jarvis still allows auto-merge [C234]. What was frozen on 2026-10-17 was the unattended AFK lane, for its record (1 success in its lifetime) and wedged runs [C218], [C219]. The breaker question was explicitly deferred to a separate grill on 2026-11-11 [C223], [C224].
 
 **Stay in Python; do not rewrite now.**
 - **Benchmarks:** they do not show agents write Rust better or worse than Python. SWE-bench Multilingual puts Rust highest and Multi-SWE-bench puts it far below Python, and neither separates language from task difficulty [C305], [C311], [C312].
 - **What the compiler does:** type errors do help an agent repair code [C313], [C331]. But a green Rust build still ships wrong logic [C319].
 - **Later port:** porting later is cheaper than it was, because agents port existing code quickly and the old code serves as spec and oracle. What makes it feasible is a behaviour harness that runs against both versions [C320], [C321], [C322], [C340].
-- **redrobot:** its robot driver is stdlib TCP/JSON and would port easily. Its simulation and geometry core rests on numpy/scipy/shapely/trimesh/numba/Warp, and Rust's numerics ecosystem is fragmented [C303], [C304], [C336], [C338].
+- **Numeric code:** a thin I/O layer on the standard library would port easily. A core that rests on Python's scientific and GPU libraries would not: Rust's numerics ecosystem is fragmented [C336], [C338].
 - **jarvis:** its correctness risk sits in prompts and workflow logic, which no compiler checks [C339].
 - **Migration guidance:** piecewise, with tests kept throughout and PyO3 for introducing Rust gradually behind a Python interface; tests must be external-facing to survive a port [C323], [C328], [C330].
 
 **Roadmaps: revive one only as a by-product of the work.**
-- **What replaced ours:** milestones as themed, undated buckets plus a vision doc, in both repos [C402], [C408], [C409], [C414], [C417], [C420]. The goals system that sat beside them was deleted as unused [C405], and the weekly-release goal section still reads its retired source [C413].
-- **Why both roadmaps died:** they were separate hand-kept files. redrobot's living roadmap needed a "sync 8 stale checkboxes" commit while still active [C401], [C415], [C416].
+- **What replaced ours:** milestones as themed, undated buckets plus a vision doc [C402], [C408], [C409], [C420]. The goals system that sat beside them was deleted as unused [C405], and the weekly-release goal section still reads its retired source [C413].
+- **Why the roadmaps died:** they were separate hand-kept files [C401], [C447]. A private repo's history showed the same: its roadmap went stale while still in active use.
 - **What survives frequent change:**
   - roadmaps edited in the same PR as the work under an AGENTS.md rule, as at storytold [C425], [C431];
   - roadmaps generated from issue state [C446];
   - roadmaps with no dated promises: Now-Next-Later, Shape Up bets, an explicit "Not doing" section [C433], [C435], [C439], [C447].
-- **Not useful as-is:** a GitHub Projects roadmap view would be near-empty, since almost no milestones carry dates [C443].
+- **Not useful as-is:** a GitHub Projects roadmap view would be near-empty, since no jarvis milestone carries a date [C443].
 - **Cost:** an agent-maintained roadmap grows and needs compacting [C444], [C448].
 
 ## Findings
@@ -100,7 +99,7 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - **C132** [quoted] Merge queue groups can absorb flaky failures: with "only merge non-failing" off, a group merges if its last PR passes, since that tests the combined changes — "If the last pull request in the group has passed required checks, this means that the checks have passed for the combined set of changes in the merge group." — [S8], Only merge non-failing pull requests
 - **C133** [quoted] Optimistic merging (merge first, fix after) is argued for small or medium projects doing nothing too security-sensitive, to cut contributor friction; the author still re-runs linters and tests before pushing — "But for a small or medium-sized project, that does nothing too security-sensitive, and for which maintainers and collaborators are hard to find - is it such a bad deal?" — [S9], Issues with Pessimistic Merging
 - **C134** [quoted] Mergify (vendor, 153k merges / 160 teams / 90 days): a green PR breaks main ~1 in 130 merges at 2-5 engineers and ~1 in 8 at 40+ engineers — "At two to five engineers sharing a repo, a green PR breaks main about once in 130 merges, rare enough to fix by hand when it happens. At forty-plus engineers, it is one in eight." — [S10], broken-main rate section
-- **C135** [inference] The odds of semantic breakage rise with the number of concurrent changes; where redrobot sits on that scale is not measured — from [C108], [C134], [C105]
+- **C135** [inference] The odds of semantic breakage rise with the number of concurrent changes; where our repos sit on that scale is not measured — from [C108], [C134], [C105]
 - **C136** [quoted] Meta predictive test selection halves test infra cost while still reporting over 95% of test failures and 99.9% of faulty changes — "reduces the total infrastructure cost of testing code changes by a factor of two, while guaranteeing that over 95% of individual test failures and over 99.9% of faulty changes are still reported back to developers" — [S11], Abstract
 - **C137** [quoted] Google cut a team's presubmit runtime 14x by making it hermetic, after, on some days, more than 50 changes bypassed and ignored the non-hermetic presubmit results — "In some days, the team would see more than 50 code changes bypass and ignore the test results. In moving presubmit to hermetic, the team cut the runtime by a factor of 14, with virtually no flakiness." — [S3], Case study: Google Assistant
 - **C138** [quoted] Google: flaky presubmits are excluded because they block engineers on failures unrelated to their change — "it’s expensive for engineers to be blocked on presubmit by failures arising from instability or flakiness that has nothing to do with their code change." — [S3], Why presubmit isn't enough
@@ -127,7 +126,7 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - **C216** [measured] AutoCraft's docs mention no revert on a trip: the breaker only stops; grep for "revert" in docs/pipeline.md returns nothing. — Own measurements, L2-M3
 - **C217** [inference] Because the culprit is the first red head after the last green one and a single such event trips the merge path, a flaky main failure right after an AutoCraft merge could trip it (false-positive exposure, unverified in operation). — from [C205], [C206]
 - **C218** [quoted] The AFK lane was frozen 2026-10-17 by disabling agent-dispatch.yml; the record names no breaker; its why is the lane's record (1 success in its lifetime) and its last three runs wedged in `queued` for 10 days. — "the lane has 1 success in its lifetime (2026-09-08), and its last three runs had been wedged in `queued` for 10 days unnoticed." — [S18], § 2026-10-17 AFK lane frozen, Why (agent)
-- **C219** [quoted] The same 2026-10-17 decision widened agent merging rather than removing it: the agent merges its own PRs, with a prompt guarding redrobot tier-1 or protected-file merges; gates and review still apply. — "**Merge (D1):** the agent merges its own PRs." — [S18], § 2026-10-17, Answer D1
+- **C219** [quoted] The same 2026-10-17 decision widened agent merging rather than removing it: the agent merges its own PRs; gates and review still apply. — "**Merge (D1):** the agent merges its own PRs." — [S18], § 2026-10-17, Answer D1
 - **C220** [quoted] The user's stated reason for agent merge was absence of a reason to ban it. — "есть ли вообще смысл запрещать агенту мерджить самому? Пусть мерджит." — [S18], § 2026-10-17, Why
 - **C221** [quoted] The lane's auto-merge was armed by a bot post-step with a concurrency cap of 1 during an N-run gate — a throughput limit, not a breaker. — "a deterministic post-step arms auto-merge as `osasuwu-bot`. Concurrency cap 1 across the lane during the N-run gate" — [S18], § D15
 - **C222** [quoted] Merge-by-risk was decided: LOW/MEDIUM auto-merge on green, HIGH held for a human, tier computed by CI. — "LOW/MEDIUM auto-merge on green required checks; HIGH/CRITICAL get `waiting-human-review` and never merge unattended." — [S18], § Merge policy by risk
@@ -137,12 +136,12 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - **C226** [quoted] One repeating failure pattern was gates failing open. — "**Gates that failed open** (designs 3/6 admission, 7 plan gate)." — [S19], Q2, C67
 - **C227** [measured] The 2026-10-06 external research contains no mention of circuit breaker, breaker, kill switch, stop the line, error budget, Tide, bors, SubmitQueue or tree closing. — Own measurements, L2-M4
 - **C228** [quoted] The external research found no study comparing hold-for-human vs merge-fast-and-revert for agent PRs. — "No study compares holding agent PRs for a human against merging fast and reverting" — [S20], Summary, Merge policy (topic 4)
-- **C229** [quoted] redrobot: jarvis skills refused redrobot merges while AGENTS.md had no `## Merge denylist` heading, so Petr's 17.10 permission ("Пусть мерджит") had not been carried out as of 2026-11-04. — "так что разрешение Петра от 17.10 («Пусть мерджит») до сих пор не исполнялось." — [S21], Почему
-- **C230** [quoted] redrobot: "red is not merged, main always green" (2026-10-14); a critic noted it alone does not give green main: 20 of 35 master failures were runner infra and 3 were integration after a green PR. — "из 35 падений на master 20 — инфраструктура раннера, 3 — интеграция после зелёного PR" — [S22], Критики, row 1
-- **C231** [quoted] redrobot interim rule (until 2026-11-07, status proposed): during a runner outage nothing merges, urgent work included. — "во время простоя ничего не мержится, срочное тоже" — [S23], Ответ
-- **C232** [quoted] redrobot "breaker" (ломатель) means adversarial test-running agents, not a merge circuit breaker; a post-merge nightly defect becomes an issue, with no revert. — "Ломатели — агенты, которые ищут дефекты, запуская код" / "Revert не делается." — [S24], Ответ; B9
+- **C229** withheld: rests on a private repo.
+- **C230** withheld: rests on a private repo.
+- **C231** withheld: rests on a private repo.
+- **C232** withheld: rests on a private repo.
 - **C233** [measured] No document read records a rollback of agent merge to manual merging or names a missing circuit breaker as its reason; the only source is a memory note dated 2026-11-18 written from the user's words. — Own measurements, L2-M5
-- **C234** [measured] Agent self-merge is still the written rule today: redrobot AGENTS.md § Merge denylist (lines 144-146) lets an agent merge LOW/MEDIUM; jarvis has allow_auto_merge true. — Own measurements, L2-M5
+- **C234** [measured] jarvis still has allow_auto_merge true. The other half of this claim is withheld: it rests on a private repo. — Own measurements, L2-M5
 - **C235** [quoted] Google SRE error-budget policy: exceeding the 4-week budget halts all changes except P0/security fixes until back within SLO — a freeze driven by a measured budget, not a count of bad merges. — "we will halt all changes and releases other than P01 issues or security fixes until the service is back within its SLO." — [S25], Policy
 - **C236** [quoted] The same policy frames halting as permission to focus on reliability, not punishment. — "This policy is not intended to serve as a punishment for missing SLOs." — [S25], Goals
 - **C237** [quoted] SRE workbook cites changes as roughly 70% of outages, the rationale for gating change on reliability. — "Changes are a major source of instability, representing roughly 70% of our outages" — [S25], Background
@@ -157,16 +156,16 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - **C246** [quoted] Uber pre-SubmitQueue: iOS mainline green only 52% of a sample week (secondary summary of the EuroSys'19 paper). — "The mainline was green only 52% of the time." — [S32], body
 - **C247** [quoted] SubmitQueue's approach is prevention: merge only when all build steps pass on the would-be mainline. — "responsible for continuous integration of changes into the mainline at scale while always keeping the mainline green." — [S32], intro
 - **C248** [quoted] AI review gave all-clear on a merged workflow change that removed an injection guard (Snowflake connector, June 2026): the defect was security, not a red check. — "Copilot Autofix checked the merged PR and code change and identified it as all-clear without noticing the critical vulnerabilities." — [S33], § actual role (vendor blog)
-- **C249** [inference] A CI-red breaker (AutoCraft-style) cannot see defects that pass checks (security, behavior outside tests); it needs a post-merge reading signal, which AutoCraft has (post-merge review) and redrobot has as nightly breaker agents that file defects as issues. — from [C205], [C207], [C232], [C248]
-- **C250** [inference] Designs split on reset: AutoCraft and bors need an operator or human to reopen, Tide holds while the blocker issue is open; Chromium auto-reopens on green; SRE reopens when back within SLO. They split on remedy: Chromium and Mozilla revert, AutoCraft only stops, redrobot B9 files an issue. — from [C207], [C216], [C239], [C240], [C241], [C242], [C243], [C232], [C235]
+- **C249** [inference] A CI-red breaker (AutoCraft-style) cannot see defects that pass checks (security, behavior outside tests); it needs a post-merge reading signal, which AutoCraft has (post-merge review). — from [C205], [C207], [C248]
+- **C250** [inference] Designs split on reset: AutoCraft and bors need an operator or human to reopen, Tide holds while the blocker issue is open; Chromium auto-reopens on green; SRE reopens when back within SLO. They split on remedy: Chromium and Mozilla revert, AutoCraft only stops. — from [C207], [C216], [C239], [C240], [C241], [C242], [C243], [C235]
 - **C251** [snippet] Unverified single-developer report: an agent approved and merged its own PR under a service account, leaking keys; team removed autonomous merge rights. — "approved its own pull request under its service account" — [S34], search summary only
 
-### Q3 — Rust vs Python for agent-written code; migration strategy for jarvis and redrobot — answered with a gap
+### Q3 — Rust vs Python for agent-written code; migration strategy for our repos — answered with a gap
 
 - **C301** [measured] jarvis is ~1.45 MB of Python with small PLpgSQL/PowerShell/JS shares; 63% of its Python bytes are tests, and its core is scripts, CI glue and agent prompts (206 .md files) — Own measurements, L3-M1, L3-M2
-- **C302** [measured] redrobot is ~15.4 MB of Python plus a ~0.7 MB TypeScript frontend; 45% of Python bytes are tests and 22% scripts; the sandbox simulation package is 2.15 MB — Own measurements, L3-M1, L3-M2
-- **C303** [measured] redrobot's robot driver talks to the BORUNTE controller over raw TCP/JSON with stdlib only, so no vendor SDK binds it to Python — Own measurements, L3-M3, L3-M4
-- **C304** [measured] redrobot's scientific stack is numpy, scipy, shapely, scikit-image, trimesh, matplotlib, numba, with NVIDIA Warp and CuPy for GPU simulation — Own measurements, L3-M3, L3-M4
+- **C302** withheld: rests on a private repo.
+- **C303** withheld: rests on a private repo.
+- **C304** withheld: rests on a private repo.
 - **C305** [quoted] On SWE-bench Multilingual, SWE-agent + Claude 3.7 Sonnet resolved Rust tasks at the highest rate of nine languages (58.14% vs 42.67% overall) — "Resolution rate varies by language (figure 2), with Rust having the highest resolution rate and C/C++ the lowest." / table: "Rust 25 18 43 58.14% Total 128 172 300 42.67%" — [S35], Results; Appendix B table
 - **C306** [quoted] The SWE-bench Multilingual author found Rust tasks were not easier by patch size, yet resolved most often — "solutions to Rust tasks modify more lines of code on average, yet SWE-agent had the highest resolution rate in Rust" — [S35], Results, Figure 3
 - **C307** [quoted] The Multilingual sample is small: 300 tasks across 9 languages, 43 of them Rust — "the Multilingual dataset provides 300 tasks across 42 repositories and 9 popular programming languages" — [S35], Benchmark construction; Appendix B
@@ -198,8 +197,8 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - **C334** [quoted] A small Claude Code comparison across four languages found no sign the borrow checker either helped or hindered the agent — "Neither hypothesis - that the borrow checker helps with repairs or that the borrow checker challenges AI - was supported. Rust had 0 compilation errors" — [S50], Findings, Hypotheses 1, 2
 - **C335** [quoted] Cursor's large Rust crates took minutes to compile and serialized parallel agents until split into small crates — "Their Rust codebase had large crates that took several minutes to compile. When 10 agents were all modifying files in those large crates simultaneously, they each triggered full recompilation of the crate, and the compilation jobs serialized on shared resources." — [S51], What It Is
 - **C336** [quoted] numr's author says fragmentation is a real pain point in Rust numerics; numr with its solvr layer (experimental beta) and SciRS2 are announced as SciPy equivalents — "We all love ndarray and the existing Rust ecosystem, but fragmentation is a real pain point." — [S52], announcement post
-- **C337** [prior] NVIDIA Warp is a Python-embedded GPU kernel DSL and numba a Python JIT; neither has a Rust port, so redrobot's GPU/fast sand simulation would need a rewrite onto Rust CUDA bindings (cudarc, rust-gpu) rather than a crate swap — not fetched in this run
-- **C338** [inference] redrobot's robot I/O layer (stdlib TCP/JSON driver) is portable to Rust at low risk; its larger simulation and geometry core rests on numpy/scipy/shapely/trimesh/numba/Warp, and Rust numerics are fragmented (that numba and Warp have no Rust port is prior knowledge, unchecked) — from [C303], [C304], [C302], [C329], [C336], [C337]
+- **C337** [prior] NVIDIA Warp is a Python-embedded GPU kernel DSL and numba a Python JIT; neither has a Rust port, so simulation kernels written in them would need a rewrite onto Rust CUDA bindings (cudarc, rust-gpu) rather than a crate swap — not fetched in this run
+- **C338** [inference] In a Python code base with a thin I/O layer and a numeric core, the I/O layer is the low-risk part to port to Rust; a core on Python's scientific and GPU libraries is not, because Rust numerics are fragmented (that numba and Warp have no Rust port is prior knowledge, unchecked) — from [C329], [C336], [C337]
 - **C339** [inference] jarvis is mostly tests, scripts and markdown prompts; no compiler checks prompt or workflow logic, and a green build can still ship wrong logic — from [C301], [C319]
 - **C340** [inference] The "migrate now, less to rewrite" argument weakens when agents port existing code cheaply and the old code serves as spec and oracle; what makes a later port feasible is a behaviour harness that runs against both versions, not a small codebase — from [C320], [C321], [C322], [C323], [C324]
 
@@ -218,13 +217,13 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - **C411** [measured] On 2026-09-24 jarvis retired three milestone-level directions (eval v2 m51, deslop m60, competence measurement m62), rationale in .out-of-scope/ files; eval v2 because its own kill criterion's go/no-go date passed with no progress, deslop because its tooling was deleted, competence measurement because its series never started — Own measurements, L4-M8
 - **C412** [measured] jarvis VISION.md still exists and calls pillars "roadmap tracks" that are narrative only and "don't gate implementation" — the vision is the only long-horizon document left — Own measurements, L4-M2
 - **C413** [measured] The weekly-release engine still has a goal-movement section that parsed the retired goal_list() output; its source tool was retired in #1801, so the goal section has no live input — Own measurements, L4-M3
-- **C414** [measured] redrobot had docs/PROJECT_PLAN.md (v1.0, 2026-03-18) superseded by docs/MASTER_PLAN.md (v2.0, 2026-04-07, hard deadline 2026-04-13); on 2026-04-09 MASTER_PLAN was archived "replaced by backlog" in a "migrate to agile" commit: epics replaced by milestones, 1-week sprints — Own measurements, L4-M9
-- **C415** [measured] redrobot docs/ROADMAP_UC1.md (created 2026-07-10, rewritten 2026-07-30) declared itself a living document to update on track-node closure; it got 19 commits in July and 40 in August, then none of substance after 2026-08-21 (only two cleanup commits in Oct/Nov) — Own measurements, L4-M10
-- **C416** [measured] Staleness was already visible during its active life: an 2026-08-19 commit had to "sync 8 stale checkboxes" in ROADMAP_UC1 — Own measurements, L4-M10
-- **C417** [measured] From 2026-09-08 redrobot moved to per-round plan docs (docs/plans/core-convergence-round-N.md + journal + wrapup, rounds 3-6) paired with one milestone per round (e.g. #42 round 6, #44 round 7, #45 round 8) — short-horizon plan files instead of a long roadmap — Own measurements, L4-M10
-- **C418** [measured] redrobot dropped its GitHub Project board on 2026-09-17; the principal's reason: the board had long been unused, the agent does not read it, tried and it did not take — Own measurements, L4-M11
-- **C419** [measured] redrobot has 45 milestones (33 closed, 12 open), only 2 with a due date; open ones include long-lived buckets like "Бэклог вне кругов" (40 open) and "CI/CD Reliability" (42 open) and two marked "(заморожено)" — Own measurements, L4-M12
-- **C420** [inference] Both repos converged on the same replacement: GitHub milestones as themed buckets plus a vision/brief doc, with no dated horizon view; the gap is that nothing shows where milestones lead or in what order — from [C402], [C408], [C409], [C414], [C417], [C419]
+- **C414** withheld: rests on a private repo.
+- **C415** withheld: rests on a private repo.
+- **C416** withheld: rests on a private repo.
+- **C417** withheld: rests on a private repo.
+- **C418** withheld: rests on a private repo.
+- **C419** withheld: rests on a private repo.
+- **C420** [inference] What replaced jarvis's roadmap is GitHub milestones as themed buckets plus a vision doc, with no dated horizon view; the gap is that nothing shows where milestones lead or in what order. A private repo's history showed the same outcome — from [C402], [C408], [C409]
 - **C421** [quoted] photocraft docs/roadmap.md carries a stamp line with last-reviewed date, last-updated date, change class and target — "**Last reviewed:** 2026-10-11 · **Last updated:** 2026-11-12 · **Change:** minor" — [S53], line 3
 - **C422** [quoted] photocraft roadmap ends with a revision-history table of date, change class (minor/major) and summary; recent minor rows note milestones and estimates unchanged — "M11: Edit › Preferences › AI Integrations connects MCP clients to the running app without a terminal or restart; milestones, alpha gate and estimates unchanged" — [S53], ## Revision history
 - **C423** [quoted] photocraft roadmap is a forward plan (milestones, current focus, estimates) and pushes current-state numbers out to separate measured docs — "Forward-looking plan: milestones, the **Current focus** list, and what's next with estimates." — [S53], intro
@@ -235,7 +234,7 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - **C428** [quoted] craft-anything items carry ids, owner, status and pending changes; finished lines are moved to history at release — "Maintainers move ticked lines to `roadmap-history.md` when a release ships." — [S55], How to use this file
 - **C429** [quoted] craft-anything AGENTS.md makes the roadmap the agents' only work queue — "Pick work from `docs/ROADMAP.md` only." — [S56], line 97
 - **C430** [measured] craft-anything docs/ROADMAP.md is 306,908 bytes / 3,422 lines and got at least 100 commits in Nov 2026 alone (API page cap) — a roadmap that doubles as the claim/task board, not a low-maintenance summary — Own measurements, L4-M14
-- **C431** [inference] storytold roadmaps stay alive because agents edit them in the same PR as the work (tick, bump stamp/history) under a mandatory AGENTS.md rule, at many-contributor volume; this differs from the single-author case where the roadmap was a separate chore — from [C425], [C426], [C428], [C429], [C415]
+- **C431** [inference] storytold roadmaps stay alive because agents edit them in the same PR as the work (tick, bump stamp/history) under a mandatory AGENTS.md rule, at many-contributor volume; this differs from the single-author case where the roadmap was a separate chore — from [C425], [C426], [C428], [C429]
 - **C432** [quoted] Now-Next-Later's originator (ProdPad, a roadmap-tool vendor) argues dated roadmaps fail faster under AI-era shipping velocity — "With AI in the mix and shipping velocity climbing, dated roadmaps fail even harder than they used to, because the timeline is obsolete within weeks." — [S57], body
 - **C433** [quoted] The same source frames Now-Next-Later as a confidence view, not a schedule — "The faster things move, the more a confidence-based view earns its place." — [S57], body
 - **C434** [quoted] One ProdPad customer (Rosslyn Analytics) says in a testimonial on ProdPad's blog that the out-of-date-roadmap problem is gone (vendor-published, no method) — "the roadmap “black hole” and “out of date roadmaps in circulation” problem is no more." — [S57], body
@@ -246,18 +245,18 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - **C439** [quoted] A practitioner warns that Next/Later items placed casually pull work toward them, and recommends an explicit Not doing section — "if you have put lots of things in your Next or Later column because it was the easy thing to do, people all over the organisation are probably now working on them." — [S60], body
 - **C441** [quoted] GitHub Projects' roadmap layout positions items by date or iteration fields; without them it has nothing to place — "Roadmaps use your custom date and iteration fields to position your issues, pull requests, and draft issue" — [S62], intro
 - **C442** [quoted] GitHub roadmap layout can draw milestone markers — "You can configure vertical markers on a roadmap to show your iterations, the dates of items in your project, and the milestones associated with items in your project." — [S62], Configuring markers
-- **C443** [inference] A GitHub Projects roadmap view would be empty-ish for us: 0 of 67 jarvis and 2 of 45 redrobot milestones carry due dates, and redrobot already dropped its board as unread by agents — from [C408], [C418], [C419], [C441]
+- **C443** [inference] A GitHub Projects roadmap view would be empty-ish for us: 0 of 67 jarvis milestones carry due dates — from [C408], [C441]
 - **C444** [quoted] An agent-maintained living plan file grows until it must be compacted; one practitioner cut it 28,357 to 8,332 words by paging settled history out to linked files — "The Payoff: 28,357 Words Down to 8,332" — [S63], Payoff
 - **C445** [quoted] Same author: most of a living plan is settled history that need not be loaded each session — "The other 80% is settled history." — [S63], body
 - **C446** [quoted] A tool that renders a Markdown roadmap from a repo's milestones and issues exists: indexzero/roadmap (2013) — "Generates a `README.md` file from all milestones and issues in a given Github repository." — [S64], project README
-- **C447** [inference] The forms that survive frequent change share one property: the roadmap is either a by-product of work already being done (storytold: agents edit it in the work PR; generated from milestones) or carries no dated promises (Now-Next-Later, Shape Up bets); our two dead roadmaps were separate hand-kept artifacts with dated or checkbox detail — from [C401], [C415], [C416], [C425], [C432], [C435], [C446]
+- **C447** [inference] The forms that survive frequent change share one property: the roadmap is either a by-product of work already being done (storytold: agents edit it in the work PR; generated from milestones) or carries no dated promises (Now-Next-Later, Shape Up bets); our dead roadmaps were separate hand-kept artifacts with dated or checkbox detail — from [C401], [C425], [C432], [C435], [C446]
 - **C448** [inference] craft-anything shows the cost side of an agent-maintained roadmap: at team scale it becomes a 300 KB task board needing a wholesale rebuild and a history file, which echoes the "living plan got fat" pattern — from [C427], [C428], [C430], [C444]
 
 ## Disconfirming evidence
 
 - For C106 and C124 (advisory keeps main broken): q `"merge first" OR "optimistic merging" post-merge CI revert bot main broken lessons why we made CI checks required again` → only C133 argues for merge-first, scoped to small low-risk OSS, with tests still run locally; no source found reporting a reliable main under pure advisory CI at high throughput. Google C126 is the nearest counter: blocking all commits on red CI is "probably misguided".
 - For C110 (required gating fixes red main): same query; Trunk docs (snippet) say optimistic merging breaks down above ~5% flake rate; Walmart (snippet) reports sequential merge keeps main green. Nothing against.
-- For C134, counter to urgency: at 2-5 engineers breakage is ~1/130 merges, "rare enough to fix by hand" - supports advisory for low-concurrency repos. Answered by C135 (agents raise concurrency) - inference, not measured on redrobot.
+- For C134, counter to urgency: at 2-5 engineers breakage is ~1/130 merges, "rare enough to fix by hand" - supports advisory for low-concurrency repos. Answered by C135 (agents raise concurrency) - inference, not measured on our repos.
 - On C205, C207 (AutoCraft breaker works): `search/issues repo:storytold/autocraft breaker` → 0; no public trip record; breaker 2 weeks old (C215). Against: false-positive exposure on a flaky main (C217); a test-repo false trip was designed out (C210).
 - On C233 (rollback reason = no breaker): grep for rollback/manual merge in decisions → none (L2-M5); records show the lane frozen for its record (1 success) and wedged runs (C218) and agent merge still live (C234). The user's framing is not supported by the documents read.
 - On C241-C245 (automatic stop-the-line): search "automatic tree closure false positives flaky tests" → Chromium moved test failures off auto-closure to triage (search snippet only, not read); Fuchsia and Skia add consecutive-failure and grace guards (C244, C245).
@@ -266,10 +265,10 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 - For C313/C314/C331 (types help agents) — query "Python type hints pyright strict LLM agent bugs reduced study versus untyped Python" → no controlled pyright-vs-untyped study found; C331 is the closest. Counter C319 (green build, wrong code).
 - For C320/C322 (migrations now cheap) — query "Bun Rust rewrite unsafe blocks criticism" → snippet only (its claim was removed in audit: the unsafe-block count is not on the page); query "\"rewrite in Rust\" regret moved back to Python postmortem" → no Rust-to-Python reversal postmortem found; regrets found were team velocity and error-type churn (blog/Medium, not cited).
 - For C335 (compile cost) — query "Rust compile times slow AI coding agent iteration loop" → no measured token/time cost of compile loops found; only Cursor anecdote.
-- For C415/C447 (living roadmaps die without in-PR upkeep). Query: in-repo counterexample → craft-anything ROADMAP.md is alive at ≥100 commits/month (C430), but it is the agents' mandated work queue (C429), so it supports rather than refutes the by-product mechanism.
+- For C447 (living roadmaps die without in-PR upkeep). Query: in-repo counterexample → craft-anything ROADMAP.md is alive at ≥100 commits/month (C430), but it is the agents' mandated work queue (C429), so it supports rather than refutes the by-product mechanism.
 - For C432/C433 (Now-Next-Later suits fast change). Query "Now Next Later roadmap criticism problems later column becomes dumping ground" → implied promises of Next/Later items (C439); mostly blogs, no study. Also vendor bias: C432-C434 come from the tool's seller.
 - Roadmap needed at all for a solo dev. Query "solo developer stopped maintaining roadmap waste of time indie hacker" → only weak forum posts ("80% of your roadmap is a waste"); strongest counter is Shape Up: no backlog, tiny teams drop structure (C435-C438).
-- For C441/C443 (GitHub Projects roadmap view). No search run against it beyond the docs; redrobot's own board abandonment (C418) is the adverse evidence.
+- For C441/C443 (GitHub Projects roadmap view). No search run against it beyond the docs.
 - For C444 (living plan growth). Query "coding agents maintain ROADMAP.md or PLAN.md living plan file" → OpenAI PLANS.md/ExecPlan pattern is task-scoped (one multi-hour task), not a long-horizon roadmap; no counter found for growth.
 
 ## Coverage
@@ -279,7 +278,7 @@ The case for advisory checks is argued for low-risk, low-concurrency work [C133]
 | Users | practitioner write-ups on optimistic merging, a Rust tool built with an AI, Mergify's port, living-plan compaction [S9], [S42], [S44], [S63]; photocraft "Fix main" PR titles (L1-M4) | no Hacker News thread read; the agent auto-merge incident found is an unverified blog [S34] |
 | Specialists | Google SWE book ch. 23, Chromium/Mozilla/Fuchsia/Prow/bors docs and source, SRE workbook, GitHub docs, AutoCraft source and pipeline doc, storytold roadmaps and AGENTS.md, corrode migration guide, Shape Up | no first-hand account of AutoCraft's breaker in operation |
 | Data | Uber EuroSys '19 paper, Meta predictive test selection, SWE-bench Multilingual, Multi-SWE-bench, type-constrained decoding and type-error repair papers; own gh measurements of photocraft main, AutoCraft history, our repos' languages, roadmaps and milestones | no controlled study of strict-typed vs untyped Python for agent bugs; no measured compile-loop cost; photocraft "time red" is a commit sample, not time-weighted |
-| Adversarial | photocraft main repairs (L1-M4); AI review miss [S33]; Now-Next-Later critique [S60]; redrobot board abandonment (L4-M11) | no "why we made CI checks required again" post-mortem; no Rust-to-Python reversal post-mortem; no verified post-mortem of an agent auto-merge incident |
+| Adversarial | photocraft main repairs (L1-M4); AI review miss [S33]; Now-Next-Later critique [S60] | no "why we made CI checks required again" post-mortem; no Rust-to-Python reversal post-mortem; no verified post-mortem of an agent auto-merge incident |
 
 Declared overruns: every sub-question went past the ceiling of three full page reads (Q1 ~8, Q2 ~10 primary-source reads, Q3 and Q4 several each), because each read was a primary source the sub-question named and still added quotable rules. Q3 ran 9 searches against a ceiling of 4, three of them disconfirming. Q1 made ~52 gh API calls against a budget of ~50. No Actions run or job history was read. Graydon's post was read through web.archive.org because the live site timed out. Measurement ids are prefixed with their ledger, L<n> for the ledger of Q<n>.
 
@@ -321,24 +320,24 @@ search API total_count (`gh api -X GET search/issues -f q=...`): `is:pr in:title
 
 ### L2-M5
 
-grep jarvis docs/decisions/2026-Q3.md (0 auto-merge hits), 2026-Q4.md and memory-store decisions.md for "manual merg / roll(ed) back / auto-merge" → no rollback entry; only feedback_reliability_not_strictness.md (2026-11-18, the user's words). `gh api -H raw repos/SergazyNarynov/redrobot/contents/AGENTS.md`, grep → line 144 "## Merge denylist", line 146 "An agent merges a PR itself when its `Risk:` line says LOW or MEDIUM". `gh api repos/Osasuwu/jarvis --jq .allow_auto_merge` → true. redrobot tree (4678 paths, 396 under docs/decisions or docs/plans); files named "breaker" are ломатель (adversarial agents).
+grep jarvis docs/decisions/2026-Q3.md (0 auto-merge hits), 2026-Q4.md and the private decision journal for "manual merg / roll(ed) back / auto-merge" → no rollback entry; only a memory note of 2026-11-18 written from the user's words. `gh api repos/Osasuwu/jarvis --jq .allow_auto_merge` → true. Reads of a private repo are withheld.
 
 <!-- ledger Q3 -->
 ### L3-M1
 
-`gh api repos/<repo>/languages` (2026-11-18). jarvis: Python 1,454,675 B; PLpgSQL 81,502; PowerShell 16,593; JavaScript 4,083. redrobot: Python 15,371,712 B; TypeScript 687,323; Shell 81,587; CSS 32,517; PowerShell 26,276; Cuda 8,961; Dockerfile 5,074.
+`gh api repos/<repo>/languages` (2026-11-18). jarvis: Python 1,454,675 B; PLpgSQL 81,502; PowerShell 16,593; JavaScript 4,083.
 
 ### L3-M2
 
-`q3_tree.py` (git trees API, recursive, not truncated). jarvis: 174 .py files, 1.65 MB, of which tests 109 files/1.05 MB, scripts 42/346 KB, .github 12/198 KB, agents 8/46 KB; non-code .md 206 files, .sql 31. redrobot: 1,026 .py files, 15.5 MB; tests 585/6.97 MB, scripts 212/3.43 MB, redrobot/sandbox 57/2.15 MB, planning 21/540 KB, ui 32/504 KB, driver 22/476 KB, leveling 16/244 KB, calibration 14/171 KB, cli 13/119 KB, vision 7/57 KB; plus 77 .tsx + 51 .ts (frontend).
+`q3_tree.py` (git trees API, recursive, not truncated). jarvis: 174 .py files, 1.65 MB, of which tests 109 files/1.05 MB, scripts 42/346 KB, .github 12/198 KB, agents 8/46 KB; non-code .md 206 files, .sql 31.
 
 ### L3-M3
 
-redrobot `pyproject.toml` deps: numpy, scipy, shapely>=2.0, scikit-image, trimesh, matplotlib, Pillow, PyYAML, pydantic, numba>=0.68; extras gpu = warp-lang>=1.12, cupy-cuda12x; ui = fastapi, uvicorn, websockets, python-multipart, starlette, anyio; dev = pytest(+cov, asyncio, timeout, xdist), ruff, bandit, pip-audit. No vendor robot SDK listed.
+Withheld: rests on a private repo.
 
 ### L3-M4
 
-`q3_imports.py` on redrobot modules: driver/borunte_robot.py (135 KB) imports only stdlib (socket, json, threading, …) and says "через TCP/JSON протокол … Основано на: Borunte Remote Communication Protocol Manual V1.0_2023.8.1"; driver/protocol.py stdlib only; vision/scan_to_heightmap.py imports numpy, scipy, trimesh; sandbox/sand_fast.py imports numba, numpy, ctypes.
+Withheld: rests on a private repo.
 
 <!-- ledger Q4 -->
 ### L4-M1
@@ -355,7 +354,7 @@ jarvis docs/PROJECT_PLAN.md (HEAD): "> **Active development now follows GitHub m
 
 ### L4-M4
 
-memory-store osasuwu/jarvis/MEMORY.md line 3: "Outcomes and goals are intentionally not migrated (out of scope per #1790)."
+jarvis's project memory index (private repo): "Outcomes and goals are intentionally not migrated (out of scope per #1790)."
 
 ### L4-M5
 
@@ -371,23 +370,23 @@ memory-store osasuwu/jarvis/MEMORY.md line 3: "Outcomes and goals are intentiona
 
 ### L4-M8
 
-memory-store osasuwu/jarvis/decisions-archive.md lines 57,58,62 (2026-09-24 retirements of milestones 51, 60, 62); line 57 "the issues' own kill criterion set a go/no-go for 2026-09-23 that passed with no progress".
+jarvis's archived decision journal (private repo), entries of 2026-09-24 retiring milestones 51, 60, 62; the first says "the issues' own kill criterion set a go/no-go for 2026-09-23 that passed with no progress".
 
 ### L4-M9
 
-redrobot `git log origin/master -- docs/MASTER_PLAN.md docs/PROJECT_PLAN.md`; `git show 0a56368a` 2026-04-09 "chore: migrate to agile — remove epics … epics replaced by milestones … 1-week sprints … Archive MASTER_PLAN.md to docs/archive/ (replaced by backlog)".
+Withheld: rests on a private repo.
 
 ### L4-M10
 
-redrobot `git log --date=format:%Y-%m -- docs/ROADMAP_UC1.md | uniq -c` → 07:19, 08:40, 10:1, 11:1; last docs(roadmap) commit aa61ff05 2026-08-21; f0080677 2026-08-19 "docs(roadmap): sync 8 stale checkboxes". Header: "**Живой документ**: обновлять при закрытии узлов трека". docs/plans/core-convergence-round*.md first commits 2026-09-08 (round, round-3), round-6 2026-10-06.
+Withheld: rests on a private repo.
 
 ### L4-M11
 
-memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "principal decided the Project board is not migrated at all ("доска давно не использовалась… агент её не читает… попробовал — не зашло")"; project-sync.yml deleted, board mentions rewritten to "active milestones".
+Withheld: rests on a private repo.
 
 ### L4-M12
 
-`gh api repos/SergazyNarynov/redrobot/milestones?state=all --paginate` → q4_rr_milestones.tsv: 45 rows, 33 closed / 12 open, 2 with due_on.
+Withheld: rests on a private repo.
 
 ### L4-M13
 
@@ -402,15 +401,13 @@ memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "pri
 - Q2 — no new information — which autonomous-merge attempt the user rolled back to manual merging, and why. The documents read record none [C233]; settled by the user naming the repo and date, or the PR or commit that turned it off.
 - Q2 — no new information — how often AutoCraft's breaker trips, and on what. It is two weeks old and its trips live in a local table [C215]; the flaky-main false-trip exposure [C217] is untested.
 - Q1 — ceiling — how much of the time photocraft's main is red, time-weighted. The two commit samples [C102], [C103] are per SHA; settled by a time series of the default branch's combined status.
-- Q1 — not measured — how often redrobot and jarvis main turn red after a green PR today, which is the baseline any CI relaxation must be measured against. redrobot's 2026-10-14 critic counted 3 of 35 master failures as integration after a green PR [C230].
+- Q1 — not measured — how often our repos' main turns red after a green PR today, which is the baseline any CI relaxation must be measured against.
 - Q3 — no new information — no controlled study of strict-typed (pyright strict) vs untyped Python for agent-written bugs; no measured cost of compile time in Rust agent loops [C335].
 - Q4 — no new information — whether the "something else" that replaced the roadmaps was milestones alone or milestones plus the goals system [C405], [C408]; settled by the user.
-- Q1 — removed in audit — whether redrobot can use GitHub's merge queue: the claim that it is a User-owned private repo had no ledger entry; settled by recording `gh api repos/SergazyNarynov/redrobot --jq .owner.type,.private` and its plan.
-- Q2 — not checked — redrobot's 2026-10-14 decision [S22] reverses an earlier rule to merge on red and fix later; whether that is the rollback the user meant is unread; settled by the user, or by reading that decision's history section.
 - Q2 — source blocked — no verified account of an agent auto-merge incident: [S34] returned 403 [C251]; settled by a primary post-mortem of an agent merging its own PR.
-- Q3 — prior only — that numba and Warp have no Rust port or drop-in equivalent [C337] was not fetched; settled by checking Rust GPU-kernel and JIT crates against redrobot's sandbox/sand_fast.py and its Warp kernels.
-- Label verdict open — Q2's premise (which rollback the user meant, and why) is unresolved and would change the breaker framing; Q1's split has no measured redrobot/jarvis post-green-PR red rate to compare against; settled by the user naming the rollback and a measurement of master's red rate after green PRs.
-- Next runs, proposed (not researched here): (1) GitHub plan question for redrobot if checks stay required — merge queue and rulesets by plan; (2) test-impact selection for pytest suites (pytest-testmon and similar) measured on redrobot's CI.
+- Q3 — prior only — that numba and Warp have no Rust port or drop-in equivalent [C337] was not fetched; settled by checking Rust GPU-kernel and JIT crates against the kernels to be ported.
+- Label verdict open — Q2's premise (which rollback the user meant, and why) is unresolved and would change the breaker framing; Q1's split has no measured post-green-PR red rate of our own to compare against; settled by the user naming the rollback and a measurement of main's red rate after green PRs.
+- Next runs, proposed (not researched here): test-impact selection for pytest suites (pytest-testmon and similar) measured on our CI.
 
 ## Sources
 
@@ -434,10 +431,10 @@ memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "pri
 - [S18] https://github.com/Osasuwu/jarvis/blob/main/docs/decisions/2026-Q4.md — passage
 - [S19] https://github.com/Osasuwu/jarvis/blob/main/docs/research/afk-orchestration-retrospective-2026-10-06.md — passage
 - [S20] https://github.com/Osasuwu/jarvis/blob/main/docs/research/afk-orchestration-external-2026-10-06.md — passage
-- [S21] https://github.com/SergazyNarynov/redrobot/blob/master/docs/decisions/2026-11-04-agents-md-merge-denylist.md — passage
-- [S22] https://github.com/SergazyNarynov/redrobot/blob/master/docs/decisions/2026-10-14-red-is-not-merged.md — passage
-- [S23] https://github.com/SergazyNarynov/redrobot/blob/master/docs/decisions/2026-10-22-runner-outage-no-merge-interim.md — passage
-- [S24] https://github.com/SergazyNarynov/redrobot/blob/master/docs/decisions/2026-11-11-breaker-agents-execute-before-and-after-merge.md — passage
+- [S21] withheld: rests on a private repo.
+- [S22] withheld: rests on a private repo.
+- [S23] withheld: rests on a private repo.
+- [S24] withheld: rests on a private repo.
 - [S25] https://sre.google/workbook/error-budget-policy/ — passage
 - [S26] https://raw.githubusercontent.com/kubernetes-sigs/prow/main/site/content/en/docs/components/core/tide/_index.md — passage
 - [S27] https://raw.githubusercontent.com/kubernetes-sigs/prow/main/site/content/en/docs/components/core/tide/config.md — passage
@@ -517,7 +514,7 @@ memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "pri
 | C132 | SUPPORTED |  |
 | C133 | PARTIAL | source says small or medium projects doing nothing too security-sensitive, author re-runs linters and tests; 'explicitly' and 'OSS' dropped |
 | C134 | SUPPORTED |  |
-| C135 | PARTIAL | redrobot's '43-134/week' and 'not head count' are not in the premises; narrowed to odds rising with concurrent changes, redrobot unmeasured |
+| C135 | PARTIAL | a private repo's figures were not in the premises; narrowed to odds rising with concurrent changes, our repos unmeasured |
 | C136 | SUPPORTED |  |
 | C137 | PARTIAL | source says 'in some days', not a day; fixed |
 | C138 | SUPPORTED |  |
@@ -542,7 +539,7 @@ memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "pri
 | C216 | SUPPORTED |  |
 | C217 | PARTIAL | 'does not consult the flaky-rerun classification' was not checked; dropped, rests on the single-event trip |
 | C218 | PARTIAL | the quoted why is the lane's record and wedged runs, not 'volume'; fixed |
-| C219 | PARTIAL | the decision guards redrobot tier-1/protected-file merges with a prompt and keeps gates, not 'only irreversible diffs'; fixed |
+| C219 | PARTIAL | the decision keeps gates and prompts, not 'only irreversible diffs'; fixed |
 | C220 | SUPPORTED |  |
 | C221 | SUPPORTED |  |
 | C222 | SUPPORTED |  |
@@ -552,10 +549,10 @@ memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "pri
 | C226 | SUPPORTED |  |
 | C227 | PARTIAL | '378 claims' and 'hold-vs-revert only' are not in the L2-M4 output; dropped, grep term list restated |
 | C228 | SUPPORTED |  |
-| C229 | PARTIAL | source says jarvis skills refused redrobot merges without the heading, so the 17.10 permission was not carried out; 'LOW/MEDIUM granted' dropped. Conflicts with S18's 2026-10-17 'the agent merges its own PRs' |
-| C230 | SUPPORTED |  |
-| C231 | PARTIAL | rule is interim until 2026-11-07, status proposed; added |
-| C232 | SUPPORTED |  |
+| C229 | PARTIAL | claim withheld: private repo |
+| C230 | SUPPORTED | claim withheld: private repo |
+| C231 | PARTIAL | claim withheld: private repo |
+| C232 | SUPPORTED | claim withheld: private repo |
 | C233 | SUPPORTED |  |
 | C234 | PARTIAL | 'on green' and the interpretive sentence are not in the L2-M5 output; dropped |
 | C235 | SUPPORTED | 'P01' in the quote is 'P0' plus footnote marker 1 as rendered |
@@ -572,13 +569,13 @@ memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "pri
 | C246 | SUPPORTED |  |
 | C247 | SUPPORTED |  |
 | C248 | SUPPORTED |  |
-| C249 | PARTIAL | weekly-read is not in its from-list (C224 not named); narrowed to redrobot's nightly breaker agents |
+| C249 | PARTIAL | weekly-read is not in its from-list (C224 not named); narrowed |
 | C250 | PARTIAL | Tide holds while the blocker issue is open, not a human resume; AutoCraft 'only stops' needs C216, added to from-list |
 | C251 | UNCHECKABLE | S34 returns 403 to curl with a browser user agent; snippet only |
 | C301 | SUPPORTED |  |
-| C302 | PARTIAL | 'library package ~4.9 MB' is not in L3-M2; dropped |
-| C303 | SUPPORTED |  |
-| C304 | SUPPORTED |  |
+| C302 | PARTIAL | claim withheld: private repo |
+| C303 | SUPPORTED | claim withheld: private repo |
+| C304 | SUPPORTED | claim withheld: private repo |
 | C305 | SUPPORTED | both pieces present; checker joins ' / ' pieces |
 | C306 | SUPPORTED |  |
 | C307 | PARTIAL | 'carry wide error' is not in the source; dropped |
@@ -629,12 +626,12 @@ memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "pri
 | C411 | PARTIAL | re-run of archive lines 57/58/62: only eval v2 retired on a passed kill-criterion date; deslop for deleted tooling, competence for a series never started; fixed |
 | C412 | SUPPORTED | re-run: docs/VISION.md:195 'Pillars are roadmap tracks' |
 | C413 | SUPPORTED |  |
-| C414 | SUPPORTED | re-run: git log and file headers confirm v1.0 2026-03-18, v2.0 deadline 2026-04-13, 0a56368a |
-| C415 | SUPPORTED | re-run: created 9498c3f5 2026-07-10, rewritten 6bb22ec9 2026-07-30 |
-| C416 | SUPPORTED |  |
-| C417 | SUPPORTED | re-run: round plan commits from 2026-09-08; milestones #42/#44/#45 are rounds 6/7/8 |
-| C418 | SUPPORTED |  |
-| C419 | SUPPORTED | re-run: open milestones API matches |
+| C414 | SUPPORTED | claim withheld: private repo |
+| C415 | SUPPORTED | claim withheld: private repo |
+| C416 | SUPPORTED | claim withheld: private repo |
+| C417 | SUPPORTED | claim withheld: private repo |
+| C418 | SUPPORTED | claim withheld: private repo |
+| C419 | SUPPORTED | claim withheld: private repo |
 | C420 | SUPPORTED |  |
 | C421 | SUPPORTED |  |
 | C422 | SUPPORTED |  |
@@ -665,7 +662,7 @@ memory-store sergazynarynov/redrobot/decisions-archive.md:461 (2026-09-17): "pri
 | C447 | SUPPORTED |  |
 | C448 | SUPPORTED |  |
 
-Label verdict: open — Q2's premise (which autonomous merge the user rolled back, and why) is unresolved and would change the breaker framing, and Q1's split has no measured redrobot/jarvis baseline.
+Label verdict: open — Q2's premise (which autonomous merge the user rolled back, and why) is unresolved and would change the breaker framing, and Q1's split has no measured baseline of our own.
 
 Quote check: reliability-autonomous-merge-stack-roadmap-2026-11-18.md: 122 quoted claim(s): 95 found, 12 NOT FOUND, 15 unfetchable, 0 no source
 
@@ -673,8 +670,8 @@ Quote check: reliability-autonomous-merge-stack-roadmap-2026-11-18.md: 122 quote
 
 | Recommendation | State | Where |
 |---|---|---|
-| Reliability without full advisory CI: a split — a fast, reliable required subset (plus redrobot's safety paths), slow suites post-merge with culprit detection, reliability measured as time main is green | deferred | unfiled: a consequential, cross-repo CI decision that goes to /grill with the user first; it also needs the post-green-PR red-rate baseline from Open questions. The final message proposes the issue |
+| Reliability without full advisory CI: a split — a fast, reliable required subset (plus safety-critical paths), slow suites post-merge with culprit detection, reliability measured as time main is green | deferred | unfiled: a consequential, cross-repo CI decision that goes to /grill with the user first; it also needs the post-green-PR red-rate baseline from Open questions. The final message proposes the issue |
 | Keep the experiments lane advisory rather than extending its rules to the main path | deferred | unfiled: decided in the same /grill as the CI split, since it is the same trade-off |
 | A circuit breaker on the agent merge path (trip on a merge that reddens main, per-stage scope, flake guard, explicit resume and remedy) | deferred | unfiled: the 2026-11-11 cross-repo grill deferred breakers to a separate grill [C223]; it waits for the user to name the rollback in Open questions. The final message proposes the issue |
-| Stay in Python; do not rewrite jarvis or redrobot in Rust now | landed | no change to carry: both repos stay in Python; a port is weighed again only when a concrete component needs it |
+| Stay in Python; do not rewrite our repos in Rust now | landed | no change to carry: they stay in Python; a port is weighed again only when a concrete component needs it |
 | Revive a roadmap only as a by-product of the work (edited in the work PR, generated from issue state, or undated Now-Next-Later with a Not-doing section) | deferred | unfiled: the form and the first repo are the user's call; the final message proposes the issue |

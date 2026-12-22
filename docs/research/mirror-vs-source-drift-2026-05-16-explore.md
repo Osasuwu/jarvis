@@ -65,7 +65,7 @@ Three layers, increasing investment:
 
 ### L1 — One-shot manual sync (today, 5 min)
 
-`install.ps1 -Apply` on Main PC. Resolves #655 + #656 immediately for this device. Does not address other devices or future drift. Owner must run; chain cannot (out of AFK hard-rule scope per baton).
+`install.ps1 -Apply` on one device. Resolves #655 + #656 immediately for this device. Does not address other devices or future drift. Owner must run; chain cannot (out of AFK hard-rule scope per baton).
 
 ### L2 — SessionStart drift warner (Phase 1, ~1h)
 
@@ -183,9 +183,9 @@ Iter:29 produced a discriminator (NO-DRIFT 6087152 vs DRIFT 5645893): *commit pe
 | 5645893 (always_load drop) | "5 memories deleted, 16 untagged" in DB | declare — no DB script committed | iter:28 (#657) | **DRIFT** |
 | d87b795 (grill AFK docs) | "8 decisions recorded in memory" (7 UUIDs listed) | MCP-call — `record_decision` pre-commit (side-effect IS performed, but verification requires events_canonical SQL access) | iter:30 attempted via `memory_recall` (UUIDs are episodes, not memories — recall doesn't surface them); **not verifiable from MCP toolkit alone** | UNKNOWN (needs SQL) |
 | 6087152 (uml MCP restore) | gitignore + .mcp.json + UML_MCP_HOME env var | perform — files committed, env var set | iter:29 | NO DRIFT |
-| 48a770f (#629 redrobot watchdog) | "Deployed live on Workshop: Sandcastle-Jarvis + Sandcastle-Redrobot tasks, REDROBOT_REPO_ROOT set" | perform — but per-device on Workshop | not verifiable from Main PC | UNKNOWN (Workshop-only) |
-| 0a1f686 (#628 Register-SandcastleTask) | "Registered Sandcastle-Jarvis on Workshop" | perform — per-device on Workshop | not verifiable from Main PC | UNKNOWN (Workshop-only) |
-| c6a1fb8 (#627 Ollama bench) | "qwen2.5-coder:14b stays VRAM-resident at ~94 tok/s" | perform — Workshop hardware-specific bench | not verifiable from Main PC (no RTX 5080) | UNKNOWN (Workshop-only) |
+| 48a770f (#629 second-repo watchdog) | sandcastle tasks for jarvis and a second repo deployed live on device B, repo-root env var set | perform — but per-device on device B | not verifiable from device A | UNKNOWN (device-B-only) |
+| 0a1f686 (#628 Register-SandcastleTask) | Sandcastle-Jarvis registered on device B | perform — per-device on device B | not verifiable from device A | UNKNOWN (device-B-only) |
+| c6a1fb8 (#627 Ollama bench) | "qwen2.5-coder:14b stays VRAM-resident at ~94 tok/s" | perform — hardware-specific bench on device B | not verifiable from device A (different GPU) | UNKNOWN (device-B-only) |
 | 60c8d2a (#626 prompt.md guard) | "pytest tests/ci/ → 151 passed (12 new + 139 existing)" | perform — test+hook+fix committed atomically | iter:30 ran `pytest tests/ci/` → **151 passed in 0.37s**; `tests/ci/test_sandcastle_prompt_md_guard.py` → **12 passed in 0.15s** | NO DRIFT |
 | c5a692f (#614 watchdog hardening) | tests added for Invoke-Sandcastle + Runtime sweep | perform — code+test atomic | self-evident (test in same commit as code) | NO DRIFT |
 | 4b8f5e4 (#613 slice 10 docs + CONTEXT) | docs only; no state-promise | n/a — pure docs | n/a | N/A |
@@ -196,7 +196,7 @@ Iter:29 produced a discriminator (NO-DRIFT 6087152 vs DRIFT 5645893): *commit pe
 
 - **6 perform → 6 NO DRIFT** (or self-evidently no drift): 6087152, 60c8d2a, c5a692f, c89c3fb, 6fe1df8, plus 48a770f/0a1f686/c6a1fb8/d87b795 conditionally.
 - **2 declare → 2 DRIFT**: f1fbad6 (#656), 5645893 (#657).
-- **4 UNKNOWN**: d87b795 (MCP-call subclass, needs SQL); 48a770f, 0a1f686, c6a1fb8 (Workshop-only subclass, needs per-device verifier).
+- **4 UNKNOWN**: d87b795 (MCP-call subclass, needs SQL); 48a770f, 0a1f686, c6a1fb8 (device-B-only subclass, needs per-device verifier).
 - **1 N/A**: 4b8f5e4 (docs-only).
 
 **Predictive model:** 100% of *verifiable* cases (8-for-8) align with the discriminator. No counter-evidence surfaced.

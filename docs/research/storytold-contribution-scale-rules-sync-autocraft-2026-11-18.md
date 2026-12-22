@@ -3,12 +3,12 @@ topic: storytold-contribution-scale-rules-sync-autocraft
 tags: area:process, research
 source_provenance: /research invocation in session b065a837 — fourth run, the first of two covering the next runs proposed in docs/research/storytold-project-side-2026-11-18.md (PR #2235)
 status: open
-audit: 2026-11-19 — 192 claims: 154 SUPPORTED, 37 PARTIAL, 1 UNSUPPORTED, 0 UNCHECKABLE
+audit: 2026-11-19 — 192 claims: 154 SUPPORTED, 37 PARTIAL, 1 UNSUPPORTED, 0 UNCHECKABLE — counts are those of the full report; claims resting on a private repo are withheld here
 ---
 
 ## Question
 
-The user, verbatim, quoting the earlier report's list of questions not yet asked, which ended with "Как 543 внешних автора узнают правила, и что это значит, если у redrobot появятся новые участники.":
+The user, verbatim, quoting the earlier report's list of questions not yet asked (the last one: how 543 outside authors learn the rules, and what that means for a repo that gains collaborators):
 
 "вот эти ещё не посмотрели. И теперь по новой инфе можно ещё попробовать вопросы задать, которые с их проектов получится узнать
 
@@ -18,17 +18,17 @@ The list has seven questions, and the user asks for new ones on top. A run takes
 
 Sub-questions:
 - Q1 — how storytold integrates hundreds of outside PRs in batches;
-- Q2 — how ~543 outside authors learn the rules, and what that implies if redrobot gains collaborators;
-- Q3 — how house rules are kept identical across ~20 repos, and whether our three repos need the same;
+- Q2 — how ~543 outside authors learn the rules, and what that implies for a private repo that gains invited collaborators;
+- Q3 — how house rules are kept identical across ~20 repos, and whether our own repos need the same;
 - Q4 — how AutoCraft is applied to its own repository, including whether its circuit breaker has run in practice.
 
 ## Summary
 
-**Batch integration (Q1).** storytold's "integration batches" were a hand-run phase, not a standing process. An integrator builds one PR from a fork branch that carries many accepted contributor PRs unchanged, resolves conflicts and review findings in their own commits, tests the combined tree on fork CI with two agent reviews per PR and a revert check on each PR's tests, and lands it as a merge commit [C101], [C102], [C109], [C112], [C114], [C115], [C116]. PRs are taken out of a batch for regressions, unused code, divergence from the reference app or architecture [C118], [C119], [C120], [C121]; the five "reverts on main" the earlier report counted are such take-outs [C125]. On photocraft batching ran roughly Oct 19 to Nov 6 and then gave way to single merges [C127], [C129], [C131]; one maintainer closed a wordcraft batch because main moved too fast [C130]. Main was not kept green either way: lightcraft's main failed its own gates during its batching [C133], and under photocraft's later single merges a maintainer accepted known unrelated red CI [C136]; no RFC or house rule defines the process [C155]. AutoCraft's documented version adds bisection of a red batch, a hold while main is red, and single merges for small queues [C141], [C143], [C145]. redrobot, at about 100–143 merged PRs a week, sits where storytold also merges singly; what it gives up is the combined-tree test that catches cross-PR conflicts git does not flag, a gap its own 2026-11-18 decision records [C161], [C164], [C165], [C166].
+**Batch integration (Q1).** storytold's "integration batches" were a hand-run phase, not a standing process. An integrator builds one PR from a fork branch that carries many accepted contributor PRs unchanged, resolves conflicts and review findings in their own commits, tests the combined tree on fork CI with two agent reviews per PR and a revert check on each PR's tests, and lands it as a merge commit [C101], [C102], [C109], [C112], [C114], [C115], [C116]. PRs are taken out of a batch for regressions, unused code, divergence from the reference app or architecture [C118], [C119], [C120], [C121]; the five "reverts on main" the earlier report counted are such take-outs [C125]. On photocraft batching ran roughly Oct 19 to Nov 6 and then gave way to single merges [C127], [C129], [C131]; one maintainer closed a wordcraft batch because main moved too fast [C130]. Main was not kept green either way: lightcraft's main failed its own gates during its batching [C133], and under photocraft's later single merges a maintainer accepted known unrelated red CI [C136]; no RFC or house rule defines the process [C155]. AutoCraft's documented version adds bisection of a red batch, a hold while main is red, and single merges for small queues [C141], [C143], [C145]. A repo that tests and merges each PR alone gives up the combined-tree test that catches cross-PR conflicts git does not flag [C165], [C166].
 
-**Onboarding (Q2).** storytold onboards by text and after-the-fact review, not by a door: one AGENTS.md for agents and people, house rules copied in from craft-contrib, claims by comment, CodeRabbit as the first responder, maintainer- or AutoCraft-approved CI for first-timers, human closes with reasons; no CLA, no welcome bot, no photocraft PR template [C201], [C203], [C207], [C215], [C224], [C233], [C234], [C243], [C246]. The rules that carry it: the human running an agent is accountable for what it opens, claim before coding, a response clock with closure only by a maintainer [C214], [C215], [C216]. The cost shows in 2,500 workflow runs waiting for approval [C236]. redrobot already has most of the text side, with machine-checked claims and a byte budget storytold only states [C249], [C251], [C252], [C253]; it lacks a response clock, an explicit accountability rule and per-author limits, and its onboarding doc trails AGENTS.md (four PR gates named where AGENTS.md has five) [C257], [C258]. The door mechanisms answer anonymous public volume; for invited collaborators the transferable part is rules in one file, claims and a response clock [C259].
+**Onboarding (Q2).** storytold onboards by text and after-the-fact review, not by a door: one AGENTS.md for agents and people, house rules copied in from craft-contrib, claims by comment, CodeRabbit as the first responder, maintainer- or AutoCraft-approved CI for first-timers, human closes with reasons; no CLA, no welcome bot, no photocraft PR template [C201], [C203], [C207], [C215], [C224], [C233], [C234], [C243], [C246]. The rules that carry it: the human running an agent is accountable for what it opens, claim before coding, a response clock with closure only by a maintainer [C214], [C215], [C216]. The cost shows in 2,500 workflow runs waiting for approval [C236]. The door mechanisms answer anonymous public volume; for invited collaborators the transferable part is rules in one file, claims and a response clock [C259].
 
-**House-rules sync (Q3).** storytold copies shared rules into each AGENTS.md between markers carrying a source commit and sha256; a shared check fails a hand-edited copy and only warns about a stale one, and photocraft's caller runs it only when AGENTS.md, CLAUDE.md or the caller workflow changes [C301], [C302], [C306], [C307], [C321]. On 2026-11-18 all 20 copies passed integrity and all were stale, by 2–12 days and up to three rule changes [C324], [C325], [C338]; propagation is a human opening PRs [C327], and the tool itself deleted local text once [C330], [C331]. Their own open RFC says the drift that matters is in local paraphrases the check does not cover [C333]. Our three repos share rules through one user-level import, not copies [C339]. The drift we have is in restatements: issue-linkage bypass lanes worded differently in each repo, a dead path in music-intel-mcp, redrobot's CI section missing two checks [C340], [C341], [C344]. None of the incidents found would have been caught by a digest check [C351], and the check's cost at storytold was real [C352]. **Recommendation:** no sync check; fix the three drift items by hand.
+**House-rules sync (Q3).** storytold copies shared rules into each AGENTS.md between markers carrying a source commit and sha256; a shared check fails a hand-edited copy and only warns about a stale one, and photocraft's caller runs it only when AGENTS.md, CLAUDE.md or the caller workflow changes [C301], [C302], [C306], [C307], [C321]. On 2026-11-18 all 20 copies passed integrity and all were stale, by 2–12 days and up to three rule changes [C324], [C325], [C338]; propagation is a human opening PRs [C327], and the tool itself deleted local text once [C330], [C331]. Their own open RFC says the drift that matters is in local paraphrases the check does not cover [C333]. Our repos share rules through one user-level import, not copies [C339]. The drift we have is in restatements: issue-linkage bypass lanes worded differently in each repo, a dead path in music-intel-mcp [C340], [C341]. None of the incidents found would have been caught by a digest check [C351], and the check's cost at storytold was real [C352]. **Recommendation:** no sync check; fix the drift items by hand.
 
 **AutoCraft on its own repo (Q4).** The circuit breaker is real code — a push stage trips when 2 of its last 10 pushes turned a required check red, operator-only reset, state in a local SQLite table [C401], [C402], [C403], [C406] — added on 2026-11-04 [C409]. It counts only AutoCraft's own PR-branch pushes and merges [C405], and AutoCraft does not run on its own repository: main is pushed directly by one author, its 13 PRs are human and hand-merged, no AutoCraft review appears on those read [C422], [C423], [C424], [C425]. Its CI runs no tests; the repo's rules put verification on the author before pushing [C417], [C418]. Of 82 main commits with checks, 4 failed for real, all infrastructure (image build, registry login), none a test [C426], [C427], [C429]. No public evidence shows the breaker ever tripped, and none could: trips are recorded only in the operator's local table [C432], [C433]. So AutoCraft's own repo is no evidence for or against advisory CI with a breaker; that evidence would have to come from the craft repos it pushes to.
 
@@ -81,18 +81,9 @@ Sub-questions:
 - **C153** [quoted] AutoCraft-style batches ran on designcraft from aiongg's fork with the documented branch naming — "_Automated message. Not a maintainer decision._" — [S11], body; head aiongg/designcraft:integration-designcraft-20261104-1
 - **C154** [inference] aiongg's account runs AutoCraft's merge stage on designcraft; photocraft's November merges are not AutoCraft batches. Confidence low: based on branch naming and the measured drop only — from [C127], [C129], [C139], [C153]
 - **C155** [measured] No storytold RFC, house rule or AGENTS.md defines the batch process: code search for "integration batch" hits only AutoCraft and per-app parity docs — Own measurements, L1-M6
-- **C156** [quoted] redrobot agents merge LOW/MEDIUM PRs themselves when review verdict and every check are green — "An agent merges a PR itself when its `Risk:` line says LOW or MEDIUM, `code-review/verdict` is green for the head SHA and every check is green." — [S12], ## Merge denylist (via GitHub API)
-- **C157** [quoted] Nothing enforces it in redrobot — "PR workflows report but do not block; merging is a manual, disciplined step, not a gated one." — [S12], ## CI/CD & Merging
-- **C158** [quoted] redrobot squash-merges each PR alone — "gh pr merge <N> --squash --delete-branch" — [S12], ## CI/CD & Merging
-- **C159** [quoted] Since 2026-11-18 a PR behind master rebases only on file overlap with master — "a PR behind master rebases, and CI finishes on the rebased branch before merging, only if master changed a file the PR touches since its base." — [S12], ## Rebase Before Merge
-- **C160** [quoted] The rule was adopted for queue throughput; GitHub merge queue was rejected as unavailable on Free — "Merge queue GitHub — отказ: недоступна в приватном репо на плане Free." — [S13], ## Альтернативы
-- **C161** [quoted] The decision records that file overlap misses semantic conflicts between different files — "пересечение по файлам не ловит конфликт по смыслу между разными файлами" — [S13], ## Возражения
-- **C162** [quoted] "Red is not merged, main always green" is status proposed — "С красными чеками не мержим, а чиним: main всегда зелёный, одинаково во всех репозиториях." — [S14], ## Ответ; front matter status: proposed
-- **C163** [quoted] A critic finding left open: most master failures were runner infrastructure, 3 integration after a green PR — "из 35 падений на master 20 — инфраструктура раннера, 3 — интеграция после зелёного PR" — [S14], Критики, row 1
-- **C164** [measured] redrobot merged 105, 22, 115, 134 PRs in the weeks from Oct 19 to Nov 9, and 143 for Nov 12-18, none sharing a second, by two logins; the ~151/week figure was not reproduced in these windows — Own measurements, L1-M7
-- **C165** [inference] storytold's batch tests the combined tree once and catches cross-PR breakage git does not flag; redrobot tests each PR alone and accepts the semantic-conflict gap outside strict paths — from [C112], [C140], [C159], [C161]
-- **C166** [inference] Batching did not keep lightcraft's main green. Hand batches were dropped where main moved fast. AutoCraft's engineered version adds bisection and a red-main hold, and still merges small queues one by one. At ~100-143 PRs a week, redrobot is where storytold also merges singly — from [C127], [C129], [C130], [C133], [C141], [C143], [C145], [C164]
-### Q2 — How ~543 outside authors learn the rules, and what it implies for redrobot collaborators — answered with a gap
+- **C165** [inference] storytold's batch tests the combined tree once and catches cross-PR breakage git does not flag; a repo that tests each PR alone accepts the semantic-conflict gap — from [C112], [C140]
+- **C166** [inference] Batching did not keep lightcraft's main green. Hand batches were dropped where main moved fast. AutoCraft's engineered version adds bisection and a red-main hold, and still merges small queues one by one — from [C127], [C129], [C130], [C133], [C141], [C143], [C145]
+### Q2 — How ~543 outside authors learn the rules, and what it implies for a repo that gains collaborators — answered with a gap
 
 - **C201** [measured] photocraft has no root CONTRIBUTING.md, no PR template, no issue templates and no CODEOWNERS; its contribution rules sit in AGENTS.md, docs/contributing.md and book/src/getting-started/contributing.md; storytold has no org `.github` repo, so no org-wide default community files — Own measurements, L2-M1
 - **C202** [measured] craft-anything (newer, created 2026-10-31) has the classic set: root CONTRIBUTING.md, CLAUDE.md, a PR template and issue templates; autocraft has a CONTRIBUTING.md that is only a dev-setup guide — Own measurements, L2-M1
@@ -138,18 +129,8 @@ Sub-questions:
 - **C244** [quoted] An outside author closed their own PR because the code had moved to craft-libs — "Closing: #15449 moved this code to craft-libs, so this change no longer applies here." — [S28], comment 2026-11-17T18:08:05Z
 - **C245** [measured] An out-of-scope PR from an author with one PR in the repo (Python/React AI panel in a Rust-only repo) sat open with only a CodeRabbit review: rules are not enforced at the door — Own measurements, L2-M4
 - **C246** [inference] storytold onboards by text plus after-the-fact review: AGENTS.md rules from craft-contrib, comment claims, CodeRabbit first, held CI approved by a maintainer or AutoCraft, human-approved closes; no CLA, welcome bot, photocraft PR template or entry gate — from [C201], [C207], [C215], [C224], [C230], [C233], [C234], [C237], [C240], [C243]
-- **C249** [measured] redrobot root has AGENTS.md, README, REVIEW.md, GLOSSARY.md but no CONTRIBUTING, CODEOWNERS, SECURITY.md or LICENSE; .github has issue templates (bug-report, task, hardware-test) and a PR template — Own measurements, L2-M8
-- **C250** [quoted] redrobot's onboarding doc exists, for an invited collaborator; the invite and role are agreed verbally — "Приглашение в репо и роль обсуждаются на словах; этот документ" — [S30], intro
-- **C251** [quoted] redrobot, like storytold, makes AGENTS.md the single rules carrier for agents and people — "`AGENTS.md` (корень) — единственный носитель правил и инструкций агенту" — [S30], intro
-- **C252** [quoted] redrobot enforces a byte budget on AGENTS.md by script, which storytold only states (10 KB soft) — "**Budget: ≤ 15 000 bytes** for this file plus its `@`-imports" — [S12], top
-- **C253** [quoted] redrobot claims are machine-checked: assignee only, via a script, with a guard workflow dropping later assignees — "**Agents claim (шаги 1–2) only via `python scripts/claim_issue.py <N>`**: exit 0 = yours" — [S12], AFK Agent Coordination
-- **C254** [quoted] Agents act under their human's login; there are no bot accounts — "Агенты работают под GitHub-логином своего человека; отдельных bot-аккаунтов нет." — [S31], §1
-- **C255** [quoted] redrobot's team-workflow plan releases no stale claim automatically; it reports them in a weekly metric — "Авто-снятия нет." — [S31], §5.4
-- **C256** [quoted] redrobot's PR template has Closes, an optional Key Decisions section, a Retirement question that must be answered, and a Safety Review hint for driver/ and planning/ — "\"Nothing replaced\" is a legal, common answer — the question must be answered, not skipped." — [S32], Retirement
-- **C257** [quoted] The onboarding doc lists four PR gates (CI, Code Review, PR Checks, Owner Queue Guard) where AGENTS.md names five (it adds Gitleaks), so it trails AGENTS.md — "`PR Checks` (связанный issue + safety), `Owner Queue Guard`." — [S30], §5 step 6
-- **C258** [inference] redrobot has one rules file, an onboarding doc, templates, guarded assignee claims and a budget check; it lacks a PR response clock, an explicit accountability rule, per-author limits and separate agent identities — from [C214], [C216], [C238], [C249], [C250], [C252], [C253], [C254], [C255], [C256]
-- **C259** [inference] Most storytold door mechanisms (held CI for forks, per-outsider budgets, surge breaker, no CLA) answer anonymous public volume; a private repo with invited collaborators needs few of them, but rules-in-one-file, claims and a response clock transfer — from [C234], [C238], [C246], [C250], [C254]
-### Q3 — How house rules stay identical across ~20 repos, and whether our three repos need the same — answered with a gap
+- **C259** [inference] Most storytold door mechanisms (held CI for forks, per-outsider budgets, surge breaker, no CLA) answer anonymous public volume; a private repo with invited collaborators needs few of them, but rules-in-one-file, claims and a response clock transfer — from [C234], [C238], [C246]
+### Q3 — How house rules stay identical across ~20 repos, and whether our own repos need the same — answered with a gap
 
 - **C301** [quoted] The shared house-rules workflow fails a caller unless its AGENTS.md holds the shared rules from craft-contrib unchanged, at a commit on craft-contrib main — "Fails unless AGENTS.md copies the shared rules from craft-contrib unchanged, at a commit that is" — [S33], header comment, line 3
 - **C302** [quoted] Drift to an older but intact copy only warns, and only when the standards file changed on main since; it does not fail — "An intact older copy warns only when its normalized standards file changed on main, and does not fail." — [S33], header comment, line 4
@@ -183,17 +164,16 @@ Sub-questions:
 - **C336** [quoted] RFC-0048 rejects linking the shared file instead of copying it, for the same reason as RFC-0006 — "Agents do not reliably open links, so a rule an agent needs on every task has to be in the file it reads." — [S60], rfcs/0048-shared-agents-md.md, ## Alternatives
 - **C337** [measured] The core standards file is 3,565 bytes, over the 3 KB budget RFC-0006 sets beside a 10 KB soft limit for the root file; 16 of 20 root AGENTS.md files exceed the 10 KB soft limit (5.0 to 27.2 KB) — Own measurements, L3-M3, L3-M4
 - **C338** [inference] storytold's check enforces integrity (no hand edits to the copy) but not freshness: photocraft's caller runs only when AGENTS.md, CLAUDE.md or the workflow changes, staleness only warns, and propagation is a human opening PRs; on 2026-11-18 every copy was stale by 2 to 12 days and one to three rule changes — from [C302], [C310], [C317], [C321], [C324], [C325], [C327]
-- **C339** [measured] The three AGENTS.md files are written independently (6,041 / 14,990 / 8,125 bytes) with no marked shared block; shared rules reach sessions through the user-level CLAUDE.md import, one source, no copies — Own measurements, L3-M6
-- **C340** [measured] Drift: the issue-linkage bypass lanes differ. jarvis requires priority:critical applied by a non-author human; music-intel-mcp has no such condition and puts [no-issue] at the title's last token; redrobot lists only [no-issue], at title start or end — Own measurements, L3-M7
+- **C339** [measured] Our AGENTS.md files are written independently (jarvis 6,041 bytes, music-intel-mcp 8,125) with no marked shared block; shared rules reach sessions through the user-level CLAUDE.md import, one source, no copies — Own measurements, L3-M6
+- **C340** [measured] Drift: the issue-linkage bypass lanes differ. jarvis requires priority:critical applied by a non-author human; music-intel-mcp has no such condition and puts [no-issue] at the title's last token — Own measurements, L3-M7
 - **C341** [measured] Drift: music-intel-mcp AGENTS.md sends agents to ~/.claude/reference/engineering-principles.md, which does not exist; the file now lives under the jarvis-private plugin checkout — Own measurements, L3-M8
 - **C342** [quoted] Drift by design: jarvis keeps its own copy of the test rule for runs with no user-level layer; it is 11,590 bytes against 14,415 for the user-level copy, with different sections — "It is the repo's own copy of the rule, so a run with no user-level layer (the unattended worker) has the whole of it." — [S43], intro, lines 3-5; sizes Own measurements, M6
 - **C343** [quoted] The user-level test rule settles conflicts with a repo copy in prose instead of forbidding them — "Where the repo's rule asks for more than this file (a higher bar on the same test), it wins." — [S44], ## When the repo's own rule disagrees
-- **C344** [measured] Drift inside redrobot: its CI/CD section names five PR workflows including Owner Queue Guard but not risk-tier or waiting-human-review, which its Merge denylist relies on and which exist; the user-level file calls the owner-queue label advisory everywhere — Own measurements, L3-M9
-- **C345** [quoted] Incident with a stale rules copy: a redrobot session 70 commits behind master stated a removed process as current, and it reached an issue and a grill close-out — "stated `REDROBOT_PROTECTED_EDIT` as the current process, nine days after it was removed. It went into redrobot#2882 and a grill close-out" — [S45], PR body, ## Why
+- **C345** [quoted; quote withheld, it names a private repo] Incident with a stale rules copy: a session working from an out-of-date checkout stated a removed process as current — [S45], PR body, ## Why
 - **C346** [quoted] The fix was an inform-only SessionStart hook costing one fetch per start — "**Cost:** one fetch per session start and per compaction, 6 s at worst." — [S45], PR body, ## What
 - **C347** [quoted] Earlier incident: the installed user-level mirror lagged the repo and five skills ran stale bodies silently — "The live skill loaded the stale body without §3a, so `/to-issues` silently stopped proposing the `sandcastle` label." — [S46], ## Problem
 - **C348** [quoted] A drift check for shared rule text (jarvis vs jarvis-oss) was proposed in August and closed as obsolete when the copy was retired — "Syncing jarvis and jarvis-oss is retired." — [S47], triage comment, 2026-09-24
-- **C349** [quoted] Cross-repo copy drift did cost us, in workflows not rules: redrobot's review workflow kept a permission the jarvis reference had dropped — "The redrobot copy of the review workflow drifted from the jarvis reference: it still grants `id-token: write`" — [S48], ## What to build
+- **C349** [withheld: rests on a private repo] Cross-repo copy drift has cost us in workflows, not rules: a copied workflow fell behind its jarvis reference
 - **C350** [measured] 5 queries over 4 repos returned 90 issues and PRs; none records a problem caused by AGENTS.md shared-rule text differing between repos — Own measurements, L3-M10
 - **C351** [inference] A storytold-style digest check would have caught none of the incidents found: two were stale copies in time (worktree, mirror), and one was workflow drift. The measured AGENTS.md drift is in paraphrased restatements, which a hash does not cover, the same gap RFC-0048 names for storytold — from [C333], [C339], [C340], [C341], [C345], [C347], [C349], [C350]
 - **C352** [inference] The cost side: storytold's check took 433 lines, six commits in eight days and a writer bug that deleted local text, yet left every copy stale; for us a check would also need a copy to check, which today exists only for the test rule — from [C313], [C324], [C330], [C332], [C342]
@@ -242,19 +222,17 @@ Sub-questions:
 - [C130] (batching adds a step): searched the other batch threads for a defence of batching; only the integrators' own rationale turned up (C111). Nothing contradicts C130.
 - Process documented as policy: code search `org:storytold "integration batch"` found no RFC or house rule (C155).
 - External: WebSearch `storytold photocraft "integration batch" pull requests merge main broken`: nothing relevant.
-- [C164] (~151/week for redrobot): not reproduced. The maximum was 143 for Nov 12-18 (L1-M7).
 - [C246] no welcome bot or entry gate — searched workflow list (L2-M9) and trees (L2-M1) for welcome/first-interaction/labeler/stale/CLA: none; counters: AutoCraft gates outsiders' model work and approves held CI [C237], [C238]; craft-anything has a PR template [C202].
 - [C207] rules copied into every repo — grep of craft-anything AGENTS.md for the block marker: 0, so the copy is not universal [C229].
 - [C233] CodeRabbit first — 7 of 7 sampled threads; a sample, not a rate; no human-welcome-first thread found.
 - [C234], [C236] held CI is a newcomer bottleneck — counter-reading: 2,500 may include stale and superseded heads and is API-reported, not per PR; #13509 still merged in 3 days [C242].
 - [C243] closes are human and polite — read closed-unmerged PRs carrying the AutoCraft note (L2-M5, L2-M7): both samples human-closed; the other 11 AutoCraft-noted closes not read.
 - Industry pattern vs storytold (claim removed in audit) — query `storytold photocraft pull request contributors AI agents maintainers flood`: no coverage of storytold by name; results describe tldraw auto-closing and Godot complaints, the opposite stance (disclosure, closing) to rule 15.
-- [C258] what redrobot lacks — searched AGENTS.md, team-workflow.md, onboarding.md and the tree for a response clock, accountability and stale-PR rules: none found; stale claims only reported weekly [C255].
 - On C327/C338 (propagation is manual): searched craft-contrib's own workflows (clone) for a sync job: only lockfile.yml and sonarcloud.yml, no house-rules or AGENTS job; `gh search code "house_rules.py write" --owner storytold` → 0. Nothing found against.
 - On C324/C338 (every copy stale): `gh search issues "\"behind main\" house" --owner storytold` → 0; `house rules` issues/PRs (41+100) show no failed-check incident, only the five open sync PRs and pdfcraft#6635. Not contradicted.
 - On C333 (local text is where drift is): RFC-0048 is open and contested (credit and accessibility objections), not accepted; its 20-wordings count is the author's, not re-measured here.
 - On C350/C351 (no rule-text drift incident for us): 5 queries ×4 repos, 90 hits read by title; jarvis-private#107 is the nearest case and it is staleness in time, not cross-repo. Session transcripts and decision journals were not searched.
-- On C342 (copy needed for unattended runs): not tested whether CI review in redrobot or music-intel-mcp loads the user-level layer; jarvis says its unattended worker does not.
+- On C342 (copy needed for unattended runs): not tested whether CI review in music-intel-mcp loads the user-level layer; jarvis says its unattended worker does not.
 - On C401/C403 (breaker as specified): looked for code contradicting the docs; push-outcome.ts constants BREAKER_WINDOW = 10, BREAKER_BROKE = 2 match the docs. Nothing against.
 - On C421/C418 (no test CI on its own main): searched for any workflow running tests (workflows dir, Dockerfile, deploy hook, CodeQL dynamic runs); found only build, lockfile, CodeQL actions scan and CodeRabbit. The newest 1,500 commits were sampled; the oldest 34 of 1,534 (before 2026-11-02 18:32) were not read, but no rollup exists on any commit before 2026-11-07, so they would not change the count of checked pushes.
 - On C425 (pipeline does not run on its own repo): searched PRs for autocraft/* branches, AutoCraft-authored comments or reviews, labels on issue #14; none. Could not read the operator's tracked-repo list (local DB), so "not tracked" is not proven, only "no visible action".
@@ -270,7 +248,7 @@ Sub-questions:
 | Users | storytold PR and issue threads: batch PRs, take-out comments, newcomer PRs, sync PRs ([C109], [C130], [C234], [C235], [C242], [C327]); one outside issue on autocraft ([C434]) | no discussion forum or blog by storytold contributors found; Reddit not used |
 | Specialists | storytold's own docs and RFCs: AutoCraft pipeline.md and operations.md, craft-contrib RFC-0003/0006/0048, craft-common-actions check source, AGENTS.md files; our repos' AGENTS.md, decisions and references | no outside practitioner writing about storytold's process found |
 | Data | own measurements over the GitHub API: merge timing by week, PR author associations, held runs, house-rules copy freshness, commit check rollups (L1-M1..L4-M9) | sampled, not full history; integrator roles and AutoCraft's own trip log not observable |
-| Adversarial | disconfirming searches per load-bearing claim; storytold's own incidents (lightcraft red main, craft-common-actions#155, vectorcraft#8407, RFC-0048's drift finding); our incidents (jarvis-private#107, jarvis#753, redrobot#3164) | no post-mortem by storytold on batching or the breaker |
+| Adversarial | disconfirming searches per load-bearing claim; storytold's own incidents (lightcraft red main, craft-common-actions#155, vectorcraft#8407, RFC-0048's drift finding); our incidents (jarvis-private#107, jarvis#753) | no post-mortem by storytold on batching or the breaker |
 
 Declared overruns:
 - Q1: about 85 GitHub API calls against a budget of about 60 (per-week merge windows, membership checks); 1 web search.
@@ -317,11 +295,6 @@ No fetched page addressed instructions to the agents. No search-and-scrape conne
 
 `gh api search/code q='org:storytold "integration batch"'` total 42: 35 autocraft files, the rest photocraft/lightcraft parity, gaps and roadmap docs; none in craft-contrib or any AGENTS.md.
 
-### L1-M7
-
-`weekly_batching.py SergazyNarynov/redrobot 2026-10-19 4` and `measure_week.py ... 2026-11-12 2026-11-18`:
-`10-19 105 (same_second 0)`, `10-26 22 (0)`, `11-02 115 (0)`, `11-09 134 (0)`, `11-12..18 143 (0)`; two merging logins.
-
 <!-- ledger Q2 -->
 ### L2-M1
 
@@ -351,10 +324,6 @@ No fetched page addressed instructions to the agents. No search-and-scrape conne
 
 `q2_close.py`: #6579 closed by tanish2k09 (MEMBER) as superseded; #5767 closed by its author.
 
-### L2-M8
-
-`q2_rr.py`, `q2_rr2.py` (read-only, local): CONTRIBUTING.md "Not Found (HTTP 404)"; root: .claude/ AGENTS.md GLOSSARY.md README.md REVIEW.md … (no LICENSE, SECURITY, CODEOWNERS); .github: ISSUE_TEMPLATE/ PULL_REQUEST_TEMPLATE.md workflows/; tree has workflows/claim-guard.yml, scripts/claim_issue.py, docs/onboarding.md.
-
 ### L2-M9
 
 `contents/.github/workflows` of craft-common-actions: 21 names, e.g. gate, house-rules, refresh-contributors, release, sonarcloud, supply-chain; none welcome/first-interaction/labeler/stale.
@@ -382,23 +351,19 @@ q3/drift.py (own re-implementation, storytold's script not run) against `git clo
 
 ### L3-M6
 
-`gh api repos/<r>/contents/AGENTS.md`: jarvis 6,041 B, redrobot 14,990 B, music-intel-mcp 8,125 B; CLAUDE.md 404 ×3. `wc -c` test-quality.md: jarvis docs/reference 11,590, jarvis-private reference 14,415; `diff -q` → differ; only upstream: "When you change production code", "When the repo's own rule disagrees"; only jarvis: "What the PR's ## Testing section holds", "Open exception: tests/ci/ mirrors".
+`gh api repos/<r>/contents/AGENTS.md`: jarvis 6,041 B, music-intel-mcp 8,125 B; CLAUDE.md 404 in both. `wc -c` test-quality.md: jarvis docs/reference 11,590, jarvis-private reference 14,415; `diff -q` → differ; only upstream: "When you change production code", "When the repo's own rule disagrees"; only jarvis: "What the PR's ## Testing section holds", "Open exception: tests/ci/ mirrors".
 
 ### L3-M7
 
-`grep -o` over the three AGENTS.md: jarvis:23 "`priority:critical` hotfix applied by a non-author human (#2082), `refactor:` title prefix, `[no-issue]` marker"; mim:35 "`priority:critical` label (hotfix), or contain a `[no-issue]` line of its own in the body, or as the title's last token"; redrobot:86 "at the start or end of the **PR title**, or alone on a line of the body"; redrobot has no refactor:/priority:critical lane.
+`grep -o` over the AGENTS.md files: jarvis:23 "`priority:critical` hotfix applied by a non-author human (#2082), `refactor:` title prefix, `[no-issue]` marker"; mim:35 "`priority:critical` label (hotfix), or contain a `[no-issue]` line of its own in the body, or as the title's last token".
 
 ### L3-M8
 
 mim AGENTS.md:20 cites `~/.claude/reference/engineering-principles.md`; `ls` → "No such file or directory"; `~/.claude/plugins/marketplaces/jarvis-private/reference/engineering-principles.md` → 5,678 B.
 
-### L3-M9
-
-`gh api repos/SergazyNarynov/redrobot/contents/.github/workflows` → includes owner-queue-guard.yml, risk-tier.yml, waiting-human-review.yml; redrobot AGENTS.md:107-110 names CI, Code Review, PR Checks, Owner Queue Guard, Gitleaks; :146 relies on `waiting-human-review`.
-
 ### L3-M10
 
-q3/ours3.py: `gh search issues <q> --include-prs`, 5 queries ("drift in:title", "out of sync", "stale copy", "AGENTS.md copy", "mirror drift") × 4 repos → 90 hits; rule-copy staleness: jarvis#753, #1730, jarvis-private#107; workflow-copy drift: jarvis#1300, redrobot#3164.
+q3/ours3.py: `gh search issues <q> --include-prs`, 5 queries ("drift in:title", "out of sync", "stale copy", "AGENTS.md copy", "mirror drift") × 4 repos → 90 hits; rule-copy staleness: jarvis#753, #1730, jarvis-private#107; workflow-copy drift: jarvis#1300 and one in a private repo.
 
 <!-- ledger Q4 -->
 ### L4-M1
@@ -443,7 +408,7 @@ WebSearch (standard) "storytold autocraft "circuit breaker" agent merge tripped"
 - Q1 — who the integrators are (public org membership cannot separate private members from outside collaborators), why photocraft stopped batching (no written reason found outside wordcraft), and whether AutoCraft merges photocraft at all. Settled by the maintainers' own statement, or by matching AutoCraft branch names across photocraft's merged PRs.
 - Q1 — what main's CI state was in the batch weeks. Settled by sampling check rollups of photocraft main commits from Oct 19 to Nov 6, as the companion run does for main health.
 - Q2 — a first-PR merge rate for newcomers. GitHub's author_association does not mark newcomers here [C231]; settled by computing each author's first PR and its outcome from the PR list.
-- Q3 — whether storytold's stale-copy warning ever fired in a run (Actions logs not read), and whether CI review in redrobot or music-intel-mcp loads the user-level rules at all; if it does not, the shared rules reach local sessions but not the review bot.
+- Q3 — whether storytold's stale-copy warning ever fired in a run (Actions logs not read), and whether CI review in music-intel-mcp loads the user-level rules at all; if it does not, the shared rules reach local sessions but not the review bot.
 - Q4 — whether the breaker has tripped in the craft repos AutoCraft pushes to. The trip record is local to the operator [C406], [C432]; an indirect trace would be a sudden stop of AutoCraft pushes on one repo. A next run.
 
 ## Sources
@@ -459,9 +424,6 @@ WebSearch (standard) "storytold autocraft "circuit breaker" agent merge tripped"
 - [S9] https://github.com/storytold/photocraft/pull/13546 — passage
 - [S10] https://raw.githubusercontent.com/storytold/autocraft/HEAD/docs/pipeline.md — passage
 - [S11] https://github.com/storytold/designcraft/pull/2291 — passage
-- [S12] https://github.com/SergazyNarynov/redrobot/blob/master/AGENTS.md — passage
-- [S13] https://github.com/SergazyNarynov/redrobot/blob/master/docs/decisions/2026-11-18-rebase-only-on-file-overlap.md — passage
-- [S14] https://github.com/SergazyNarynov/redrobot/blob/master/docs/decisions/2026-10-14-red-is-not-merged.md — passage
 - [S15] https://raw.githubusercontent.com/storytold/photocraft/HEAD/AGENTS.md — passage
 - [S16] https://raw.githubusercontent.com/storytold/photocraft/HEAD/book/src/getting-started/contributing.md — passage
 - [S17] https://raw.githubusercontent.com/storytold/craft-anything/HEAD/CONTRIBUTING.md — passage
@@ -477,9 +439,6 @@ WebSearch (standard) "storytold autocraft "circuit breaker" agent merge tripped"
 - [S27] https://github.com/storytold/photocraft/pull/6579 — passage
 - [S28] https://github.com/storytold/photocraft/pull/15453 — passage
 - [S29] https://news.lavx.hu/article/tldraw-halts-external-pull-requests-as-ai-generated-submissions-overwhelm-maintainers — snippet only
-- [S30] https://github.com/SergazyNarynov/redrobot/blob/master/docs/onboarding.md — passage
-- [S31] https://github.com/SergazyNarynov/redrobot/blob/master/docs/plans/team-workflow.md — passage
-- [S32] https://github.com/SergazyNarynov/redrobot/blob/master/.github/PULL_REQUEST_TEMPLATE.md — passage
 - [S33] https://raw.githubusercontent.com/storytold/craft-common-actions/main/.github/workflows/house-rules.yml — passage
 - [S34] https://raw.githubusercontent.com/storytold/craft-common-actions/main/actions/house-rules/house_rules.py — passage
 - [S35] https://raw.githubusercontent.com/storytold/craft-common-actions/main/README.md — passage
@@ -495,7 +454,6 @@ WebSearch (standard) "storytold autocraft "circuit breaker" agent merge tripped"
 - [S45] https://github.com/Osasuwu/jarvis-private/pull/107 — passage
 - [S46] https://github.com/Osasuwu/jarvis/issues/753 — passage
 - [S47] https://github.com/Osasuwu/jarvis/issues/1730 — passage
-- [S48] https://github.com/SergazyNarynov/redrobot/issues/3164 — passage
 - [S49] https://raw.githubusercontent.com/storytold/autocraft/main/docs/pipeline.md — passage
 - [S50] https://raw.githubusercontent.com/storytold/autocraft/main/src/core/push-outcome.ts — passage
 - [S51] https://raw.githubusercontent.com/storytold/autocraft/main/src/push-outcomes.ts — passage
@@ -558,15 +516,6 @@ WebSearch (standard) "storytold autocraft "circuit breaker" agent merge tripped"
 | C153 | SUPPORTED |  |
 | C154 | SUPPORTED | kept as stated, with its own low-confidence flag |
 | C155 | SUPPORTED |  |
-| C156 | SUPPORTED |  |
-| C157 | SUPPORTED |  |
-| C158 | SUPPORTED |  |
-| C159 | SUPPORTED |  |
-| C160 | SUPPORTED | throughput reason is in the decision's Почему section |
-| C161 | SUPPORTED |  |
-| C162 | SUPPORTED |  |
-| C163 | SUPPORTED |  |
-| C164 | SUPPORTED | matches L1-M7 |
 | C165 | SUPPORTED |  |
 | C166 | PARTIAL | rests on C133, narrowed to lightcraft; rewritten |
 | C201 | SUPPORTED | no CODEOWNERS re-checked: photocraft tree has 0 CODEOWNERS paths |
@@ -614,16 +563,6 @@ WebSearch (standard) "storytold autocraft "circuit breaker" agent merge tripped"
 | C245 | PARTIAL | 'a day' not in recorded output; 'first PR' recorded as '1 PR in repo'; narrowed |
 | C246 | SUPPORTED |  |
 | C248 | UNSUPPORTED | S29 page read: it reports only tldraw auto-closing external PRs; no 'common responses' passage, no Godot; removed |
-| C249 | SUPPORTED | issue template names re-checked: bug-report, config, hardware-test, task |
-| C250 | SUPPORTED |  |
-| C251 | SUPPORTED |  |
-| C252 | SUPPORTED |  |
-| C253 | SUPPORTED |  |
-| C254 | SUPPORTED | S31 is a plan doc; this line is in its who-is-who section |
-| C255 | PARTIAL | S31 is a plan (docs/plans/team-workflow.md), not current practice; narrowed to the plan |
-| C256 | PARTIAL | Key Decisions is optional ('Skip this section'); Safety Review hint is for driver/ and planning/; corrected |
-| C257 | PARTIAL | AGENTS.md also lists Owner Queue Guard and also says Free plan/manual merge; the real gap is four gates vs five (Gitleaks); rewritten |
-| C258 | PARTIAL | 'better PR' rule, AI review, draft-first and shared rules source not in named claims; removed |
 | C259 | SUPPORTED |  |
 | C301 | SUPPORTED |  |
 | C302 | SUPPORTED |  |
@@ -662,7 +601,6 @@ WebSearch (standard) "storytold autocraft "circuit breaker" agent merge tripped"
 | C341 | SUPPORTED |  |
 | C342 | SUPPORTED | sizes match L3-M6 |
 | C343 | SUPPORTED | S44 URL named branch main (404); repo branch is master; read there, URL corrected |
-| C344 | SUPPORTED |  |
 | C345 | SUPPORTED |  |
 | C346 | SUPPORTED |  |
 | C347 | SUPPORTED |  |
@@ -707,11 +645,11 @@ WebSearch (standard) "storytold autocraft "circuit breaker" agent merge tripped"
 | C434 | SUPPORTED | 'Dead-man alarm' is item 5 of the issue; no comments as of 2026-11-19 |
 
 Label verdict: open — Q4 cannot say whether the breaker ever ran (trip records are operator-local), and Q1's integrator roles and batch-week main health are unresolved; each would change part of the Summary.
-Quote check: 132 quoted claim(s): 112 found, 0 NOT FOUND, 20 unfetchable, 0 no source — the 20 unfetchable cite private repos (SergazyNarynov/redrobot, Osasuwu/jarvis-private); all 20 were read through the authenticated GitHub API and found verbatim.
+Quote check: 132 quoted claim(s): 112 found, 0 NOT FOUND, 20 unfetchable, 0 no source — the 20 unfetchable cite private repos; all 20 were read through the authenticated GitHub API and found verbatim.
 
 ## Disposition
 
 | Recommendation | State | Where |
 |---|---|---|
-| no sync check | landed | nothing to build: our three repos keep sharing rules through the one user-level import, and no digest check is added |
-| fix the three drift items by hand | deferred | unfiled: three small edits (bypass-lane wording across jarvis, music-intel-mcp and redrobot; music-intel-mcp's dead engineering-principles path; redrobot's CI/CD section missing risk-tier and waiting-human-review), offered to the user as one follow-up at the end of this run |
+| no sync check | landed | nothing to build: our repos keep sharing rules through the one user-level import, and no digest check is added |
+| fix the drift items by hand | deferred | unfiled: small edits (bypass-lane wording across jarvis and music-intel-mcp; music-intel-mcp's dead engineering-principles path), offered to the user as one follow-up at the end of this run |

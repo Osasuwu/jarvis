@@ -525,7 +525,7 @@ even the first 10 real cases takes ~hours of manual transcript-extraction.
 ### Step 0 — pre-bootstrap (one session)
 
 Read 20–30 recent `/implement` and `/delegate` PRs in `Osasuwu/jarvis`
-and `SergazyNarynov/redrobot`. **Do not write any judge prompts yet.**
+and one more host repo. **Do not write any judge prompts yet.**
 For each: open it, write a one-line free-text "what would have made this
 not-a-success" if anything went wrong. This is the Hamel error-analysis
 half-hour. ~3 hours of human time end-to-end if done in one sitting.
@@ -729,12 +729,10 @@ signal.
 
 7. **Production-trace privacy.**
    Real traces contain issue bodies, PR diffs, and decision rationales
-   from `Osasuwu/jarvis` and `SergazyNarynov/redrobot`. The former is
-   private personal infra; the latter is a research collaborator's
-   project. The eval cases would be checked into a Jarvis repo — fine
-   for `Osasuwu/jarvis`, requires a conversation with Sergazy for
-   redrobot-derived cases. Decision needed before any redrobot trace
-   becomes a frozen eval case.
+   from every host repo the skills run in. The eval cases would be
+   checked into a Jarvis repo — fine for `Osasuwu/jarvis`, not for a
+   repo someone else owns. Decision needed before any other repo's
+   trace becomes a frozen eval case.
 
 8. **When do we revisit Braintrust?**
    Concrete trigger I propose: "when `evals/cases/*.jsonl` exceeds 200
