@@ -48,13 +48,15 @@ class ParsedPlan:
 # Public: the heading/next-heading section-scoping recipe consumed by
 # `## Plan` section replacement logic.
 HEADING_RE = re.compile(r"^##\s*Plan\s*$", re.MULTILINE)
-# A level-1 or level-2 heading ends the section; deeper headings inside it
-# are malformed (``sub_heading``), not a boundary.
+# A level-1 or level-2 heading ends the section; deeper headings above the
+# lock are malformed (``sub_heading``), not a boundary.
 NEXT_HEADING_RE = re.compile(r"^#{1,2}(?:\s|$)", re.MULTILINE)
 _HEADING_RE = HEADING_RE
 _NEXT_HEADING_RE = NEXT_HEADING_RE
 _STEP_RE = re.compile(r"^-\s+(.+?)\s*$", re.MULTILINE)
 _LOCK_RE = re.compile(r"^lock:\s*(\S+)\s*$", re.MULTILINE)
+# A Markdown thematic break (`---`, `***`, `___`, spaces allowed between).
+_RULE_RE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}$")
 
 
 def canonicalize_plan(text: str) -> str:
@@ -72,13 +74,45 @@ def hash_plan(text: str) -> str:
     return hashlib.sha256(canonicalize_plan(text).encode("utf-8")).hexdigest()
 
 
+def _section_end(text: str, start: int) -> int:
+    """Where the ``## Plan`` section whose heading ends at ``start`` stops.
+
+    At the next level-1 or level-2 heading or the end of ``text``, and before
+    that at the first text below the ``lock:`` line: the lock closes the
+    section, so a footer or marker a client adds at the end of the issue body
+    is not plan (Osasuwu/jarvis-private#474). Two cases keep that text inside,
+    for the grammar to refuse: a step or ``lock:`` line below it with no
+    thematic break between, and any text above the lock. A step right below
+    the lock is still a step.
+    """
+    heading = _NEXT_HEADING_RE.search(text, start)
+    end = heading.start() if heading else len(text)
+    lock = _LOCK_RE.search(text, start, end)
+    if lock is None:
+        return end
+
+    tail = None
+    pos = lock.end()
+    for raw in text[pos:end].split("\n"):
+        line = raw.rstrip()
+        if _RULE_RE.match(line):
+            return pos if tail is None else tail
+        if _STEP_RE.match(line) or _LOCK_RE.match(line):
+            if tail is not None:
+                return end
+        elif line and tail is None:
+            tail = pos
+        pos += len(raw) + 1
+    return end if tail is None else tail
+
+
 def _plan_steps(canonical: str) -> tuple[tuple[str, ...], str]:
     """Scope a canonical text to its ``## Plan`` section and return
     ``(steps, section)``.
 
-    The grammar is strict (D5, #2008): the section runs to the next level-1
-    or level-2 heading or end of text, and every line in it is blank, a
-    ``- `` step, or the ``lock:`` line. Raises :class:`MalformedPlanError`
+    The grammar is strict (D5, #2008): the section runs to
+    :func:`_section_end`, and every line in it is blank, a ``- `` step, or
+    the ``lock:`` line. Raises :class:`MalformedPlanError`
     (``missing_heading`` / ``duplicate_heading`` / ``sub_heading`` /
     ``prose_line`` / ``duplicate_lock_line`` / ``empty_step_list``). The lock
     line is not required here — that is :func:`parse_plan`'s check, so
@@ -91,9 +125,7 @@ def _plan_steps(canonical: str) -> tuple[tuple[str, ...], str]:
         raise MalformedPlanError("duplicate_heading", "more than one '## Plan' heading found")
 
     section_start = headings[0].end()
-    next_heading_match = _NEXT_HEADING_RE.search(canonical, section_start)
-    section_end = next_heading_match.start() if next_heading_match else len(canonical)
-    section = canonical[section_start:section_end]
+    section = canonical[section_start : _section_end(canonical, section_start)]
 
     steps: list[str] = []
     lock_lines = 0
@@ -120,9 +152,9 @@ def _plan_steps(canonical: str) -> tuple[tuple[str, ...], str]:
 def parse_plan(text: str) -> ParsedPlan:
     """Strictly parse a ``## Plan`` section.
 
-    Scoped to the content between the ``## Plan`` heading and the next
-    level-1 or level-2 heading or end of text — so a full issue body
-    with other sections (e.g. "## Acceptance Criteria", "## Decisions")
+    Scoped to the content between the ``## Plan`` heading and
+    :func:`_section_end` — so a full issue body with a footer or other
+    sections (e.g. "## Acceptance Criteria", "## Decisions")
     never leaks a stray ``- ...`` or ``lock: ...`` line from outside the
     plan into the parsed result, and prose in those sections is not
     judged against the plan grammar.
@@ -212,10 +244,10 @@ def _plan_section(plan_text: str) -> tuple[str, str]:
 def replace_plan_section(body: str, section: str) -> str:
     """Splice ``section`` into an issue ``body`` in place of its ``## Plan``.
 
-    Exactly one existing section is replaced, through to the next level-1 or
-    level-2 heading (or the end); a body with none gets the section appended
-    after a blank line; every byte outside the section is left as it was. The
-    section takes the body's line-ending style. A body with two ``## Plan``
+    Exactly one existing section is replaced, through to :func:`_section_end`;
+    a body with none gets the section appended after a blank line; every byte
+    outside the section is left as it was. The section takes the body's
+    line-ending style. A body with two ``## Plan``
     headings keeps the second, so :func:`publish`'s verification of the result
     refuses it (``duplicate_heading``) — which one to replace is not a choice
     to make here.
@@ -229,10 +261,10 @@ def replace_plan_section(body: str, section: str) -> str:
         return body.rstrip("\r\n") + newline * 2 + section
 
     start = headings[0].start()
-    next_heading = _NEXT_HEADING_RE.search(body, headings[0].end())
-    if next_heading is None:
+    end = _section_end(body, headings[0].end())
+    if end == len(body):
         return body[:start] + section
-    return body[:start] + section + newline + body[next_heading.start() :]
+    return body[:start] + section + newline + body[end:]
 
 
 def _gh_issue_args(verb: str, issue: str, repo: str | None, *rest: str) -> list[str]:
