@@ -1,0 +1,37 @@
+name: Review Release
+
+# An owner's approval turns a hold check green in its `pull_request_review` run only; the red
+# `pull_request` run on the same head still blocks the merge. When the review's run ends green, this
+# re-runs the old one. Why, and which run: .github/scripts/review_release.py.
+# `workflow_run` takes this file and the script from the default branch, never from the PR.
+
+on:
+  workflow_run:
+    workflows: [Waiting for human review, PR Body Check]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.event == 'pull_request_review'
+      && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - run: python3 -I .github/scripts/review_release.py
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}

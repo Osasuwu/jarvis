@@ -105,6 +105,10 @@ override, same pattern as `require-linked-issue` in `pr-body-check.yml`. It re-f
 event's payload snapshot may not yet reflect GitHub clearing the submitting reviewer from
 `requested_reviewers`.
 
+A review starts a second run of this check and of `risk-tier`, and the red run from the push stays on
+the head beside it. `review-release.yml` re-runs that one when the review's run ends green, so an
+approval releases the PR by itself.
+
 **The merge hold is `waiting-human-review`.** A PR with any unresolved review request
 (whoever it is to), or with the `waiting-human-review` label on it (whenever it is present), or
 whose hold was last released by a non-human actor (the label goes back on) fails this required
