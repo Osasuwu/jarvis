@@ -1,5 +1,5 @@
-"""AC3: .claude/settings.json must register the two standalone project hooks
-(secret-scanner, protected-files) as PreToolUse hooks, loadable in a fresh
+"""AC3: .claude/settings.json must register the three standalone project hooks
+(secret-scanner, protected-files, private_words) as PreToolUse hooks, loadable in a fresh
 session, with commands anchored to $CLAUDE_PROJECT_DIR so they resolve
 correctly in CI/Actions checkouts as well as local worktrees.
 """
@@ -29,7 +29,7 @@ def test_settings_file_is_valid_json():
     _load_settings()  # raises on parse failure
 
 
-def test_settings_registers_exactly_two_distinct_hook_scripts():
+def test_settings_registers_exactly_three_distinct_hook_scripts():
     settings = _load_settings()
     commands = _all_commands(settings)
     assert commands, ".claude/settings.json must register at least one PreToolUse hook"
@@ -42,7 +42,7 @@ def test_settings_registers_exactly_two_distinct_hook_scripts():
         )
         scripts.add(match.group(1))
 
-    assert scripts == {"secret-scanner.py", "protected-files.py"}, scripts
+    assert scripts == {"secret-scanner.py", "protected-files.py", "private_words.py"}, scripts
 
 
 def test_edit_write_matcher_wires_both_scripts():
@@ -55,13 +55,24 @@ def test_edit_write_matcher_wires_both_scripts():
     raise AssertionError("no Edit|Write|NotebookEdit matcher found in .claude/settings.json")
 
 
-def test_shell_matcher_wires_both_scripts_for_every_shell_tool():
-    """Each tool that runs a shell command reaches both hooks (#2145)."""
+def test_github_write_matcher_wires_both_scanners():
+    (entry,) = [
+        e
+        for e in _load_settings()["hooks"]["PreToolUse"]
+        if e["matcher"].startswith("mcp__github__")
+    ]
+    scripts = {_COMMAND_RE.match(h["command"]).group(1) for h in entry["hooks"]}
+    assert scripts == {"secret-scanner.py", "private_words.py"}
+    assert re.fullmatch(entry["matcher"], "mcp__github__merge_pull_request")  # writes main's commit
+
+
+def test_shell_matcher_wires_all_scripts_for_every_shell_tool():
+    """Each tool that runs a shell command reaches every hook (#2145)."""
     settings = _load_settings()
     for entry in settings["hooks"]["PreToolUse"]:
         if entry["matcher"] == "Bash|PowerShell|mcp__terminal__run_in_terminal":
             scripts = {_COMMAND_RE.match(h["command"]).group(1) for h in entry["hooks"]}
-            assert scripts == {"secret-scanner.py", "protected-files.py"}
+            assert scripts == {"secret-scanner.py", "protected-files.py", "private_words.py"}
             return
     raise AssertionError(
         "no Bash|PowerShell|mcp__terminal__run_in_terminal matcher found in .claude/settings.json"

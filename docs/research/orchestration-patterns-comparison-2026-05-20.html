@@ -113,7 +113,7 @@
 <ul class="compact">
   <li>Coordinates between multiple input sources (GitHub issues, Telegram, calendar, cron, world-events).</li>
   <li>Dispatches coding work to Claude Code worker subagents.</li>
-  <li>Maintains state and goals across sessions and across 3 physical devices (Workshop PC, Main PC, Laptop) connected by Tailscale and a shared Supabase database.</li>
+  <li>Maintains state and goals across sessions and across 3 physical devices connected by a private network and a shared Supabase database.</li>
   <li>Presents a single conversational surface to the solo operator regardless of which internal agent handles the request.</li>
 </ul>
 <p>The 2026-04-22 design memo (<code>federated_architecture_direction</code>) committed to a HYBRID pattern: <em>federation across jurisdictions + orchestrator-worker inside a delegated task</em>. A May 2026 design re-discussion temporarily proposed collapsing that into a single always-on local-LLM orchestrator. This research process pressure-tests both &mdash; and several alternatives &mdash; against weighted criteria. Pass 1 surfaced the alternatives; pass 2 (the matrix below) compares them.</p>
@@ -283,7 +283,7 @@
   <td><span class="strong">[strong]</span> Self-hosted Letta + Postgres or hosted API mode; &ldquo;Desktop app, Web, Terminal/CLI, Telegram/Slack&rdquo; entry points (docs.letta.com). Cross-device by design.</td>
   <td><span class="weak">[weak]</span> Lead lives somewhere; subagents fan out. Anthropic Research is hosted SaaS, not self-deploy multi-device. Cross-device viability via external memory store.</td>
   <td><span class="strong">[strong]</span> PostgresSaver state survives host restart; &ldquo;horizontal scaling against shared checkpoint storage&rdquo; (rapidclaw.dev).</td>
-  <td><span class="weak">[weak]</span> Pattern's shared-DB coordination implies cross-device naturally if DB reachable. Tailscale path already in project memory. No external benchmark.</td>
+  <td><span class="weak">[weak]</span> Pattern's shared-DB coordination implies cross-device naturally if DB reachable. No external benchmark.</td>
   <td><span class="weak">[weak]</span> Blackboard = shared store, cross-device by construction if DB reachable. arxiv 2510.01285 does not test distributed deployment.</td>
   <td><span class="strong">[strong]</span> Append-only log is the state; any node reading log reconstructs state. Cross-device viability = where log lives.</td>
 </tr>

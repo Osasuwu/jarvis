@@ -13,7 +13,7 @@
 - **Architectural shape** — read when you need to know what lives where in the repo, devices and paths, or the key flows.
 - **How to grow this file** — read when you are about to add or trim an entry here.
 
-**Research reports live in this repo's `docs/research/` and nowhere else.** `/research` and `/grill` sessions started from any other repo or directory must look here, not in their own tree.
+**Research reports a stranger can learn from live in this repo's `docs/research/`**, wherever the session that wrote them started. A report or a raw `/grill` record that stands on a private repo's data or on the operator himself goes to his private config repo; `.claude/hooks/private_words.py` stops one that lands here.
 
 ---
 

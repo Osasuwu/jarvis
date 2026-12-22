@@ -8,8 +8,11 @@ name: Gitleaks Secret Scanning
 # runs unconditionally. The `push` trigger keeps its filter — it isn't a merge
 # gate, and a secret scan on every doc commit to main is wasted minutes.
 # See memory: stuck_automerge_rootcause_taxonomy (case 3); decision da8b97e4.
+# `edited`: the private-words step reads the PR's title and body, and the squash commit carries
+# them to main.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches:
       - main
@@ -81,6 +84,24 @@ jobs:
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact -v --config .gitleaks.toml --log-opts="--no-merges refs/remotes/origin/$BASE_REF..$HEAD_SHA" .
+
+      # Words that must not appear in this public repo (#2337). The list is a secret: findings name
+      # the place and the list's line, never the word. A fork's or Dependabot's PR gets no secrets,
+      # and its author has no private words to leak. An empty secret fails the step (closed).
+      - name: Scan the PR for private words
+        if: >-
+          github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: |
+          set -euo pipefail
+          python3 -I .claude/hooks/private_words.py scan "refs/remotes/origin/$BASE_REF" "$HEAD_SHA"
 
       - name: Run gitleaks
         if: github.event_name == 'push'

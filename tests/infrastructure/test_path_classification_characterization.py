@@ -3,7 +3,7 @@
 #2067 moves four readers of "which paths are dangerous" behind one module. This table pins
 what each reader answers for every entry of today's jarvis `config/protected-paths.json` buckets,
 `config/plan_review.yaml`'s shared-surface globs and `code_gate_verdict`'s gate-machinery set,
-plus redrobot's guarded paths as negative controls (below),
+plus another host repo's guarded paths as negative controls (below),
 so the move cannot change an answer silently: a row that differs is either a drift fix the
 issue names or a regression. The values were recorded from the readers on main before the
 move, not derived from the code under test.
@@ -15,11 +15,8 @@ Columns, per path:
                 one-path diff
   gate        — `code_gate_verdict.is_gate_machinery`
 
-The redrobot columns left with the redrobot entry (#2308): redrobot keeps its own
-`config/protected-paths.json`, and its own tests pin that list. The eight redrobot-path rows
-are no longer entries of this file. They stay as jarvis negative controls, paths no jarvis
-list holds, so a redrobot glob leaking into a jarvis bucket goes red; their redrobot answer
-(to_tickets guarded, path_tier HIGH) left with the columns.
+The eight rows of another host repo's guarded paths (#2308) are jarvis negative controls: no
+jarvis list holds them, so a foreign glob leaking into a jarvis bucket goes red.
 
 Case variants and backslash paths are left out here: on main `fnmatch.fnmatch` folded case on
 Windows only, so their recorded answer depended on the OS. `agents/path_policy.py` now pins
@@ -93,12 +90,12 @@ EXPECTED = {
     "docs/security": (NONE, "LOW", 1, False),
     ".gitleaksignore": (NONE, "LOW", 1, False),
     "SECURITY.md": (NONE, "LOW", 1, False),
-    # redrobot's guarded paths, which no jarvis list holds
-    "redrobot/driver/sub/f.py": (NONE, "LOW", 1, False),
-    "redrobot/driver": (NONE, "LOW", 1, False),
-    "redrobot/planning/sub/f.py": (NONE, "LOW", 1, False),
-    "redrobot/planning": (NONE, "LOW", 1, False),
-    "redrobot/experiments.py": (NONE, "LOW", 1, False),
+    # another host repo's guarded paths, which no jarvis list holds
+    "hostapp/driver/sub/f.py": (NONE, "LOW", 1, False),
+    "hostapp/driver": (NONE, "LOW", 1, False),
+    "hostapp/planning/sub/f.py": (NONE, "LOW", 1, False),
+    "hostapp/planning": (NONE, "LOW", 1, False),
+    "hostapp/experiments.py": (NONE, "LOW", 1, False),
     "tests/safety/sub/f.py": (NONE, "LOW", 1, False),
     "tests/safety": (NONE, "LOW", 1, False),
     "tests/experiments/test_rehearsal_guard.py": (NONE, "LOW", 1, False),

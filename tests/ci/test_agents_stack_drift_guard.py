@@ -71,7 +71,6 @@ ALL = "*"
 ALLOWLIST: dict[str, object] = {
     # -- whole-file-legitimate: the mention IS the point of the file ----------
     "docs/decisions/": ALL,  # decision logs — retirement rationale by design
-    ".out-of-scope/": ALL,  # audit snapshots — historical record
     "docs/research/": ALL,  # research drafts — verbatim external/pre-retirement captures
     # -- specific files, restricted to their correct-by-design tokens ---------
     # This guard file itself defines the token set — every token appears here.

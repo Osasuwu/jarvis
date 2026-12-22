@@ -72,7 +72,7 @@ This table is the **single source of truth** — skills reference it rather than
 
 All code changes go through PRs with CI + code review — that is the primary safety gate. File-level blocking is reserved for the narrow surface where a subagent edit could leak secrets into git history *before* review sees it (i.e. weakening secret scanning). The scanner hooks themselves (`.claude/hooks/secret-scanner.py`, `.claude/hooks/protected-files.py`) are not on the list: a change to them is caught only by PR review. Repo-level sources of everything else — `config/SOUL.md`, `AGENTS.md` — may be edited in feature branches; the review process rejects anything wrong. User-level files under `~/.claude/` are blocked for all principals (no PR process there; see "User-level" table below).
 
-Redrobot follows the same policy: no file-level protection; CI + PR review is sufficient.
+Another host repo sets its own policy in its own rules file.
 
 ### Repo-level (jarvis working copy)
 
@@ -115,7 +115,7 @@ Enforced via PreToolUse hook: `.claude/hooks/protected-files.py` (covers both ta
 
 - Agent should only modify files relevant to its assigned issue
 - If an agent needs to change a protected file, it must document the needed change in the PR description and leave it for the principal
-- Cross-project changes (jarvis ↔ redrobot) require explicit mention in the issue
+- Cross-project changes (jarvis ↔ another repo) require explicit mention in the issue
 
 ## Escalation
 

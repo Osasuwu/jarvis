@@ -99,7 +99,7 @@ most: jarvis neither configures nor reads them back.
 | 53 | irreversible-effects | Reversibility: keep work in a remote repository, and do not rely on session checkpoints for shell deletes | Prompt only; memory-sync pushes memory at Stop | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 54 | irreversible-effects | Reversibility: keep backups outside the identity's reach, and verify the recovery path | Device clones of each repo; no recovery drill | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 55 | irreversible-effects | Reversibility: turn on deletion protection and versioning on the resource | Git history versions the repos; ref deletion protection is row 52 | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
-| 56 | irreversible-effects | Approval: ask at the tool call, in a prompt that names the effect | Native permission prompt; merge-push-guard asks on redrobot tier-1 merges | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
+| 56 | irreversible-effects | Approval: ask at the tool call, in a prompt that names the effect | Native permission prompt; merge-push-guard asks on a host repo's tier-1 merges | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 57 | irreversible-effects | Approval: deny the irreversible kinds with a hook at the tool-call boundary | merge-push-guard denies default-branch pushes and admin merges; stack-merge-guard denies a `--delete-branch` merge of a stack root; no general destructive-command hook | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
 | 58 | irreversible-effects | Approval: show the plan before the apply, and make a person read it | Plan-review stage (`agents/plan_lock.py`), with no interactive backstop | partial | [#1681](https://github.com/Osasuwu/jarvis/issues/1681) |
 | 59 | irreversible-effects | Approval: require a reviewer on the protected environment that holds the credential | `code-gate-verdict` and `untrusted-review` environments have a branch policy, no required reviewer | accepted | [#2146](https://github.com/Osasuwu/jarvis/issues/2146) |
@@ -151,8 +151,7 @@ that declines one answers them.
   as a hook that calls a model on every tool call. (1) Incident: none linked in #2145. (2) Cost of
   a miss: what the deny hooks do not stop. No server-side hold backs them up for the agent:
   `enforce_admins` is off on `main` and the agent's `gh` runs under the operator's admin token
-  (rows 42, 46, #2111; `docs/research/ci-red-main-baseline-and-relaxation-options-2026-11-18.md`
-  C101, C134), so the required checks (row 60) bind only non-admin merges, row 52 holds only
+  (rows 42, 46, #2111), so the required checks (row 60) bind only non-admin merges, row 52 holds only
   force-push and deletion, and merges and default-branch pushes are stopped by merge-push-guard
   alone, a hook that parses the command and fails closed. (3) Cost of the
   check: a model call, its latency and its spend on every tool call, and its verdict is itself a
@@ -193,7 +192,7 @@ that declines one answers them.
   and a store for what it would have blocked. Reopens when a rule that shipped without a backtest
   or shadow run blocks work it was not aimed at.
 - **44**: The harness asks before it trusts a folder and applies its settings; jarvis cannot move
-  that step. The sessions open the operator's own repos and redrobot, whose `.claude/` settings
+  that step. The sessions open the operator's own repos and one shared host repo, whose `.claude/` settings
   are reviewed in PRs. Reopens when sessions start opening repositories nobody on the team
   reviews (an outside contributor's checkout, a cloned third-party repo).
 - **45**: Managed settings sit outside every repo, on each device, applied by hand

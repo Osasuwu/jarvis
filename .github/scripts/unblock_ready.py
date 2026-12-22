@@ -191,7 +191,7 @@ def dependent_repo(dep, repo):
     """Return `repo` if the dependent lives in it, else None.
 
     Dependencies can cross repos, and `number` alone is ambiguous: jarvis#1162
-    blocking redrobot#1412 must not relabel jarvis#1412. GITHUB_TOKEN can only
+    blocking other/repo#1412 must not relabel jarvis#1412. GITHUB_TOKEN can only
     write to its own repo, so cross-repo dependents are skipped.
     """
     url = dep.get("repository_url") or ""

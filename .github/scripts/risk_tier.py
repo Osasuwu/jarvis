@@ -142,7 +142,7 @@ _TEST_BASENAMES = ("test_*.py", "*_test.py", "conftest.py")
 
 # The comment-only exemption (#2201). A comment some tool or the interpreter reads: decision
 # "Three risk tiers" names noqa, type: ignore, pragma and fmt:; the rest change a linter's, a
-# type checker's or a scanner's verdict just the same (the set redrobot#3368 chose). Matched
+# type checker's or a scanner's verdict just the same (the set a host repo chose). Matched
 # anywhere in the comment, case-insensitively: a prose comment that only looks like one costs
 # the exemption, nothing more.
 _DIRECTIVE = re.compile(
