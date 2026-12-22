@@ -6,7 +6,8 @@ Usage:
   2. python scripts/token-refresh.py "paste-token-here"
      OR: set CLAUDE_TOKEN env var and run without args
 
-Reads repos from config/repos.conf — no hardcoded repo list.
+Reads repos from the file $JARVIS_REPOS_CONF names, else config/repos.conf
+(hand-written, gitignored) — no hardcoded repo list.
 """
 
 import os
@@ -14,7 +15,7 @@ import sys
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-REPOS_CONF = os.path.join(ROOT, "config", "repos.conf")
+REPOS_CONF = os.environ.get("JARVIS_REPOS_CONF") or os.path.join(ROOT, "config", "repos.conf")
 
 sys.path.insert(0, ROOT)
 from scripts.repos_conf import parse_repos_conf  # noqa: E402

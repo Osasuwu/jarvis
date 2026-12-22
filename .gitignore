@@ -43,6 +43,9 @@ CLAUDE.local.md
 # Per-device config, written by hand (`routine_host` marks the one device that runs routines)
 config/device.json
 
+# The operator's list of tracked repos (format: scripts/repos_conf.py)
+config/repos.conf
+
 # Ad-hoc scratch artifacts
 .tmp/
 .scratch/

@@ -1,4 +1,6 @@
-"""repos_conf.py — shared parser for config/repos.conf.
+"""repos_conf.py — shared parser for repos.conf, the operator's list of tracked repos.
+
+The list is not in this repo: `config/repos.conf` here is hand-written and gitignored.
 
 Single source of truth for parsing repos.conf-style files: a bare
 ``owner/repo`` per line, optionally followed by whitespace-delimited
