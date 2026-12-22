@@ -33,8 +33,10 @@ CHECKOUTS = (
     "~/GitHub/jarvis-private",
 )
 PUSH = re.compile(r"\bgit\b[^|;&\n]*\spush\b")
+# Each `gh` call that is not a known read: a new write verb is scanned, not missed.
 GH_WRITE = re.compile(
-    r"\bgh\s+(?:(?:issue|pr)\s+(?:create|comment|edit|review|close)|release\s+(?:create|edit)|api)\b"
+    r"\bgh\s+(?:api|(?:issue|pr|release|label|repo|gist)\s+"
+    r"(?!(?:view|list|status|diff|checks|checkout|clone|download)\b)[a-z-]+)\b"
 )
 OTHER_REPO = re.compile(r"(?:--repo[ =]|-R\s*|\brepos/)([\w.-]+/[\w.-]+)")
 SENT_FILE = re.compile(r"(?:--body-file|--notes-file|--input|-F)[ =]+(?:\w+=@)?([^\s;|&]+)")

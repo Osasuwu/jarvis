@@ -63,6 +63,7 @@ def test_github_write_matcher_wires_both_scanners():
     ]
     scripts = {_COMMAND_RE.match(h["command"]).group(1) for h in entry["hooks"]}
     assert scripts == {"secret-scanner.py", "private_words.py"}
+    assert re.fullmatch(entry["matcher"], "mcp__github__merge_pull_request")  # writes main's commit
 
 
 def test_shell_matcher_wires_all_scripts_for_every_shell_tool():

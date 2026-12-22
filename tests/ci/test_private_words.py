@@ -186,6 +186,8 @@ def test_hook_blocks_a_github_write_to_this_repo_only(repo):
     assert _hook(repo, "gh api repos/Osasuwu/jarvis/issues -F body=@body.md") == 2
     assert _hook(repo, "gh api repos/Osasuwu/other/issues -F body=@body.md") == 0
     assert _hook(repo, "gh issue create --title x --body clean") == 0
+    assert _hook(repo, "gh pr merge 1 --squash --body 'on zebrahost'") == 2
+    assert _hook(repo, "gh pr list --search zebrahost") == 0
 
 
 @pytest.mark.parametrize(
