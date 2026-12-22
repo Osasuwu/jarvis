@@ -10,13 +10,10 @@ the subdir for the capability it exercises. Node IDs are
 |---|---|---|
 | `ci/` | Meta-tests for CI guards and workflows — one per guarded workflow (#326) | `.github/` |
 | `plan_review/` | Plan-review gate (planner/critic classification, plan-lock grammar) | `agents/`, `config/plan_review.yaml` |
-| `weekly_release/` | The weekly-release gather, release body and Telegram notice | `scripts/weekly_release_*.py`, `scripts/notify_telegram.py` |
-| `scheduled_ci/` | The scheduled CI reader and fixer | `scripts/` |
 | `infrastructure/` | Hooks, secret scanner, protected files, path policy — the cross-cutting **catch-all** | `.claude/hooks/`, `agents/`, `scripts/` |
 | `fixtures/` | Data the tests read (seeded defects); not collected | — |
 
-Files with no domain home stay at the **root**: `test_repos_conf.py`,
-`test_failure_class_coverage.py`, `test_seeded_defects.py`,
+Files with no domain home stay at the **root**: `test_failure_class_coverage.py`, `test_seeded_defects.py`,
 `test_stale_fact_sweep.py`, `test_risk_tier_backtest.py`. `conftest.py` also
 stays at root — it must sit at the collection root to apply to every subdir.
 
@@ -26,8 +23,7 @@ Place by the **most specific domain it asserts against**, first match wins:
 
 1. `ci/` — a meta-test for a CI guard goes here regardless of what the guard
    watches.
-2. `plan_review/` → `weekly_release/` → `scheduled_ci/` — the named capability
-   domains, in that order.
+2. `plan_review/` — the named capability domain.
 3. `infrastructure/` — the catch-all, only when no named domain matches.
 
 ## Import contract

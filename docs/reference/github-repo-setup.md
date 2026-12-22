@@ -231,7 +231,7 @@ Two workflows, split so a PR can never change the rule that judges it:
   ```
 
   A trigger added to the workflow later goes into this list too. A private repo is not affected.
-  jarvis carries this policy (id 29791); `config/scheduled-ci.conf` watches the workflow's
+  jarvis carries this policy (id 29791); the operator's scheduled CI reader watches the workflow's
   `pull_request_target` runs, so a `startup_failure` there reaches Telegram the next morning.
 
 The binding below is what live protection must carry. `branch-protection-drift.yml` (#1998) reads

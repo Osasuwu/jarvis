@@ -21,11 +21,6 @@ git clone https://github.com/Osasuwu/jarvis.git
 cd jarvis
 ```
 
-**Write `config/repos.conf`** (gitignored): the repos you track, `owner/repo`, one per line. The
-optional tokens after the name, like `releases=weekly`, are in `scripts/repos_conf.py`. To keep the
-list elsewhere, pass its path: `--repos-conf <path>` to `scripts.weekly_release_gather`,
-`JARVIS_REPOS_CONF` to `token-refresh.py`.
-
 ## 2. Create the Python environment
 
 ```bash
@@ -34,10 +29,7 @@ uv sync --project .
 
 `uv sync` is idempotent and creates `.venv/` from the locked dependencies in `uv.lock`.
 
-The only local secret this repo's scripts read is the Telegram notice that
-`/weekly-release` sends (`scripts/notify_telegram.py`): copy `.env.example` to `.env` and fill
-in `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOW_USER_ID` (your chat id). Skip it if you don't want
-the notice.
+No script of this repo reads a local secret.
 
 ## 3. `~/.claude/` — make it your own private dotfiles repo
 
@@ -111,10 +103,6 @@ Memory is native and file-based — no server to run. Register these by hand, at
 
 ## 5. Telegram (optional)
 
-Two separate uses:
-
-- **The weekly-release notice** is sent by `scripts/notify_telegram.py` from the keys in `.env`
-  ([§2](#2-create-the-python-environment)). No session needs to be running.
 - **Chatting with Claude from Telegram** goes through
   [Claude Code Channels](https://code.claude.com/docs/en/channels), the official plugin:
   1. Create a bot via [@BotFather](https://t.me/BotFather) (`/newbot`); it gives you a token.
@@ -176,7 +164,6 @@ Then open the project in Claude Code and run `/triage`.
 | What | Path |
 |------|------|
 | Personality template | `config/SOUL.md` |
-| Tracked repos | `config/repos.conf` (gitignored, hand-written), or a path you pass |
-| Per-device config | `config/device.json` (gitignored, hand-written): `{"routine_host": true}` on the one device that runs `/weekly-release` and the scheduled CI reader |
+| Per-device config | `config/device.json` (gitignored, hand-written): read by the operator's private routines, by nothing here |
 | Native memory | `~/.claude/projects/<project>/memory/`, or a synced memory store if your plugin sets one up |
 | User-level skills | your private dotfiles repo, delivered as a Claude Code plugin (clone at `~/.claude/plugins/marketplaces/<marketplace>/`) — not in this repo |
