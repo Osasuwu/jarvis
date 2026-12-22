@@ -82,6 +82,24 @@ jobs:
           set -euo pipefail
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact -v --config .gitleaks.toml --log-opts="--no-merges refs/remotes/origin/$BASE_REF..$HEAD_SHA" .
 
+      # Words that must not appear in this public repo (#2337). The list is a secret: findings name
+      # the place and the list's line, never the word. A fork's or Dependabot's PR gets no secrets,
+      # and its author has no private words to leak. An empty secret fails the step (closed).
+      - name: Scan the PR for private words
+        if: >-
+          github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+        run: |
+          set -euo pipefail
+          python3 -I .claude/hooks/private_words.py scan "refs/remotes/origin/$BASE_REF" "$HEAD_SHA"
+
       - name: Run gitleaks
         if: github.event_name == 'push'
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3

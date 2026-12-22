@@ -4,7 +4,7 @@ This project does not invest in hardening the local AFK-chain wrapper that lived
 
 ## Why this is out of scope
 
-The wrapper was a personal-experiment harness for running long autonomous-loop chains on Main PC. It is not part of the canonical autonomous-loop architecture (`docs/design/autonomous-loop.md`), it never shipped to the install manifest, and the 2026-05-16 chain run that motivated #648 surfaced the broader pattern: long unsupervised chains degrade into meta-recursive tracker-filing rather than producing merged code.
+The wrapper was a personal-experiment harness for running long autonomous-loop chains on one device. It is not part of the canonical autonomous-loop architecture (`docs/design/autonomous-loop.md`), it never shipped to the install manifest, and the 2026-05-16 chain run that motivated #648 surfaced the broader pattern: long unsupervised chains degrade into meta-recursive tracker-filing rather than producing merged code.
 
 Investing engineering time in making the local wrapper portable across devices, or in fixing its quota-detection path, would be polishing a tool whose output we are simultaneously trying to bound. The canonical answer is the scheduled `autonomous-loop` skill (cron + safety bounds + write-action gates), not a hand-rolled wrapper.
 

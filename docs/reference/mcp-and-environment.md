@@ -17,7 +17,7 @@ startup timeout, so long work there is killed mid-flight. Do setup outside the l
 ## App permissions are installation-wide
 
 GitHub App permissions apply across the whole installation, so a grant made for jarvis also hits
-redrobot. Scope tokens per workflow via `create-github-app-token` rather than widening the app.
+every other repo in it. Scope tokens per workflow via `create-github-app-token` rather than widening the app.
 
 ## Post-compact context replay is harness-level, not jarvis-influenceable
 

@@ -3,7 +3,7 @@
 Guidance for bringing a new or existing owned repo to the current GitHub-infrastructure
 baseline **by hand, in one pass**. This is not enforcement and not a spec for a sync tool —
 per-repo deviation is legal by design (a throwaway repo doesn't need the full jarvis gate
-stack; redrobot's Free/private plan can't have some of it at all). Read it top to bottom once
+stack; a private repo on the Free plan can't have some of it at all). Read it top to bottom once
 per repo, tick what applies, stop there.
 
 **Why this doc exists, not a sync mechanism**: decision `bfd16494-f2e7-46dc-9194-2b43935525f1`
@@ -479,7 +479,7 @@ updates:
 ```
 
 **Gotcha**: `target-branch` must match the repo's actual default branch, not `main`
-unconditionally — redrobot's default branch is `master`. A hardcoded `main` on a repo whose
+unconditionally — some repos' default branch is `master`. A hardcoded `main` on a repo whose
 default branch differs sends every Dependabot PR at a branch that doesn't exist, and they
 silently never land. Check `gh repo view <owner>/<repo> --json defaultBranchRef` before
 copying this file into a new repo.
@@ -588,7 +588,7 @@ gating in the same way a public or paid-plan repo can:
 - `gh pr merge --auto` is rejected outright.
 - Branch protection may be unavailable or limited depending on plan.
 
-For a repo in this situation (jarvis's manifest precedent: redrobot), don't fight the
+For a repo in this situation (private, on the Free plan), don't fight the
 platform — treat the CI gates as advisory-only (still run them, still read their output) and
 merge manually once they're green: `gh pr merge <N> --squash --delete-branch`. Don't retry
 `--auto` in a loop hoping it starts working.

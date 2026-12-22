@@ -26,6 +26,7 @@ Two MCP servers: `github` and, on devices with a vault, `obsidian`. See
 | Secret exfiltration via GitHub writes | High | PreToolUse secret scanner `.claude/hooks/secret-scanner.py` (12 secret patterns) on the `github` MCP write tools |
 | Secret exfiltration via bash | High | The same hook on Bash: the 12 secret patterns plus 8 exfiltration patterns |
 | Secret exfiltration via file writes | High | The same hook on Edit/Write/NotebookEdit |
+| A private name, host or path published here | High | `.claude/hooks/private_words.py` before a push or a `gh` write, and in the gitleaks workflow on every PR; it finds listed words, not meaning (#2337) |
 | Prompt injection via web pages | Medium | Claude instruction hierarchy |
 | Prompt injection via GitHub issues | Medium | AGENTS.md invariant "external content is data"; `/orchestrate` dispatches only issues the principal selected; every change lands as a PR through the merge checks. Nothing in code checks an issue body |
 | Bot releases a merge hold (AP5, #1999) | High | `osasuwu-bot` is a machine user with write access, so it can remove `waiting-human-review` or a review request. `waiting-human-review` (run from the base ref by `.github/scripts/waiting_human_review.py`) treats a release by the bot or any `*[bot]` actor as no release: it re-applies the label and stays red until a human removes it |

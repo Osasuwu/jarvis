@@ -5,10 +5,11 @@ Core Jarvis machinery — skills, SOUL, user-level hooks, MCP servers — lives 
 every project gets the same setup ([`docs/setup.md`](../docs/setup.md) §3). This directory holds
 only what is specific to this repo:
 
-- [`hooks/`](hooks/) — `secret-scanner.py` and `protected-files.py`.
+- [`hooks/`](hooks/) — `secret-scanner.py`, `protected-files.py` and `private_words.py`, which the
+  required `gitleaks` check runs too.
 - `settings.json` — wires three `PreToolUse` matchers: `secret-scanner.py` on file writes
   (`Edit|Write|NotebookEdit`), on `Bash`, and on a ten-tool `mcp__github__` write matcher;
-  `protected-files.py` on file writes.
+  `protected-files.py` on file writes; `private_words.py` on `Bash`.
 
 ## Where to look next
 
