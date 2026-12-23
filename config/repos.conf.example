@@ -1,5 +1,7 @@
 # The repositories your routines work on. Copy this file to config/repos.conf and edit the copy.
-# Readers: /weekly-release (`releases=weekly`).
+# Readers: /weekly-release (`releases=weekly`), from the checkout it runs in; /implement, /orchestrate,
+# /research and /file-issue, from the default branch of the repo ~/.claude/operator.json names.
+# Commit it to that private repo and run /weekly-release from its checkout, and one list serves all.
 #
 # One owner/repo per line, then optional key=value tokens. A line that starts with # is a comment.
 # An unknown key is kept with a warning; a known key with a bad value stops the run.

@@ -1,0 +1,18 @@
+# Scheduled CI runs read every morning by scripts/scheduled_ci_reader.py. Copy this file to
+# config/scheduled-ci.conf in your jarvis checkout, the folder the scheduled task runs in, and
+# name your own workflows there.
+#
+# One watched workflow per line:
+#
+#   owner/repo workflow-file [event=<name>]
+#
+# `workflow-file` is the file name under .github/workflows/. `event` is the
+# trigger whose runs are read; it defaults to `schedule`, so push and PR runs of
+# the same workflow are left to the PR that caused them.
+#
+# Adding a scheduled check to the reader is one new line here. What the reader
+# does with a red run: reference/scheduled-ci-reader.md.
+
+octo-org/service nightly.yml
+octo-org/service security.yml
+octo-org/website links.yml event=workflow_dispatch

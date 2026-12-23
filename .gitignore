@@ -46,6 +46,9 @@ config/device.json
 # Your list of repos for /weekly-release, copied from config/repos.conf.example
 config/repos.conf
 
+# The scheduled workflows you watch, copied from config/scheduled-ci.conf.example
+config/scheduled-ci.conf
+
 # Ad-hoc scratch artifacts
 .tmp/
 .scratch/
