@@ -1,0 +1,72 @@
+# An example experiments/exp.toml, for an invented repo octo-org/parser-bench: a benchmark of parsers.
+# Two places for data: the run folder, in git, for the record, the index and light channels; and one
+# store outside the repo, "archive", for heavy channels.
+#
+# To set a repo up:
+# 1. Copy this file to experiments/exp.toml in the repo and change the names.
+# 2. Make the store's folder and put a file `.exp-store` in it that holds the store's id. The wrapper
+#    writes only to a folder with that marker, so an unmounted share is never taken for the store.
+#    No store: drop raw_store, heavy_bytes, [storage.stores.archive] and personal_store.
+# 3. Set EXP_ARCHIVE on each device to where the store is mounted there.
+# 4. Add this line to the repo's .gitattributes, since each record holds the hashes of its files and
+#    git must keep them byte for byte:
+#    experiments/runs/** -text
+# 5. Put gitleaks 8.19 or later on PATH. Without it every channel stays on the device, out of git.
+#
+# A `placement/` folder beside the skill is a place to keep such a file for a repo that has not taken
+# it yet. No script reads it.
+
+# Relative to the repo root.
+runs_dir = "experiments/runs"
+index_dir = "experiments/index"
+
+# What every run must record. `exp check` reports a run whose record lacks a context field, or whose
+# run folder lacks a channel (an empty one is `<name>.none` holding "0 events"). List the channels
+# your harness always writes here too; each needs a unit and a time base.
+[manifest]
+context = ["code_version", "config", "inputs", "environment", "model", "material"]
+
+[manifest.channels.stdout]
+unit = "text lines"
+time_base = "none"
+
+[manifest.channels.stderr]
+unit = "text lines"
+time_base = "none"
+
+# A channel over heavy_bytes goes to raw_store. To keep everything of a run out of git instead, set
+# summary_in_git = false here and point runs_dir and index_dir at a git-ignored folder.
+[storage]
+raw_store = "archive"
+heavy_bytes = 1_048_576
+
+[storage.stores.archive]
+root = "${EXP_ARCHIVE}/parser-bench"
+id = "parser-bench-archive"
+backup = true
+
+# Channel name = "run-folder" or a store, whatever the channel's size.
+[storage.route]
+
+# Bytes per channel, by class. A channel over its budget is down-sampled when it has a method under
+# `downsample` below (`rows = "lines"`: the first line, then every k-th), else refused, its size and
+# hash kept in the record.
+[storage.budget]
+smoke = 10_485_760
+exploratory = 104_857_600
+confirmatory = 1_073_741_824
+
+[storage.downsample]
+
+# Every channel bound for git or a store is scanned for secrets first. The channels agent_prompts,
+# tool_output and listening_history, and any you name in `personal`, go only to personal_store.
+# Under [redaction.allow], `rows = ["generic-api-key"]` lets the channel `rows` keep what that
+# gitleaks rule finds.
+[redaction]
+personal_store = "archive"
+
+# Limits on agent-started runs, in seconds; these are the defaults.
+[limits]
+wall_clock_seconds = 3600
+daily_seconds = 14_400
+per_key_seconds = 28_800

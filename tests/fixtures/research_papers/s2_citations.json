@@ -1,0 +1,7 @@
+{
+  "offset": 0,
+  "data": [
+    {"isInfluential": false, "citingPaper": {"paperId": "s2alpha", "externalIds": {"DOI": "10.1000/alpha.1", "ArXiv": "2001.00001"}, "title": "Alpha: expanding short queries with a thesaurus", "year": 2020, "abstract": "We expand short queries with a thesaurus and report the recall per query.", "citationCount": 50}},
+    {"isInfluential": false, "citingPaper": {"paperId": "s2cite1", "externalIds": {"DOI": "10.1000/cite.1"}, "title": "Cite one", "year": 2023, "abstract": "Cite one abstract.", "citationCount": 2}}
+  ]
+}

@@ -1,0 +1,761 @@
+[
+ {
+  "number": 1076,
+  "title": "Protected-paths enforcement bypassable via Bash; hook layer absent on un-installed devices",
+  "createdAt": "2026-07-02T09:35:33Z",
+  "body": "Two gaps in the Tier-2 mechanical-enforcement layer (finding B5, Medium):",
+  "milestone": {
+   "title": "Agent-integrity enforcement gates"
+  },
+  "labels": {
+   "totalCount": 3,
+   "nodes": [
+    {
+     "name": "bug"
+    },
+    {
+     "name": "area:infrastructure"
+    },
+    {
+     "name": "needs-grill"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1318,
+  "title": "Разрешить конфликт: /diagnose требует 3-5 гипотез, Sanna 2002 ставит потолок 2",
+  "createdAt": "2026-07-29T10:27:51Z",
+  "body": "Два наших собственных артефакта дают противоположные числа, и оба сейчас действуют.",
+  "milestone": {
+   "title": "Methodology foundations"
+  },
+  "labels": {
+   "totalCount": 5,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:medium"
+    },
+    {
+     "name": "status:ready"
+    },
+    {
+     "name": "area:skills"
+    },
+    {
+     "name": "area:core-agent"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1336,
+  "title": "spike: adopt unused native Claude Code mechanisms (bang-cmd, disallowed-tools, context:fork, InstructionsLoaded)",
+  "createdAt": "2026-07-30T14:24:54Z",
+  "body": "Spin-off from #1252 (`policy+research: baseline'ы решать системно`) — explicitly scoped out there as \"adoption of the remaining native mechanisms → separate iss",
+  "milestone": {
+   "title": "Methodology foundations"
+  },
+  "labels": {
+   "totalCount": 3,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:medium"
+    },
+    {
+     "name": "area:skills"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1573,
+  "title": "Plan-review stage before implementation in /implement and /task-implement",
+  "createdAt": "2026-08-14T13:28:16Z",
+  "body": "area:skills",
+  "milestone": null,
+  "labels": {
+   "totalCount": 3,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:high"
+    },
+    {
+     "name": "area:skills"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1672,
+  "title": "research: какой класс дефектов агент-авторский стек верификации поймать не может (специмен — 5 утечек M67)",
+  "createdAt": "2026-08-21T00:51:08Z",
+  "body": "**Research (needs-research), не фикс.** M67 «Weekly releases» прошёл весь стек качества — TDD, 44 юнит-теста, grill-чекбокс, зелёный `review`-гейт на всех трёх ",
+  "milestone": {
+   "title": "Methodology foundations"
+  },
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:high"
+    },
+    {
+     "name": "area:quality"
+    },
+    {
+     "name": "needs-research"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1681,
+  "title": "PreToolUse hook backstop for interactive class-2 plan gate",
+  "createdAt": "2026-08-24T14:57:00Z",
+  "body": "area:infrastructure",
+  "milestone": null,
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:medium"
+    },
+    {
+     "name": "status:ready"
+    },
+    {
+     "name": "area:infrastructure"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1809,
+  "title": "Замер после 10 unattended-прогонов claude-code-action (разница до/после)",
+  "createdAt": "2026-09-06T11:48:21Z",
+  "body": "area:infrastructure",
+  "milestone": {
+   "title": "AFK orchestration"
+  },
+  "labels": {
+   "totalCount": 5,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:medium"
+    },
+    {
+     "name": "status:ready"
+    },
+    {
+     "name": "area:infrastructure"
+    },
+    {
+     "name": "afk:3-human"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "number": 1806,
+     "state": "CLOSED",
+     "title": "Rebuild 4.2–4.4: пробный unattended-прогон",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1935,
+  "title": "code-review gate: one locked shape across repos — evidence artifact + base-pinned verdict workflow (ports S2–S4)",
+  "createdAt": "2026-09-30T10:13:11Z",
+  "body": "Four repos run a `/code-review` gate, and each one decides its verdict in a different place. On 2026-09-30 this issue set out to give them one shape. The grill ",
+  "milestone": {
+   "title": "Agent-integrity enforcement gates"
+  },
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:medium"
+    },
+    {
+     "name": "status:ready"
+    },
+    {
+     "name": "area:ci-quality"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "number": 1964,
+     "state": "CLOSED",
+     "title": "code-gate can go green without a review: skipped job, dead bot skip, no-comment ",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1938,
+  "title": "research: compare /research backends — a hosted one vs the built-in search/fetch floor",
+  "createdAt": "2026-09-30T13:43:46Z",
+  "body": "`/research` is to be compared on two search/fetch backends.\nBlocked on: the `/research` v7 PR in another repo (link in the comments). No status label until it merges; promote to `status:ready` then.",
+  "milestone": {
+   "title": "Methodology foundations"
+  },
+  "labels": {
+   "totalCount": 3,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:low"
+    },
+    {
+     "name": "area:skills"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 1945,
+  "title": "Test suite follow-up: weak oracles that need a rewrite, a flaky probe test, unwired diff-mutation-probe",
+  "createdAt": "2026-09-30T14:04:58Z",
+  "body": "Left over from the test-quality audit: tests whose oracle is true in more than one outcome and that need a rewrite, not a deletion. Each row names the oracle th",
+  "milestone": {
+   "title": "Agent-integrity enforcement gates"
+  },
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:low"
+    },
+    {
+     "name": "status:review"
+    },
+    {
+     "name": "area:quality"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "number": 2114,
+     "state": "OPEN",
+     "isDraft": false,
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "number": 1961,
+  "title": "/implement post-merge check: invariants and compaction baseline over real runs",
+  "createdAt": "2026-10-01T12:52:34Z",
+  "body": "This is the post-merge check for the interactive `/implement` rewrite (AC13 of the lock).\n**Blocked by:** the `/implement` rewrite PR in another repo, which is not opened yet. The check starts once that PR merges.",
+  "milestone": null,
+  "labels": {
+   "totalCount": 3,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:medium"
+    },
+    {
+     "name": "area:skills"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 2013,
+  "title": "Lane as a reusable workflow: thin host caller pinned @sha, risk-tier from a pinned jarvis checkout",
+  "createdAt": "2026-10-07T15:17:30Z",
+  "body": "The lane becomes one reusable workflow (`workflow_call`). A host repo, jarvis included, runs it through a thin caller pinned to a jarvis SHA. The `risk-tier` re",
+  "milestone": {
+   "title": "AFK orchestration"
+  },
+  "labels": {
+   "totalCount": 5,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:high"
+    },
+    {
+     "name": "status:ready"
+    },
+    {
+     "name": "area:infrastructure"
+    },
+    {
+     "name": "afk:2-plan"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "number": 2011,
+     "state": "CLOSED",
+     "title": "Lane escalation: always() post-step and red-check watcher apply needs-human with",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 2007,
+     "state": "CLOSED",
+     "title": "Worker without a writable token: bot post-steps push, open PR, request review on",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 2005,
+     "state": "CLOSED",
+     "title": "Lane intake job: payload-bound body, positive class label, live claim and blocke",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 2004,
+     "state": "CLOSED",
+     "title": "risk-tier required check: base-commit tier, head-SHA admin approval releases HIG",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 2014,
+  "title": "jarvis smoke runs: 2–3 dispatches through the hardened lane, one deliberately HIGH, reviewed",
+  "createdAt": "2026-10-07T15:17:34Z",
+  "body": "Before the N-run gate counts anything and before a second host joins, the hardened lane is exercised end to end in jarvis with 2–3 real dispatches. One is delib",
+  "milestone": {
+   "title": "AFK orchestration"
+  },
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:high"
+    },
+    {
+     "name": "area:infrastructure"
+    },
+    {
+     "name": "afk:3-human"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 7,
+   "nodes": [
+    {
+     "number": 2004,
+     "state": "CLOSED",
+     "title": "risk-tier required check: base-commit tier, head-SHA admin approval releases HIG",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 1999,
+     "state": "CLOSED",
+     "title": "Bot-identity attack-path controls: bot can't release holds, self-dispatch, or en",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 1951,
+     "state": "CLOSED",
+     "title": "Dispatch worker has no test toolchain: it cannot run pytest or a mutation probe",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 2012,
+     "state": "CLOSED",
+     "title": "N-run gate ledger: tracking issue with one bot row per run past intake",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 2013,
+     "state": "OPEN",
+     "title": "Lane as a reusable workflow: thin host caller pinned @sha, risk-tier from a pinn",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 2008,
+     "state": "CLOSED",
+     "title": "Plan-lock contract: plan_lock publish for both lanes, strict verify_lock at inta",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    },
+    {
+     "number": 2011,
+     "state": "CLOSED",
+     "title": "Lane escalation: always() post-step and red-check watcher apply needs-human with",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 2015,
+  "title": "Enable a second repo as a lane host in D16 order and dispatch its three gate candidates",
+  "createdAt": "2026-10-07T15:17:40Z",
+  "body": "A second repo becomes a lane host, enabled in D16's order through the reusable workflow, and its three gate candidates are dispatched. This is the ",
+  "milestone": {
+   "title": "AFK orchestration"
+  },
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:medium"
+    },
+    {
+     "name": "area:infrastructure"
+    },
+    {
+     "name": "afk:3-human"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "number": 2014,
+     "state": "OPEN",
+     "title": "jarvis smoke runs: 2–3 dispatches through the hardened lane, one deliberately HI",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 2048,
+  "title": "docs: ci-guard-meta-tests review-blind section describes deleted auto-merge-enable.yml",
+  "createdAt": "2026-10-14T06:51:39Z",
+  "body": "area:ci-quality\nBlocked by #2024. That issue ports the code-gate fixes that change exactly this behaviour, so the rewrite should describe the gate after the port lands.",
+  "milestone": {
+   "title": "Agent-integrity enforcement gates"
+  },
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:low"
+    },
+    {
+     "name": "status:review"
+    },
+    {
+     "name": "area:ci-quality"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "number": 2024,
+     "state": "CLOSED",
+     "title": "code-gate: only blocking evidence should be sticky; reviewer runs gh on a write ",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "number": 2113,
+     "state": "OPEN",
+     "isDraft": false,
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  }
+ },
+ {
+  "number": 2073,
+  "title": "Fold /wayfinder's dependency frontier view into /triage and retire /wayfinder",
+  "createdAt": "2026-10-16T06:05:31Z",
+  "body": "area:skills",
+  "milestone": {
+   "title": "Methodology foundations"
+  },
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:low"
+    },
+    {
+     "name": "status:in-progress"
+    },
+    {
+     "name": "area:skills"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 0,
+   "nodes": []
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 2104,
+  "title": "AFK lane: near-escalation log, then ask-delegate answer on needs-human",
+  "createdAt": "2026-10-17T09:13:39Z",
+  "body": "Design origin: the `ask-delegate` agent.\nBlocked by #2014 (lane N-run gate).",
+  "milestone": {
+   "title": "AFK orchestration"
+  },
+  "labels": {
+   "totalCount": 3,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:medium"
+    },
+    {
+     "name": "area:infrastructure"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "number": 2014,
+     "state": "OPEN",
+     "title": "jarvis smoke runs: 2–3 dispatches through the hardened lane, one deliberately HI",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ },
+ {
+  "number": 2105,
+  "title": "Experiment: ambient advisor on the lane worker behind a caller input, default off",
+  "createdAt": "2026-10-17T09:13:41Z",
+  "body": "This is an optional experiment, separate from the delegate tier: the advisor never closes a question. The idea is an *ambient* Claude Code advisor (`--advisor o",
+  "milestone": {
+   "title": "AFK orchestration"
+  },
+  "labels": {
+   "totalCount": 4,
+   "nodes": [
+    {
+     "name": "task"
+    },
+    {
+     "name": "priority:low"
+    },
+    {
+     "name": "area:infrastructure"
+    },
+    {
+     "name": "needs-research"
+    }
+   ]
+  },
+  "blockedBy": {
+   "totalCount": 1,
+   "nodes": [
+    {
+     "number": 2104,
+     "state": "OPEN",
+     "title": "AFK lane: near-escalation log, then ask-delegate answer on needs-human",
+     "repository": {
+      "nameWithOwner": "Osasuwu/jarvis"
+     }
+    }
+   ]
+  },
+  "closedByPullRequestsReferences": {
+   "totalCount": 0,
+   "nodes": []
+  }
+ }
+]

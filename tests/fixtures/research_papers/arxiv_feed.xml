@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom">
+  <title type="html">ArXiv Query: search_query=all:query AND all:expansion</title>
+  <id>http://arxiv.org/api/query-fixture</id>
+  <updated>2026-12-21T00:00:00-05:00</updated>
+  <opensearch:totalResults>2</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <opensearch:itemsPerPage>2</opensearch:itemsPerPage>
+  <entry>
+    <id>http://arxiv.org/abs/2101.00002v2</id>
+    <updated>2021-03-01T00:00:00Z</updated>
+    <published>2021-01-04T00:00:00Z</published>
+    <title>Beta: ranking passages
+      over a web crawl</title>
+    <summary>  We rank the passages of a page over a web crawl.
+    </summary>
+    <author><name>A. Author</name></author>
+    <link href="http://arxiv.org/abs/2101.00002v2" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2101.00002v2" rel="related" type="application/pdf"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2102.00003v1</id>
+    <updated>2021-02-01T00:00:00Z</updated>
+    <published>2021-02-01T00:00:00Z</published>
+    <title>Gamma: synonym lists by a crowd</title>
+    <summary>Gamma abstract.</summary>
+    <author><name>B. Author</name></author>
+    <arxiv:doi>10.1000/Gamma.3</arxiv:doi>
+    <link href="http://arxiv.org/abs/2102.00003v1" rel="alternate" type="text/html"/>
+    <link title="doi" href="http://dx.doi.org/10.1000/Gamma.3" rel="related"/>
+  </entry>
+</feed>

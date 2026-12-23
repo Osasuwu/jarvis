@@ -2,7 +2,7 @@
 
 Plan-review pipeline — shared grammar and classification logic for
 `/implement`'s plan stage, whose planner and critic agents live in the jarvis
-plugin (jarvis-private `agents/`), and for CI's risk-tier.
+plugin (the `.md` files here, built from jarvis-private), and for CI's risk-tier.
 
 | Module | Role |
 |--------|------|

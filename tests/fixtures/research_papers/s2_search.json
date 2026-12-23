@@ -1,0 +1,22 @@
+{
+  "total": 2,
+  "offset": 0,
+  "data": [
+    {
+      "paperId": "s2alpha",
+      "externalIds": {"DOI": "10.1000/Alpha.1", "ArXiv": "2001.00001", "CorpusId": 111},
+      "title": "Alpha: expanding short queries with a thesaurus",
+      "year": 2020,
+      "abstract": "We expand short queries with a thesaurus and report the recall per query.",
+      "citationCount": 50
+    },
+    {
+      "paperId": "s2beta",
+      "externalIds": {"DOI": "10.48550/arXiv.2101.00002", "CorpusId": 222},
+      "title": "Beta: ranking passages over a web crawl",
+      "year": 2021,
+      "abstract": null,
+      "citationCount": 5
+    }
+  ]
+}

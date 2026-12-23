@@ -168,5 +168,6 @@ Then open the project in Claude Code and run `/triage`.
 | Personality template | `config/SOUL.md` |
 | Per-device config | `config/device.json` (gitignored, hand-written from `config/device.example.json`): `/weekly-release` reads `routine_host` there |
 | Repos for the weekly release | `config/repos.conf` (gitignored, hand-written from `config/repos.conf.example`) |
+| Your own list of repos | `~/.claude/operator.json` (from `config/operator.example.json`) names the repo that holds it; `/implement`, `/orchestrate`, `/research` and `/file-issue` read it |
 | Native memory | `~/.claude/projects/<project>/memory/`, or a synced memory store if your plugin sets one up |
 | User-level skills | your private dotfiles repo, delivered as a Claude Code plugin (clone at `~/.claude/plugins/marketplaces/<marketplace>/`); the ones published here come with this repo's own plugin |

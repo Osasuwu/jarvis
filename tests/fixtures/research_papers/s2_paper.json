@@ -1,0 +1,8 @@
+{
+  "paperId": "s2seed",
+  "externalIds": {"DOI": "10.1000/seed.9", "ArXiv": "1901.00009", "CorpusId": 999},
+  "title": "Seed: a survey of query expansion",
+  "year": 2019,
+  "abstract": "A survey of methods that expand a query.",
+  "citationCount": 900
+}
