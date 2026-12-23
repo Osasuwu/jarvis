@@ -7,7 +7,7 @@ description: "Cut this week's GitHub release for each config/repos.conf `release
 
 **Must not skip** (each at its step): Step 0's gate on a routine run; a gather error stops its repo; Step 3's lint gate; the retraction section is never hand-written or linted; never flip a draft to published; Step 5's notice on a routine run; Step 6's gate.
 
-Produces one GitHub release per [`config/repos.conf`](../../config/repos.conf) repo carrying a `releases=weekly` token — published directly or left as a draft, per the trust ramp. Invoke by name (`/weekly-release`); it has no anchored chat trigger.
+Produces one GitHub release per repo of `config/repos.conf` ([example](../../config/repos.conf.example)) carrying a `releases=weekly` token — published directly or left as a draft, per the trust ramp. Invoke by name (`/weekly-release`); it has no anchored chat trigger.
 
 **Boundary — the trust ramp decides publish vs draft.** [`trust_ramp_state()`](../../scripts/weekly_release_engine.py) returns `"auto"` once a repo's 3 most-recent releases are all published (none still a pending draft); only then does this skill publish directly. `"draft"` → stop at a draft, the owner publishes manually. A pending unpublished draft among the last 3 drops the repo back to `"draft"` automatically — there is no override flag. Step 5's notification reaches the owner either way: a draft needs their action, a published release needs their eyes.
 

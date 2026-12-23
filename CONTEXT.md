@@ -125,7 +125,7 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 
 - **Devices** — two Windows machines (desktop, laptop) with different usernames and paths, and a phone through Remote Control. Anything device-pinned is a bug. There is no always-on host (`docs/VISION.md` §4).
 - **JARVIS_HOME** — env var holding the absolute repo root; scripts use it instead of a hardcoded `C:\Users\...` path.
-- **`~/.claude/`** — user-level Claude Code config: a stub `CLAUDE.md` of bare `@import` lines pointing into the `jarvis-private` plugin's marketplace checkout, which Claude Code keeps up to date. User-level skills, `CLAUDE.md`, `SOUL.md` and `reference/` live only there; edit them in a clone of `jarvis-private` and push. Setup: [`docs/setup.md`](docs/setup.md).
+- **`~/.claude/`** — user-level Claude Code config: a stub `CLAUDE.md` of bare `@import` lines pointing into the `jarvis-private` plugin's marketplace checkout, which Claude Code keeps up to date. User-level skills, `CLAUDE.md`, `SOUL.md` and `reference/` are edited only there, in a clone of `jarvis-private`; the published skills and `reference/` pages are built into this repo (`PUBLISHED.json`). Setup: [`docs/setup.md`](docs/setup.md).
 
 ### jarvis-oss
 
