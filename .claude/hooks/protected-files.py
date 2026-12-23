@@ -12,6 +12,7 @@ policy this classification is drawn from.
 
 import json
 import os
+import posixpath
 import sys
 from pathlib import Path
 
@@ -47,16 +48,8 @@ def _user_claude_home() -> str:
 
 
 def normalize_path(path: str) -> str:
-    """Normalize a file path for comparison: forward slashes, strip leading ./"""
-    path = path.replace("\\", "/")
-    for marker in ("/jarvis/", "\\jarvis\\"):
-        idx = path.find(marker)
-        if idx != -1:
-            path = path[idx + len(marker) :]
-            break
-    if path.startswith("./"):
-        path = path[2:]
-    return path
+    """Normalize a file path for comparison: forward slashes, no `.` or `..` steps."""
+    return posixpath.normpath(path.replace("\\", "/"))
 
 
 def _is_user_level_protected(normalized: str) -> bool:
@@ -76,18 +69,16 @@ def _is_user_level_protected(normalized: str) -> bool:
 def classify(file_path: str) -> str | None:
     """Classify a path as ``"canonical"`` (repo-side T2), ``"mirror"``
     (user-level T2 under ``~/.claude/``), or ``None`` (not protected).
+
+    A canonical file is known by its name in any folder, as ``shell_names_protected`` reads it: a
+    worktree or a clone under another name holds the same file at another path.
     """
     normalized = normalize_path(file_path)
-    if normalized in T2_CANONICAL:
+    if posixpath.basename(normalized).lower() in T2_CANONICAL:
         return "canonical"
     if _is_user_level_protected(normalized):
         return "mirror"
     return None
-
-
-def is_protected(file_path: str) -> bool:
-    """Backwards-compat: True iff path matches any protected category."""
-    return classify(file_path) is not None
 
 
 def should_block(file_path: str) -> bool:
@@ -168,21 +159,27 @@ def ask(command_names: str):
     sys.exit(0)
 
 
-def main():
-    raw = sys.stdin.read()
-    if not raw.strip():
-        sys.exit(0)
+def read_call() -> tuple[str, dict]:
+    """The tool name and input. Exits 2 on input it cannot read: what was not read was not checked.
 
+    Bytes, not text: Claude Code sends UTF-8, whatever this device's locale.
+    """
     try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        sys.exit(0)
-
-    tool_input = data.get("tool_input", {})
+        data = json.loads(sys.stdin.buffer.read())
+    except ValueError as error:
+        sys.stderr.write(f"BLOCKED: the hook input is not JSON ({type(error).__name__}).\n")
+        sys.exit(2)
+    tool_input = (data.get("tool_input") or {}) if isinstance(data, dict) else None
     if not isinstance(tool_input, dict):
-        sys.exit(0)
+        sys.stderr.write("BLOCKED: the hook input has no tool call.\n")
+        sys.exit(2)
+    return str(data.get("tool_name") or ""), tool_input
 
-    if data.get("tool_name", "") in SHELL_TOOLS:
+
+def main():
+    tool_name, tool_input = read_call()
+
+    if tool_name in SHELL_TOOLS:
         named = shell_names_protected(str(tool_input.get("command", "")))
         if named:
             ask(named)
