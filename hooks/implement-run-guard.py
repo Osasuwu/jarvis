@@ -10,7 +10,7 @@ Modes, by argv:
   (after leading blanks) opens the run, clearing any old one.
 - `pre` (PreToolUse): a Skill call of `implement`/`jarvis:implement` opens the run. While a run is open,
   background work and self-scheduled wake-ups are denied (exit 2): Bash/PowerShell/Agent/Task with
-  `run_in_background` true, Monitor, ScheduleWakeup, CronCreate, and the MCP tools `send_later`,
+  `run_in_background` true, an Agent/Task call that leaves it out (see SUBAGENTS), Monitor, ScheduleWakeup, CronCreate, and the MCP tools `send_later`,
   `create_trigger`, `update_trigger`, `fire_trigger`, `subscribe_pr_activity`, `watch_url`. A Duet
   report (`mcp__hearthbot__reply` / `post_message`) is recorded in the run, so the Stop check sees it.
 - `stop` (Stop): the turn's reports and its final text (`last_assistant_message`, else the transcript)
@@ -44,6 +44,11 @@ STATE_RE = re.compile(
     r"|grill_required|split_required|blocked) — "
 )
 BACKGROUND = {"Bash", "PowerShell", "Agent", "Task"}
+# A subagent starts in the background unless the call says `run_in_background: false`. Some sessions'
+# Agent tool has no such parameter, and nothing here can tell which. So the first call without it is
+# denied and asks for it; the same call again means there is none, and passes from then on. Once a
+# call of this run has carried the parameter, leaving it out is always denied.
+SUBAGENTS = {"Agent", "Task"}
 WAKEUPS = {"Monitor", "ScheduleWakeup", "CronCreate"}
 MCP_WAKEUPS = re.compile(
     r"^mcp__.+__(send_later|create_trigger|update_trigger|fire_trigger|subscribe_pr_activity|watch_url)$"
@@ -53,6 +58,11 @@ DENY = (
     "BLOCKED (implement-run-guard): an /implement run may not leave background work or schedule a "
     "wake-up for itself (SKILL.md invariant 11): {tool}. Instead, wait with one blocking foreground "
     "call with a timeout, e.g. gh pr checks --watch; run subagents with run_in_background: false."
+)
+DENY_UNSAID = (
+    "BLOCKED (implement-run-guard): a subagent starts in the background unless told otherwise, and an "
+    "/implement run may not leave background work (SKILL.md invariant 11). Call {tool} again with "
+    "run_in_background: false. If the tool has no such parameter here, repeat the call unchanged."
 )
 REASON = (
     "implement-run-guard: this /implement run must end the turn on exactly one STATE line from "
@@ -161,6 +171,19 @@ def mode_pre(payload: dict, path: Path) -> int:
         data["reports"].append(text if isinstance(text, str) else "")
         save(path, data)
         return 0
+    if tool in SUBAGENTS:
+        said = isinstance(tin.get("run_in_background"), bool)
+        seen = data.get("foreground")
+        if said and seen != "said":
+            data["foreground"] = "said"
+            save(path, data)
+        elif not said and seen != "absent":
+            if seen != "said":
+                data["foreground"] = "absent" if seen == "asked" else "asked"
+                save(path, data)
+            if seen != "asked":
+                print(DENY_UNSAID.format(tool=tool), file=sys.stderr)
+                return 2
     bad = (
         (tool in BACKGROUND and tin.get("run_in_background") is True)
         or tool in WAKEUPS

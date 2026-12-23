@@ -55,10 +55,9 @@ BG_DENY = [
 ALLOW = [
     ("Bash", {"command": "gh pr checks 1 --watch"}),
     ("Bash", {"command": "pytest", "run_in_background": False}),
-    ("Agent", {"prompt": "review"}),
     ("Agent", {"prompt": "review", "run_in_background": False}),
     ("PowerShell", {"command": "gh pr checks 1 --watch"}),
-    ("Task", {"prompt": "review"}),
+    ("Task", {"prompt": "review", "run_in_background": False}),
     ("mcp__ccd_pr__set_monitor", {}),
     ("TaskStop", {}),
     ("Read", {"file_path": "x"}),
@@ -163,6 +162,28 @@ def test_background_and_wakeups_denied_inside_run_only(tool, tool_input, tmp_pat
 def test_foreground_and_other_tools_allowed_inside_run(tool, tool_input, tmp_path):
     open_run(tmp_path)
     assert pre(tool, tool_input, tmp_path).returncode == 0
+
+
+@pytest.mark.parametrize("tool", ["Agent", "Task"])
+def test_a_subagent_call_that_leaves_the_choice_out_is_asked_once_for_foreground(tool, tmp_path):
+    # It would start in the background. Where the tool has no such parameter the repeat passes, or
+    # no run there could spawn a planner or a reviewer.
+    call = (tool, {"prompt": "review"})
+    assert pre(*call, tmp_path).returncode == 0, "outside a run nothing is asked"
+    open_run(tmp_path)
+    first = pre(*call, tmp_path)
+    assert denied(first) and "run_in_background: false" in first.stderr
+    assert pre(*call, tmp_path).returncode == 0
+    assert pre(*call, tmp_path).returncode == 0
+    open_run(tmp_path)
+    assert denied(pre(*call, tmp_path)), "a new run asks again"
+
+
+def test_a_subagent_call_may_not_leave_out_a_parameter_the_run_has_used(tmp_path):
+    open_run(tmp_path)
+    assert pre("Agent", {"prompt": "plan", "run_in_background": False}, tmp_path).returncode == 0
+    for _ in range(3):
+        assert denied(pre("Agent", {"prompt": "review"}, tmp_path))
 
 
 @pytest.mark.parametrize(
