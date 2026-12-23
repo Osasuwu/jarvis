@@ -153,13 +153,17 @@ jarvis/
 │   ├── SOUL.md          ← identity of the Jarvis the principal talks to
 │   ├── protected-paths.json  ← per-repo protected zones (AFK class, risk tier)
 │   └── plan_review.yaml ← plan-review and classifier config
+├── .claude-plugin/      ← plugin and marketplace manifests
+├── skills/              ← the plugin's published skills (built, `PUBLISHED.json`)
+├── hooks/               ← the plugin's hooks and `hooks.json` (built)
+├── reference/           ← pages the skills point to (built)
 ├── .claude/             ← project-scoped: secret and protected-file hooks
 ├── .github/
 │   ├── actions/         ← shared actions run at a pinned commit (risk-tier, code-review)
 │   ├── scripts/         ← the gate scripts the workflows run
 │   └── workflows/
-├── agents/              ← plan review and the change classifier
-├── scripts/             ← AFK-fit helper, gate backtests, maintenance checks
+├── agents/              ← plan review and the change classifier; the plugin's subagents (`.md`)
+├── scripts/             ← AFK-fit helper, gate backtests, maintenance checks, the weekly release's code
 ├── tests/
 └── docs/
     ├── VISION.md        ← the frame: what is fixed, decided, experimental or open

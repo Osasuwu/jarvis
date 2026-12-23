@@ -11,11 +11,14 @@ the subdir for the capability it exercises. Node IDs are
 | `ci/` | Meta-tests for CI guards and workflows — one per guarded workflow (#326) | `.github/` |
 | `plan_review/` | Plan-review gate (planner/critic classification, plan-lock grammar) | `agents/`, `config/plan_review.yaml` |
 | `infrastructure/` | Hooks, secret scanner, protected files, path policy — the cross-cutting **catch-all** | `.claude/hooks/`, `agents/`, `scripts/` |
+| `weekly_release/` | The weekly release's gather, engine and notice (built, `PUBLISHED.json`) | `scripts/`, `skills/weekly-release/` |
 | `fixtures/` | Data the tests read (seeded defects); not collected | — |
 
 Files with no domain home stay at the **root**: `test_failure_class_coverage.py`, `test_seeded_defects.py`,
 `test_stale_fact_sweep.py`, `test_risk_tier_backtest.py`. `conftest.py` also
-stays at root — it must sit at the collection root to apply to every subdir.
+stays at root — it must sit at the collection root to apply to every subdir. The tests of the
+plugin's skills and hooks stay at the root too: they are built with the code they test and listed in
+`PUBLISHED.json`.
 
 ## Tie-break order (when a test could fit two domains)
 
