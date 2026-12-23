@@ -1,0 +1,97 @@
+# Plan-review classification registry — versioned in git.
+# Human-managed: thresholds/globs/criteria are added and changed only via PR
+# review. No automation writes to this file.
+#
+# Single classification artifact (issue #1685): class-2 trigger thresholds,
+# the exempt criteria list, and the class-3 criteria list live together here
+# — they are one classification vocabulary, not two config files.
+#
+# Schema v2 (#1707): v1's class_3 (a mechanical, no-human-review exemption
+# list) is renamed to exempt:. The freed class_3: key now carries the true
+# HITL criteria (#1573 AC2) — a change matching one of these cannot close
+# without a human, ordinally the highest classification. Precedence inside
+# classify(): exempt match -> 1, then class_3 match -> 3 (even if a class_2
+# threshold also matches), then class_2 thresholds -> 2, else -> 1.
+#
+# Schema:
+#   class_2:
+#     shared_surface_repo: str          — repo entry in the sibling
+#                                          protected-paths.json whose `guarded`
+#                                          bucket is the shared-surface glob
+#                                          list (#2067: one list, not two kept
+#                                          in sync); a change touching any
+#                                          matching path is a shared-surface hit
+#     churn_threshold: int              — total changed-lines strictly above
+#                                          this value trips class 2
+#     min_prod_areas: int               — distinct production areas touched
+#                                          (as `prod_areas` defines them) at or
+#                                          above this count trips class 2
+#     prod_areas: map                   — owner/repo -> {area name -> [globs]}
+#                                          in the agents/path_policy dialect
+#                                          (#2200). A path counts toward the
+#                                          first area, in this order, whose
+#                                          globs match it; a path in no area
+#                                          (tests, docs, root markdown that is
+#                                          not a rules file) adds none. The
+#                                          risk-tier check reads a host repo's
+#                                          entry here and is HIGH on every diff
+#                                          for a repo with none; the entry for
+#                                          shared_surface_repo is required
+#   exempt:
+#     mechanical_criteria: list[str]    — named mechanical criteria; a
+#                                          change-set matching any of these is
+#                                          exempt (class 1, no human review
+#                                          required)
+#   class_3:
+#     mechanical_criteria: list[str]    — named true-HITL criteria; a
+#                                          change-set matching any of these
+#                                          cannot close without a human
+#   models:
+#     planner: str                      — model floor for the planner role
+#                                          (issue #1686 AC9); strong-model
+#                                          class, since a bad plan is expensive
+#     critic: str                       — model floor for the critic panel;
+#                                          sonnet-class by default
+
+schema_version: "v2"
+
+class_2:
+  shared_surface_repo: "Osasuwu/jarvis"
+  churn_threshold: 400
+  min_prod_areas: 2
+  prod_areas:
+    "Osasuwu/jarvis":
+      agents: ["agents/**"]
+      scripts: ["scripts/**"]
+      ci: [".github/**"]
+      claude: [".claude/**"]
+      config: ["config/**"]
+      rules: ["AGENTS.md", "CLAUDE.md", "REVIEW.md"]
+      tooling:
+        - "pyproject.toml"
+        - "uv.lock"
+        - "package.json"
+        - "package-lock.json"
+        - ".pre-commit-config.yaml"
+        - ".gitleaks.toml"
+        - ".gitleaksignore"
+        - ".gitattributes"
+
+# docs-only alone: it is the one exempt criterion with a producer
+# (agents/plan_classifier.py derive_mechanical_criteria). typo-fix, lint-fix and
+# dependency-bump had none and were dropped (#2200).
+exempt:
+  mechanical_criteria:
+    - "docs-only"
+
+class_3:
+  mechanical_criteria:
+    - "admin-rights-required"
+    - "secret-or-credential-provisioning"
+    - "live-third-party-state-verification"
+    - "physical-device-bound"
+    - "whitelist-barred-shared-surface-ddl"
+
+models:
+  planner: "claude-opus-5"
+  critic: "claude-sonnet-5"

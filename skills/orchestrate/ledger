@@ -1,0 +1,10 @@
+#!/bin/sh
+# /orchestrate copies this file into the run dir at kickoff; every ledger write is then
+#   "$RUN/ledger" event|decision|row|section ...
+# It runs ledger.py from the plugin's marketplace checkout, which a plugin update moves
+# forward in place, on the LEDGER.md beside this file. A versioned cache path such as the one
+# ${CLAUDE_SKILL_DIR} expands to keeps running the old version after an update.
+f="$HOME/.claude/plugins/marketplaces/jarvis/skills/orchestrate/ledger.py"
+[ -f "$f" ] || { echo "ledger: $f not found: no marketplace checkout of the plugin here" >&2; exit 2; }
+p=$(command -v python || command -v python3) || { echo "ledger: no python on PATH" >&2; exit 2; }
+exec "$p" -X utf8 "$f" "$(dirname "$0")/LEDGER.md" "$@"

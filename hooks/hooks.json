@@ -26,6 +26,38 @@
             "command": "input=$(cat); f=\"${CLAUDE_PLUGIN_ROOT}/hooks/merge-push-guard.py\"; p=$(command -v python || command -v python3); if [ -f \"$f\" ] && [ -n \"$p\" ]; then out=$(printf '%s' \"$input\" | \"$p\" \"$f\"); rc=$?; if [ $rc -eq 0 ] || [ $rc -eq 2 ]; then printf '%s' \"$out\"; exit $rc; fi; fi; if printf '%s' \"$input\" | grep -Eq 'gh[[:space:]](.*[[:space:]])?pr[[:space:]]+merge.*--admin'; then echo 'BLOCKED (merge-push-guard): guard script not found (jarvis plugin not installed or python missing), so --admin cannot be ruled out. Install the jarvis plugin (README).' >&2; exit 2; fi; printf '%s' \"$input\" | grep -Eq 'gh[[:space:]](.*[[:space:]])?pr[[:space:]]+merge|git[^;&|]*[[:space:]]push' || exit 0; echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"merge-push-guard: guard script not found (jarvis plugin not installed or python missing); confirm this merge or push.\"}}'; exit 0"
           }
         ]
+      },
+      {
+        "matcher": "^(Bash|PowerShell|Agent|Task|Monitor|ScheduleWakeup|CronCreate|Skill|mcp__.*__(send_later|create_trigger|update_trigger|fire_trigger|subscribe_pr_activity|watch_url|reply|post_message|run_in_terminal))$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); f=\"${CLAUDE_PLUGIN_ROOT}/hooks/implement-run-guard.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; printf '%s' \"$input\" | \"$p\" \"$f\" pre",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); case \"$input\" in *exp.py*|*experiments*) ;; *) exit 0 ;; esac; f=\"${CLAUDE_PLUGIN_ROOT}/hooks/exp-check.py\"; p=$(command -v python || command -v python3); if [ -z \"$p\" ]; then why='no python on PATH'; elif [ ! -f \"$f\" ]; then why='hooks/exp-check.py not found'; else out=$(printf '%s' \"$input\" | \"$p\" \"$f\"); rc=$?; if [ $rc -eq 0 ]; then printf '%s' \"$out\"; exit 0; fi; why=\"hooks/exp-check.py exited $rc\"; fi; d=\"${JARVIS_MEMORY_STORE:-$HOME/.claude/memory-store}/memory/exp-check\"; if [ -d \"$d\" ]; then ts=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null); h=$(hostname 2>/dev/null); printf '%s %s · %s · - · could not run: %s\\n' - \"${ts:--}\" \"${h:--}\" \"$why\" >> \"$d/log.md\"; fi; msg=\"exp-check could not run: $why; the experiment records were not checked.\"; printf '{\"systemMessage\":\"%s\",\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"%s\"}}' \"$msg\" \"$msg\"; exit 0",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); case \"$input\" in *gh*pr*create*|*gh*pr*edit*|*gh*pr*ready*|*gh*pr*merge*) ;; *) exit 0 ;; esac; f=\"${CLAUDE_PLUGIN_ROOT}/hooks/exp-closure.py\"; p=$(command -v python || command -v python3); if [ -z \"$p\" ]; then why='no python on PATH'; elif [ ! -f \"$f\" ]; then why='hooks/exp-closure.py not found'; else out=$(printf '%s' \"$input\" | \"$p\" \"$f\" pr); rc=$?; if [ $rc -eq 0 ]; then printf '%s' \"$out\"; exit 0; fi; why=\"hooks/exp-closure.py exited $rc\"; fi; r=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$r/experiments/exp.toml\" ] || exit 0; msg=\"exp-closure could not run: $why; the closing PR was not checked.\"; printf '{\"systemMessage\":\"%s\",\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"%s\"}}' \"$msg\" \"$msg\"; exit 0",
+            "timeout": 60
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -35,6 +67,11 @@
           {
             "type": "command",
             "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/instructions-load-check.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; \"$p\" \"$f\" start",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/exp-closure.py\"; p=$(command -v python || command -v python3); if [ -z \"$p\" ]; then why='no python on PATH'; elif [ ! -f \"$f\" ]; then why='hooks/exp-closure.py not found'; else out=$(\"$p\" \"$f\" session); rc=$?; if [ $rc -eq 0 ]; then printf '%s' \"$out\"; exit 0; fi; why=\"hooks/exp-closure.py exited $rc\"; fi; r=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$r/experiments/exp.toml\" ] || exit 0; msg=\"exp-closure could not run: $why; the overdue experiments were not listed.\"; printf '{\"systemMessage\":\"%s\",\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"%s\"}}' \"$msg\" \"$msg\"; exit 0",
             "timeout": 15
           }
         ]
@@ -57,6 +94,16 @@
             "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact-reminder.py\" || python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact-reminder.py\" || true"
           }
         ]
+      },
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); f=\"${CLAUDE_PLUGIN_ROOT}/hooks/implement-run-guard.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; printf '%s' \"$input\" | \"$p\" \"$f\" sessionstart",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "Stop": [
@@ -68,6 +115,15 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); f=\"${CLAUDE_PLUGIN_ROOT}/hooks/implement-run-guard.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; printf '%s' \"$input\" | \"$p\" \"$f\" stop",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "InstructionsLoaded": [
@@ -76,6 +132,17 @@
           {
             "type": "command",
             "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/instructions-load-check.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; \"$p\" \"$f\" log",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); f=\"${CLAUDE_PLUGIN_ROOT}/hooks/implement-run-guard.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; printf '%s' \"$input\" | \"$p\" \"$f\" prompt",
             "timeout": 15
           }
         ]

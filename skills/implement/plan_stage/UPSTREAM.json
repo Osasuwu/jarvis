@@ -1,0 +1,24 @@
+{
+  "_comment": "Written by scripts/sync_plan_stage.py; do not edit the files it lists here.",
+  "repo": "Osasuwu/jarvis",
+  "commit": "fb76c7d3c05e102457a33e58c5eb64a712d2c816",
+  "files": {
+    "agents/__init__.py": "4c025bd887b370400521d661835be6d7cc58d8089a69050598a8276eb08f1632",
+    "agents/critic_verdict.py": "dda4b73ce00b2884d0ddf353d66ff203e5911214f4b881f55a3d5d3cfa27a217",
+    "agents/implement_plan_gate.py": "d502f918c0b1f7483f0e82efedc5fe78e35e70c031b7eca6042b37a41c6c2b73",
+    "agents/path_policy.py": "3f7adb402ca9f467ec10cdae281e75abee8bc8b3bd1de122efd60340a163fec5",
+    "agents/plan_assumptions.py": "6ad9d74fe32a4eac347e6d5c0b6b8d67cdaa57b63562f677908e3efa0043437a",
+    "agents/plan_classifier.py": "b8ee820e24b07d3a6f0160fb5025dc7cb408ddaa8bfaaeceb73ef2da25c6984d",
+    "agents/plan_lock.py": "f3ee43bd719cc7cb93fcafcf2324017da64cf1449ed5de385986e0c8f973c6a2",
+    "agents/plan_review_config.py": "2c1aefcbfb4142a01b7b411333c4dfa02bfafbed89d72b5aa7e465ebf39bcd5c",
+    "config/plan_review.yaml": "ce145dcb8bc17b2c2ea24cb57b436701a52c39eb1f4b009b31e3453017bf5df3",
+    "config/protected-paths.json": "9a0466200a1ed924d7e206b14ddbb1e30c4d22667a26e40c4dfd3f71e0609009",
+    "tests/plan_review/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests/plan_review/test_critic_verdict.py": "de3735291fb87d207f11a19a3d5425db673291c672c9d61a9c13584798ecad40",
+    "tests/plan_review/test_implement_plan_gate.py": "4ab4f26266680c0cf5b061ec05825b2cd9a87fdbb175e3c552d23daf9fbed4ab",
+    "tests/plan_review/test_plan_assumptions.py": "8284a1d71a5ec28607b5b5b9f6b25188620cba4553e4dfb910da338236c1c9bd",
+    "tests/plan_review/test_plan_classifier.py": "48c60f6b1eb38bd1a3f094d189e8506e2be660d46feca7f35a127fb173cb96b5",
+    "tests/plan_review/test_plan_lock.py": "bca5a1ef889377b0d246e106f57c7af5b6e7149da7ddd0eefd3756f3dce8b30a",
+    "tests/plan_review/test_plan_review_config.py": "8640c669dbd98011058f925ae00d45110ae305139ccf4922f51ddca04ee8b7c2"
+  }
+}

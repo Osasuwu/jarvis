@@ -1,0 +1,11 @@
+# The repos `exp_adoption.py` counts experiment issues in. Copy this file to adoption.toml and name
+# every repo that uses the experiment layer, private ones and other owners' included: the script reads
+# no other list. `runs_dir` is the one the repo's experiments/exp.toml names.
+
+[[repo]]
+name = "octo-org/parser-bench"
+runs_dir = "experiments/runs"
+
+[[repo]]
+name = "octo-org/service"
+runs_dir = "data/experiments/runs"

@@ -1,0 +1,10 @@
+{
+  "offset": 0,
+  "data": [
+    {"isInfluential": false, "citedPaper": {"paperId": "s2ref1", "externalIds": {"DOI": "10.1000/ref.1"}, "title": "Ref one", "year": 2015, "abstract": "Ref one abstract.", "citationCount": 10}},
+    {"isInfluential": true, "citedPaper": {"paperId": "s2ref2", "externalIds": {}, "title": "Ref two", "year": 2016, "abstract": "Ref two abstract.", "citationCount": 3}},
+    {"isInfluential": false, "citedPaper": {"paperId": "s2ref3", "externalIds": {"ArXiv": "1702.00003"}, "title": "Ref three", "year": 2017, "abstract": null, "citationCount": 40}},
+    {"isInfluential": false, "citedPaper": {"paperId": "s2ref4", "externalIds": {}, "title": "Ref four", "year": 2018, "abstract": "Ref four abstract.", "citationCount": 25}},
+    {"isInfluential": false, "citedPaper": {"paperId": null, "externalIds": null, "title": "An unresolved reference", "year": null, "abstract": null, "citationCount": null}}
+  ]
+}

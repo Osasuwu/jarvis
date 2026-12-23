@@ -24,7 +24,11 @@ In Claude Code:
 
 The hooks are on from the next session. Two of them say no: an agent session may not push to
 `main`/`master` or run `gh pr merge --admin`, and `git add -A` is refused. Set branch protection
-first; the hooks are a seatbelt.
+first; the hooks are a seatbelt. Three more serve `/implement` and `/experiment`.
+
+Some skills ask which repos count as yours. By default those are the ones your `gh` login owns. To
+add others, keep a `config/repos.conf` in a repo of your own ([example](config/repos.conf.example))
+and name that repo in `~/.claude/operator.json` ([example](config/operator.example.json)).
 
 To set up your own copy instead of installing this one, follow [`docs/setup.md`](docs/setup.md).
 
@@ -59,16 +63,21 @@ You (desktop, laptop, phone via Remote Control)
 | [`/diagnose`](skills/diagnose/SKILL.md) | Debugging that starts from one command that produces the failure |
 | [`/briefing`](skills/briefing/SKILL.md) | A text for someone who was not in the conversation, checked by a cold reader |
 | [`/prototype`](skills/prototype/SKILL.md), [`/to-spec`](skills/to-spec/SKILL.md), [`/improve-codebase-architecture`](skills/improve-codebase-architecture/SKILL.md) | From a rough sketch to a spec; where to deepen a codebase |
+| [`/file-issue`](skills/file-issue/SKILL.md), [`/triage`](skills/triage/SKILL.md), [`/to-tickets`](skills/to-tickets/SKILL.md) | The issue tracker: one well-formed issue, a state for every open one, a plan cut into slices |
+| [`/implement`](skills/implement/SKILL.md) | One issue from claim to merge or hold: a plan reviewed by critics when the change calls for it, tests first, a review with a fresh context |
+| [`/orchestrate`](skills/orchestrate/SKILL.md) | Many issues at once: a session that hands them to worker sessions and checks what comes back. Needs the Claude Code desktop app |
+| [`/research`](skills/research/SKILL.md) | A question answered from sources, with every claim tied to a quote and audited |
+| [`/experiment`](skills/experiment/SKILL.md) | A run on record: the question, the threshold set before it, the result, and a stop when it says nothing |
 | [`/weekly-release`](skills/weekly-release/SKILL.md) | A routine: this week's GitHub release for each repo in your list. Needs `config/repos.conf`, see the example beside it |
 | [`hooks/`](hooks/hooks.json) | No `git add -A`, no program piped into an interpreter, no push to the default branch, no deleting a branch other PRs stand on; a warning in a checkout that lags, a re-check list after a compaction, a check that your `CLAUDE.md` imports loaded |
 | [`reference/`](reference/test-quality.md) | What makes a test worth having, where a rule should live, engineering principles |
 
-`/grill`, `/diagnose`, `/prototype`, `/to-spec` and `/improve-codebase-architecture` build on
+`/grill`, `/diagnose`, `/prototype`, `/to-spec`, `/to-tickets`, `/triage` and
+`/improve-codebase-architecture` build on
 [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT, [notice](THIRD_PARTY_LICENSES/aihero-skills-MIT.txt)).
 His `teach`, `wizard` and `writing-for-agents` are used here unchanged, so take them from him.
 
-More follows in waves: the issue-to-merge line (`/triage`, `/to-tickets`, `/implement`,
-`/orchestrate`, `/research`), then memory and self-improvement. Some pages already mention them.
+Memory and self-improvement follow. Some pages already mention them.
 
 The plugin files are built from the author's private repo, where each part is tried first, and are
 not edited here; [`PUBLISHED.json`](PUBLISHED.json) lists them. A pull request to one of them is
