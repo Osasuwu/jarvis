@@ -12,6 +12,7 @@ the subdir for the capability it exercises. Node IDs are
 | `plan_review/` | Plan-review gate (planner/critic classification, plan-lock grammar) | `agents/`, `config/plan_review.yaml` |
 | `infrastructure/` | Hooks, secret scanner, protected files, path policy — the cross-cutting **catch-all** | `.claude/hooks/`, `agents/`, `scripts/` |
 | `weekly_release/` | The weekly release's gather, engine and notice (built, `PUBLISHED.json`) | `scripts/`, `skills/weekly-release/` |
+| `scheduled_ci/` | The scheduled CI reader and fixer (built, `PUBLISHED.json`) | `scripts/`, `reference/` |
 | `fixtures/` | Data the tests read (seeded defects); not collected | — |
 
 Files with no domain home stay at the **root**: `test_failure_class_coverage.py`, `test_seeded_defects.py`,

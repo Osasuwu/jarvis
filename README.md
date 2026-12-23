@@ -22,12 +22,15 @@ In Claude Code:
 /plugin install jarvis@jarvis
 ```
 
-The hooks are on from the next session. Two of them say no: an agent session may not push to
-`main`/`master` or run `gh pr merge --admin`, and `git add -A` is refused. Set branch protection
-first; the hooks are a seatbelt. Three more serve `/implement` and `/experiment`.
+The hooks are on from the next session. Some of them say no: an agent session may not push to
+`main`/`master` or run `gh pr merge --admin`, delete a branch other PRs stand on, run `git add -A`,
+or pipe a program into an interpreter. Set branch protection
+first; the hooks are a seatbelt. Three more serve `/implement` and `/experiment`, and a set for memory acts
+on files in a memory directory and on files named `decisions*`: a journal line in the plugin's format
+without an objection is refused.
 
 Some skills ask which repos count as yours. By default those are the ones your `gh` login owns. To
-add others, keep a `config/repos.conf` in a repo of your own ([example](config/repos.conf.example))
+add others, keep a `config/repos.conf` in a private repo of your own ([example](config/repos.conf.example))
 and name that repo in `~/.claude/operator.json` ([example](config/operator.example.json)).
 
 To set up your own copy instead of installing this one, follow [`docs/setup.md`](docs/setup.md).
@@ -68,6 +71,10 @@ You (desktop, laptop, phone via Remote Control)
 | [`/orchestrate`](skills/orchestrate/SKILL.md) | Many issues at once: a session that hands them to worker sessions and checks what comes back. Needs the Claude Code desktop app |
 | [`/research`](skills/research/SKILL.md) | A question answered from sources, with every claim tied to a quote and audited |
 | [`/experiment`](skills/experiment/SKILL.md) | A run on record: the question, the threshold set before it, the result, and a stop when it says nothing |
+| [`/retro`](skills/retro/SKILL.md) | A session read back for what to change in the agent's setup: a missing check, a rule nobody follows, a tool that is not there |
+| [`/decision-retro`](skills/decision-retro/SKILL.md) | Old decisions judged twice: how each was made, by a judge who sees only what was known then, and what came of it |
+| Memory: [`setup_memory_sync.py`](scripts/setup_memory_sync.py) and hooks | A project's memory and decision journal in a git repo of yours, the same on every device, with the newest decisions shown at session start; overdue predictions listed, a journal line without an objection refused, a file that outgrew its size named |
+| [Scheduled CI reader](reference/scheduled-ci-reader.md) | A routine: a nightly run that goes red reaches you on Telegram; with the [fixer](reference/scheduled-ci-fixer.md), after an agent has looked for the cause. Needs a watch list, see the example |
 | [`/weekly-release`](skills/weekly-release/SKILL.md) | A routine: this week's GitHub release for each repo in your list. Needs `config/repos.conf`, see the example beside it |
 | [`hooks/`](hooks/hooks.json) | No `git add -A`, no program piped into an interpreter, no push to the default branch, no deleting a branch other PRs stand on; a warning in a checkout that lags, a re-check list after a compaction, a check that your `CLAUDE.md` imports loaded |
 | [`reference/`](reference/test-quality.md) | What makes a test worth having, where a rule should live, engineering principles |
@@ -76,8 +83,6 @@ You (desktop, laptop, phone via Remote Control)
 `/improve-codebase-architecture` build on
 [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT, [notice](THIRD_PARTY_LICENSES/aihero-skills-MIT.txt)).
 His `teach`, `wizard` and `writing-for-agents` are used here unchanged, so take them from him.
-
-Memory and self-improvement follow. Some pages already mention them.
 
 The plugin files are built from the author's private repo, where each part is tried first, and are
 not edited here; [`PUBLISHED.json`](PUBLISHED.json) lists them. A pull request to one of them is
@@ -92,8 +97,8 @@ code is justified on merit ([`docs/reference/native-first-substrate.md`](docs/re
 
 Native and file-based: `MEMORY.md` is the always-loaded index (one line per fact, pointing at a
 topic file), and `decisions.md` is the dated decision journal. There is no memory service and no
-recall tool — reading a file is the recall. A project's memory can live in a git-synced store so
-every device reads the same files.
+recall tool — reading a file is the recall. A project's memory can live in a private repo of
+yours, so that every device reads the same files: [`docs/setup.md`](docs/setup.md) §4.
 
 ## Repository layout
 
@@ -107,7 +112,7 @@ jarvis/
   hooks/             <- the plugin's hooks and hooks.json
   reference/         <- pages the skills point to
   agents/            <- plan-review grammar and path policy (Python package); the plugin's subagents (.md)
-  scripts/           <- AFK-fit helper, gate backtests, maintenance checks; the weekly release's code
+  scripts/           <- AFK-fit helper, gate backtests, maintenance checks; the code of memory sync, the weekly release and the scheduled CI reader
   .github/           <- workflows, required checks, pinned actions
   .claude/           <- project hooks (secret scanner, protected files)
   tests/             <- see tests/README.md
