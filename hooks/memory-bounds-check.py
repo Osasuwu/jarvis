@@ -65,7 +65,7 @@ def _norm(text: str) -> str:
 def store_dir() -> Path:
     """The synced store, resolved as `store_dir()` in hooks/memory-sync.py resolves it."""
     env = os.environ.get("JARVIS_MEMORY_STORE")
-    return Path(env) if env else Path.home() / ".claude" / "memory-store"
+    return Path(env).expanduser() if env else Path.home() / ".claude" / "memory-store"
 
 
 def _key(path: Path | str) -> str:

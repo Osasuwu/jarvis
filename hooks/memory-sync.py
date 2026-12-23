@@ -72,7 +72,7 @@ class SyncError(Exception):
 
 def store_dir() -> Path:
     env = os.environ.get("JARVIS_MEMORY_STORE")
-    return Path(env) if env else Path.home() / ".claude" / "memory-store"
+    return Path(env).expanduser() if env else Path.home() / ".claude" / "memory-store"
 
 
 def git(store: Path, *args: str) -> subprocess.CompletedProcess:

@@ -331,6 +331,17 @@ def test_the_store_is_where_the_hook_looks_for_it(env, monkeypatch):
     assert not env.store.exists()
 
 
+@pytest.mark.parametrize("hook", ["memory-sync", "memory-bounds-check"])
+def test_a_store_named_with_a_tilde_is_the_same_place_for_setup_and_hook(env, monkeypatch, hook):
+    """settings.json `env` hands the variable over unexpanded; a hook that reads `~` as a folder
+    name finds no store and says nothing."""
+    monkeypatch.setenv("JARVIS_MEMORY_STORE", "~/store")
+    spec = importlib.util.spec_from_file_location("hook", REPO_ROOT / "hooks" / f"{hook}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.store_dir() == setup.store_dir() == env.home / "store"
+
+
 def test_a_tracked_local_settings_file_is_refused_before_anything_is_written(env, capsys):
     """Writing it would commit this device's store path into the project."""
     write(env.project / LOCAL, "{}\n")
