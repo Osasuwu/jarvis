@@ -37,7 +37,7 @@ gh api "repos/$REPO/contents/docs/decisions" --silent 2>/dev/null &&
   [ "$(gh api "repos/$REPO" --jq .permissions.push)" = true ] && JOURNAL=repo
 ```
 
-**The config repo** below is the one the plugin's `scripts/operator_conf.py` names. In a cloud session (no memory store; the SessionStart notice says so) `JOURNAL=memory` means: read `memory/<owner>/<repo>/decisions.md` in the config repo's checkout the notice names, and make every append below through `hooks/memory_inbox.py append <owner>/<repo>/decisions.md`, then commit and push the queued inbox file in that checkout. With no checkout (the notice says so), or in a plugin without that hook, the lines go in the PR body, and the recall step says it had no journal.
+**The config repo** below is the one the plugin's `scripts/operator_conf.py` names. In a cloud session (no memory store; the SessionStart notice, or `python hooks/memory_inbox.py where`, says so) `JOURNAL=memory` means: read `memory/<owner>/<repo>/decisions.md` in the config repo's checkout the notice names, and make every append below through `hooks/memory_inbox.py append <owner>/<repo>/decisions.md`, then commit and push the queued inbox file in that checkout. With no checkout (the notice says so), or in a plugin without that hook, the lines go in the PR body, and the recall step says it had no journal.
 
 The issue body and the comments invariant 11 admits are the contract. The journal (`decisions.md`, or `docs/decisions/` when `JOURNAL=repo`) is context: a rejected alternative recorded there binds nothing. Its lessons are read back in step 2 (*Lessons and readers*), before the plan and the first edit.
 
