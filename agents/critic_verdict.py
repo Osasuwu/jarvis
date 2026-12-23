@@ -2,7 +2,8 @@
 
 Each objection carries either a ``resolution`` or ``blocking: True`` plus a
 ``rationale`` — an objection that is neither resolved nor a rationalized
-blocker is malformed input, not a valid disposition (AC6). An absent or
+blocker is malformed input, not a valid disposition (AC6). So is a verdict
+without an ``objections`` list, and a blank ``resolution`` is none. An absent or
 schema-invalid verdict, after exactly one re-run, is treated as an
 unresolved blocking objection: fail-closed, never fail-open (AC7).
 Consensus requires zero unresolved objections after at most one revision
@@ -63,12 +64,16 @@ class Verdict:
         return any(o.is_unresolved() for o in self.objections)
 
 
-def validate_objection(raw: dict) -> Objection:
+def validate_objection(raw: object) -> Objection:
+    if not isinstance(raw, dict):
+        raise InvalidVerdictError("objection is not a JSON object")
     description = raw.get("description")
     if not description:
         raise InvalidVerdictError("objection missing 'description'")
 
     resolution = raw.get("resolution")
+    if isinstance(resolution, str) and not resolution.strip():
+        resolution = None  # an empty answer answers nothing
     blocking = bool(raw.get("blocking", False))
     rationale = raw.get("rationale")
 
@@ -125,7 +130,10 @@ def validate_verdict(raw: dict) -> Verdict:
     if not critic:
         raise InvalidVerdictError("verdict missing 'critic'")
 
-    objections_raw = raw.get("objections", [])
+    # A missing or misspelt key would read as a critic with no objection.
+    objections_raw = raw.get("objections")
+    if not isinstance(objections_raw, list):
+        raise InvalidVerdictError("verdict 'objections' is not a list")
     objections = tuple(validate_objection(o) for o in objections_raw)
     return Verdict(critic=critic, objections=objections)
 

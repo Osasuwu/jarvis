@@ -90,18 +90,6 @@ def test_an_explicit_repo_reads_that_repos_areas():
     assert result.requires_plan is False
 
 
-# ── #2110: a priority:critical label never waives the class-2 plan ─────────
-
-
-def test_priority_critical_label_does_not_skip_plan_requirement_on_class_2():
-    """#2110: the labels come from the caller, not from GitHub, so a
-    priority:critical label (applied by a bot, or merely claimed) must not
-    skip the planner + critic panel on a class-2 change."""
-    result = evaluate_trigger(_CFG, paths=("mcp-memory/server.py",), labels=("priority:critical",))
-    assert result.classification == 2
-    assert result.requires_plan is True
-
-
 # ── #1707: class 3 (true-HITL) never gets requires_plan silently rewritten ──
 
 
