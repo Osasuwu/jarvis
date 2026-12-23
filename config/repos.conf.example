@@ -1,0 +1,17 @@
+# The repositories your routines work on. Copy this file to config/repos.conf and edit the copy.
+# Readers: /weekly-release (`releases=weekly`).
+#
+# One owner/repo per line, then optional key=value tokens. A line that starts with # is a comment.
+# An unknown key is kept with a warning; a known key with a bad value stops the run.
+#
+#   releases=weekly     /weekly-release cuts this repo's release
+#   first=v0.1.0        the version of the repo's first release; without it the routine asks
+#   lang=en             language of the notes; `lang=ru,en` writes Russian with an English block
+#   experiments=a/,b/   path prefixes that mark a merged PR as an experiment, for the release's
+#                       experiments section
+#   project=1           number of the owner's GitHub Projects board, for tools that read its Status
+#   class=special       someone else's repo that you may work on as your own
+
+octo-org/service releases=weekly first=v0.1.0 lang=en
+octo-org/lab releases=weekly first=v0.1.0 lang=ru,en experiments=experiments/,reports/
+octo-org/website

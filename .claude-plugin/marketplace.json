@@ -1,0 +1,13 @@
+{
+  "name": "jarvis",
+  "owner": {
+    "name": "Osasuwu"
+  },
+  "plugins": [
+    {
+      "name": "jarvis",
+      "source": "./",
+      "description": "Skills, guard hooks, subagents and routines for working with coding agents, as one developer uses them every day."
+    }
+  ]
+}

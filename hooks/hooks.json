@@ -1,0 +1,85 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell|mcp__.*__run_in_terminal)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); norm=$(printf '%s' \"$input\" | tr -d '\\042\\047\\134\\140'); case \"$norm$input\" in *add*|*\\$\\'*) ;; *) exit 0 ;; esac; f=\"${CLAUDE_PLUGIN_ROOT}/hooks/git-add-guard.py\"; p=$(command -v python || command -v python3); if [ -f \"$f\" ] && [ -n \"$p\" ]; then printf '%s' \"$input\" | \"$p\" \"$f\"; exit $?; fi; printf '%s' \"$input\" | grep -Eq '(\"command\":[[:space:]]*\"|[;&|(]|\\\\n)[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+add[[:space:]]+(-A|--all|\\.)([^[:alnum:]_./-]|$)' && { echo 'BLOCKED: git add -A / --all / . stages untracked scratch files with the change. Stage named paths, or git add -u for tracked files only.' >&2; exit 2; }; exit 0"
+          },
+          {
+            "type": "command",
+            "command": "input=$(cat); norm=$(printf '%s' \"$input\" | tr -d '\\042\\047\\134\\140'); case \"$norm$input\" in *[Pp][Yy]*|*[Nn][Oo][Dd][Ee]*) ;; *) exit 0 ;; esac; f=\"${CLAUDE_PLUGIN_ROOT}/hooks/stdin-code-guard.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; printf '%s' \"$input\" | \"$p\" \"$f\""
+          },
+          {
+            "type": "command",
+            "command": "input=$(cat); norm=$(printf '%s' \"$input\" | tr -d '\\042\\047\\134\\140'); case \"$norm$input\" in *merge*|*\\$\\'*) ;; *) exit 0 ;; esac; f=\"${CLAUDE_PLUGIN_ROOT}/hooks/stack-merge-guard.py\"; p=$(command -v python || command -v python3); if [ -f \"$f\" ] && [ -n \"$p\" ]; then printf '%s' \"$input\" | \"$p\" \"$f\"; exit $?; fi; printf '%s' \"$norm\" | grep -Eq 'gh[[:space:]]+pr[[:space:]]+merge[^;&|]*(--delete-branch|[[:space:]]-[[:alpha:]]*d)' || exit 0; echo 'BLOCKED (stack-merge-guard): guard script not found (jarvis plugin not installed or python missing), so a stack root cannot be ruled out. Install the jarvis plugin (README), or merge without --delete-branch and delete the branch once no open PR targets it.' >&2; exit 2"
+          }
+        ]
+      },
+      {
+        "matcher": "^(Bash|PowerShell|mcp__.*__run_in_terminal)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "input=$(cat); f=\"${CLAUDE_PLUGIN_ROOT}/hooks/merge-push-guard.py\"; p=$(command -v python || command -v python3); if [ -f \"$f\" ] && [ -n \"$p\" ]; then out=$(printf '%s' \"$input\" | \"$p\" \"$f\"); rc=$?; if [ $rc -eq 0 ] || [ $rc -eq 2 ]; then printf '%s' \"$out\"; exit $rc; fi; fi; if printf '%s' \"$input\" | grep -Eq 'gh[[:space:]](.*[[:space:]])?pr[[:space:]]+merge.*--admin'; then echo 'BLOCKED (merge-push-guard): guard script not found (jarvis plugin not installed or python missing), so --admin cannot be ruled out. Install the jarvis plugin (README).' >&2; exit 2; fi; printf '%s' \"$input\" | grep -Eq 'gh[[:space:]](.*[[:space:]])?pr[[:space:]]+merge|git[^;&|]*[[:space:]]push' || exit 0; echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"merge-push-guard: guard script not found (jarvis plugin not installed or python missing); confirm this merge or push.\"}}'; exit 0"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/instructions-load-check.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; \"$p\" \"$f\" start",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/stale-worktree-check.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; \"$p\" \"$f\"",
+            "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact-reminder.py\" || python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/post-compact-reminder.py\" || true"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/instructions-load-check.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; \"$p\" \"$f\" check",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "InstructionsLoaded": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"${CLAUDE_PLUGIN_ROOT}/hooks/instructions-load-check.py\"; [ -f \"$f\" ] || exit 0; p=$(command -v python || command -v python3) || exit 0; \"$p\" \"$f\" log",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

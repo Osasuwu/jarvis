@@ -59,14 +59,15 @@ storage (this repo's `.md` files, `docs/**`) may hold: evergreen lessons, decisi
 reference info (API shapes, config locations), target architecture, pointers ("see #633 for
 current status"). If a field would be wrong in two weeks, it belongs in GitHub, not here.
 
-## Skills live in the operator's private dotfiles repo
+## Skills are edited in the operator's private repo
 
-User-level skills have one copy (#1923): `skills/<name>/SKILL.md` in the operator's private
-dotfiles repo, which each device loads as a Claude Code plugin from that repo's own marketplace
-— so the loaded copy is the tested copy.
-Their structural tests and CI live in that repo too; this repo carries no skill copy (rare
-project overrides under `.claude/skills/` aside). Edit in the clone, run its tests, commit and
-push; plugin auto-update brings the commit to every device (see [`docs/setup.md`](../setup.md)).
+A skill is edited in one place (#1923): `skills/<name>/SKILL.md` in the operator's private repo,
+which each of his devices loads as a Claude Code plugin from that repo's own marketplace, so the
+loaded copy is the tested copy. Edit in the clone, run its tests, commit and push; plugin
+auto-update brings the commit to every device (see [`docs/setup.md`](../setup.md)).
+
+The published skills, with their tests, arrive here as a build and are never edited here:
+`PUBLISHED.json` lists every such file. Rare project overrides live under `.claude/skills/`.
 
 ## Other pointers
 
