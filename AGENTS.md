@@ -6,9 +6,9 @@ lives in `CONTEXT.md`; this file is the *rules* leg. Short on purpose. If someth
 
 ## Project
 
-Jarvis — single-principal AI agent for software work. Repo `Osasuwu/jarvis`. Every operator
-hosts their own instance, so provider/model/repo/queue literals belong in operator config, never
-hardcoded on a shared code path.
+Jarvis — single-principal AI agent for software work. Repo `Osasuwu/jarvis`. Every operator hosts their own instance, so
+provider/model/repo/queue literals belong in operator config, never hardcoded on a shared code path. Files listed in
+`PUBLISHED.json` are built elsewhere: never edit them here, open an issue. Nothing about the author's other projects, devices or people goes into this repo.
 
 ## Two invariants
 

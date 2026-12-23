@@ -25,7 +25,7 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 
 - **Milestone** — GitHub grouping of ≥2 capability-coherent slices; closed when the capability ships.
 - **Slice** — One vertical PR; a one-off ships without a milestone.
-- **Skill** — Reusable agent capability, single source in the `jarvis-private` plugin.
+- **Skill** — Reusable agent capability, edited in `jarvis-private`, published here by a build.
 - **Subagent** — Isolated agent dispatched via the Agent tool from a parent session.
 - **Special-class repo** — Foreign-owner repo the principal authorized Jarvis to manage as its own work surface.
 - **Backlog vs ready** — `status:*` labels are the source of truth; the board is not.
@@ -70,7 +70,7 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 
 - **Milestone** — GitHub milestone grouping ≥2 capability-coherent slices that share a goal or depend on each other. Its description carries the PRD. Closes when the capability ships, not on a date; 0 open issues + state=open is a bug. "Epic" is not used.
 - **Slice** — one PR, vertical. A single independent slice with no dependencies ships without a milestone.
-- **Skill** — an atomic, reusable agent capability, `skills/<name>/SKILL.md` in the `jarvis-private` repo, which also carries the skills' tests and CI. Loaded as a plugin skill (`/<plugin>:<name>`, bare `/<name>` too). This repo carries no skill copy.
+- **Skill** — an atomic, reusable agent capability, `skills/<name>/SKILL.md` in the `jarvis-private` repo, which also carries the skills' tests and CI. Loaded as a plugin skill (`/<plugin>:<name>`, bare `/<name>` too). This repo carries a built copy of the published ones: `PUBLISHED.json` lists every such file with its hash, and none of them is edited here.
 - **Subagent** — an agent dispatched via the `Agent` tool from a parent session. Runs in isolation (own context, own worktree if requested) and reports back. Not the same as a skill.
 - **Special-class repo** — a foreign-owner repo (e.g. `SergazyNarynov/redrobot`) the principal has authorized Jarvis to manage as its own, declared by the `class=special` token in the operator's `repos.conf`, kept in his private config repo. The scope is the work surface (issue/PR comments, labels, claims under the repo's own rules); repo settings and protection stay with its owner.
 - **Backlog vs ready** — workflow state lives in `status:*` labels; automation (triage, `/implement`) reads labels, never the ProjectV2 board, which nothing keeps in sync. `ready` = carries `status:ready`; `in-progress` = `status:in-progress`; `backlog` = open with neither.
@@ -129,7 +129,7 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 
 ### jarvis-oss
 
-- **jarvis-oss** — public repo: a knowledge base of dev-cycle failure classes (one doc per class, plus an incidents table), for anyone building their own agent setup. Not a mirror or distribution of `jarvis`. Coverage map: `docs/reference/failure-class-coverage.md`.
+- **jarvis-oss** — public repo: a knowledge base of dev-cycle failure classes (one doc per class, plus an incidents table), for anyone building their own agent setup. Not a mirror or distribution of `jarvis`; the public version of the tools is this repo. Coverage map: `docs/reference/failure-class-coverage.md`.
 - **Evidence location** — [`docs/incidents/`](docs/incidents/) in this repo: one dated file per incident (what happened, what it cost, what rule came out of it), the copy of record that failure-class evidence points to.
 
 ---
@@ -174,7 +174,7 @@ jarvis/
 ### Key flows
 
 - **Session start:** Claude Code reads the root `AGENTS.md` natively and the project's memory index (`MEMORY.md` in the memory store, synced through git by the `jarvis-private` plugin's hook). No jarvis-owned push step.
-- **Skill change:** edit `skills/<name>/SKILL.md` in a `jarvis-private` clone → run its tests → commit + push → the plugin's auto-update brings the commit to every device, so the tested copy is the loaded copy.
+- **Skill change:** edit `skills/<name>/SKILL.md` in a `jarvis-private` clone → run its tests → commit + push → the plugin's auto-update brings the commit to every device, so the tested copy is the loaded copy. What is published reaches this repo later, in a release PR built from there.
 - **A PR:** `code-review.yml` runs the review action at the pinned commit and uploads evidence → `code-gate-verdict.yml` posts `code-gate` → `pr-body-check.yml` posts `require-linked-issue` and `risk-tier` → merge when all required checks are green.
 
 ---

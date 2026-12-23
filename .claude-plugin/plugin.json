@@ -1,0 +1,9 @@
+{
+  "name": "jarvis",
+  "description": "Skills, guard hooks, subagents and routines for working with coding agents. Values that differ per person sit in config/*.example.",
+  "author": {
+    "name": "Osasuwu"
+  },
+  "repository": "https://github.com/Osasuwu/jarvis",
+  "license": "MIT"
+}

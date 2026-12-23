@@ -1,15 +1,25 @@
-License for skills imported into `.claude-userlevel/skills/` (moved to the
-operator's private dotfiles repo in #1923, which carries a copy of this notice) from
+License for the skills in `skills/` that were adapted from
 https://github.com/mattpocock/skills (MIT, 2026 Matt Pocock).
 
 Skills covered: caveman, diagnose, grill-me, grill-with-docs,
-improve-codebase-architecture, tdd, to-issues, to-prd, triage,
-write-a-skill, zoom-out.
+improve-codebase-architecture, prototype, tdd, to-issues, to-prd, triage,
+write-a-skill, zoom-out. Today's names of some of them: grill (grill-me and
+grill-with-docs), to-tickets (to-issues), to-spec (to-prd).
 
 Adaptation log + per-skill mapping to upstream paths previously lived at
 .claude-userlevel/skills/AIHERO_CREDIT.md — removed when the unused imported
 skills below were deleted (#1795); this license notice is kept regardless,
 since it covers code that was part of the repo's history.
+
+Re-imported later (upstream commit 6fd9479,
+2026-10-06), verbatim minus the `agents/openai.yaml` Codex manifests:
+retro (engineering/retro), writing-for-agents (productivity/writing-for-agents).
+
+wizard (engineering/wizard) imported at 6fd9479; its template.sh carries the
+upstream fixes through 49dd158 (2026-10-09).
+
+teach (productivity/teach) imported at 49dd158, verbatim minus the
+`agents/openai.yaml` Codex manifest.
 
 ----------------------------------------------------------------------
 

@@ -8,15 +8,25 @@ Many separate systems connected to one brain: what Jarvis knows about its princi
 rules, and its ability to get a tool it does not have. It grows organically, with no roadmap.
 What is fixed, decided and still an experiment: [`docs/VISION.md`](docs/VISION.md).
 
+This repo is the public version of the setup one developer works with every day: skills, guard
+hooks, subagents and routines for coding with agents. Take the plugin whole, or read one skill as a
+reference. Why agents fail and what helps is in
+[ai-dev-kit](https://github.com/Osasuwu/ai-dev-kit); this repo holds the tools.
+
 ## Quick start
 
-```bash
-git clone https://github.com/Osasuwu/jarvis.git
-cd jarvis
+In Claude Code:
+
+```
+/plugin marketplace add Osasuwu/jarvis
+/plugin install jarvis@jarvis
 ```
 
-Then follow [`docs/setup.md`](docs/setup.md): Python env, `~/.claude/` plugin, MCP servers, CI
-secrets.
+The hooks are on from the next session. Two of them say no: an agent session may not push to
+`main`/`master` or run `gh pr merge --admin`, and `git add -A` is refused. Set branch protection
+first; the hooks are a seatbelt.
+
+To set up your own copy instead of installing this one, follow [`docs/setup.md`](docs/setup.md).
 
 > **Cost of entry:** Claude Code requires a paid Claude.ai plan (Pro, Max, or Team) or Anthropic
 > API billing — there is no free tier.
@@ -30,8 +40,9 @@ Prerequisites: Claude Code, Python 3.11+ with [`uv`](https://docs.astral.sh/uv/)
 You (desktop, laptop, phone via Remote Control)
   |
   |-- Claude Code (CLI / desktop app / web)
-  |     |-- user-level plugin from a private dotfiles repo:
-  |     |     skills, subagents, hooks, CLAUDE.md + SOUL.md (imported by ~/.claude/CLAUDE.md)
+  |     |-- user-level plugin: skills, subagents, hooks (the author runs it from a private repo;
+  |     |     this repo publishes the part that is useful to others)
+  |     |-- CLAUDE.md + SOUL.md of your own, imported by ~/.claude/CLAUDE.md
   |     |-- native file-based memory, synced through that private repo
   |     |-- MCP servers registered per device (github, obsidian)
   |     |-- this repo: AGENTS.md (rules), CONTEXT.md (domain model), .claude/ (project hooks)
@@ -40,10 +51,30 @@ You (desktop, laptop, phone via Remote Control)
   |   risk-tier, and the pinned actions other repos call
 ```
 
-Most of Jarvis's behaviour — skills such as `/implement`, `/triage`, `/orchestrate`,
-`/research`, `/weekly-release` — lives in the operator's private dotfiles repo, delivered as a
-Claude Code plugin, not here. This repo holds the project rules, the CI gates and their scripts,
-the plan-review grammar (`agents/`), and maintenance scripts.
+## What is in the plugin
+
+| Part | What it does |
+|---|---|
+| [`/grill`](skills/grill/SKILL.md) | Stress-tests a plan: questions first, then critics with a fresh context |
+| [`/diagnose`](skills/diagnose/SKILL.md) | Debugging that starts from one command that produces the failure |
+| [`/briefing`](skills/briefing/SKILL.md) | A text for someone who was not in the conversation, checked by a cold reader |
+| [`/prototype`](skills/prototype/SKILL.md), [`/to-spec`](skills/to-spec/SKILL.md), [`/improve-codebase-architecture`](skills/improve-codebase-architecture/SKILL.md) | From a rough sketch to a spec; where to deepen a codebase |
+| [`/weekly-release`](skills/weekly-release/SKILL.md) | A routine: this week's GitHub release for each repo in your list. Needs `config/repos.conf`, see the example beside it |
+| [`hooks/`](hooks/hooks.json) | No `git add -A`, no program piped into an interpreter, no push to the default branch, no deleting a branch other PRs stand on; a warning in a checkout that lags, a re-check list after a compaction, a check that your `CLAUDE.md` imports loaded |
+| [`reference/`](reference/test-quality.md) | What makes a test worth having, where a rule should live, engineering principles |
+
+`/grill`, `/diagnose`, `/prototype`, `/to-spec` and `/improve-codebase-architecture` build on
+[Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT, [notice](THIRD_PARTY_LICENSES/aihero-skills-MIT.txt)).
+His `teach`, `wizard` and `writing-for-agents` are used here unchanged, so take them from him.
+
+More follows in waves: the issue-to-merge line (`/triage`, `/to-tickets`, `/implement`,
+`/orchestrate`, `/research`), then memory and self-improvement. Some pages already mention them.
+
+The plugin files are built from the author's private repo, where each part is tried first, and are
+not edited here; [`PUBLISHED.json`](PUBLISHED.json) lists them. A pull request to one of them is
+welcome: the change is made at the source, credited to you, and returns with the next release.
+Everything else has its home here: the project rules, the CI gates and their scripts, the
+plan-review grammar (`agents/`) and the docs.
 
 **Design principle:** Claude Code native first — skills, hooks, subagents, native memory; custom
 code is justified on merit ([`docs/reference/native-first-substrate.md`](docs/reference/native-first-substrate.md)).
@@ -63,10 +94,13 @@ jarvis/
   CONTEXT.md         <- domain model: glossary, architectural shape
   REVIEW.md          <- the code reviewer's rules
   config/            <- SOUL.md template, protected-paths.json, plan_review.yaml
-  agents/            <- plan-review grammar and path policy (Python package)
-  scripts/           <- AFK-fit helper, gate backtests, maintenance checks
+  skills/            <- the plugin's skills
+  hooks/             <- the plugin's hooks and hooks.json
+  reference/         <- pages the skills point to
+  agents/            <- plan-review grammar and path policy (Python package); the plugin's subagents (.md)
+  scripts/           <- AFK-fit helper, gate backtests, maintenance checks; the weekly release's code
   .github/           <- workflows, required checks, pinned actions
-  .claude/           <- project hooks (secret scanner, protected files) and plan-review subagents
+  .claude/           <- project hooks (secret scanner, protected files)
   tests/             <- see tests/README.md
   docs/              <- VISION, setup, reference, decisions, ADRs, security
 ```

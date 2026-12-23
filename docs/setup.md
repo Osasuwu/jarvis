@@ -1,6 +1,7 @@
 # Setup — Jarvis
 
-Setup guide for a new device: clone, environment, `~/.claude/`, MCP servers, CI secrets.
+Setup guide for your own instance: clone, environment, `~/.claude/`, MCP servers, CI secrets. To
+use the published skills and hooks as they are, the two commands in the [README](../README.md) are enough.
 
 > **Cost of entry:** Claude Code requires a paid Claude.ai plan (Pro, Max, or Team) or
 > Anthropic API billing — there is no free tier that covers it. Budget this before
@@ -34,7 +35,8 @@ No script of this repo reads a local secret.
 ## 3. `~/.claude/` — make it your own private dotfiles repo
 
 `~/.claude/` is *your own* private dotfiles repo, which you create and version yourself —
-nothing in this repo syncs into it, and this repo ships no user-level skills. The reference
+nothing in this repo syncs into it. The skills and hooks published here are a plugin you can install
+beside your own, or copy into it. The reference
 instance ([`Osasuwu/jarvis-private`](https://github.com/Osasuwu/jarvis-private), private) keeps
 its skills, subagents, hooks, `CLAUDE.md`, `SOUL.md`, `reference/` docs and their tests in a
 private repo that is **its own Claude Code plugin marketplace** — Claude Code clones and updates
