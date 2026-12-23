@@ -376,9 +376,20 @@ def _zip(files):
 def test_read_evidence_zip():
     ev = _reviewed(False, [])
     assert sd.read_evidence_zip(_zip({"review-evidence.json": json.dumps(ev)})) == ev
-    assert sd.read_evidence_zip(_zip({"other.json": "{}"})) is None
-    assert sd.read_evidence_zip(_zip({"review-evidence.json": "not json"})) is None
-    assert sd.read_evidence_zip(b"not a zip") is None
+
+
+@pytest.mark.parametrize(
+    ("blob", "why"),
+    [
+        (lambda: _zip({"other.json": "{}"}), "KeyError"),
+        (lambda: _zip({"review-evidence.json": "not json"}), "JSONDecodeError"),
+        (lambda: b"not a zip", "BadZipFile"),
+    ],
+    ids=["no-file", "bad-json", "bad-zip"],
+)
+def test_a_broken_artifact_is_not_read_as_no_review(blob, why):
+    result = sd.classify(sd.read_evidence_zip(blob()), HEAD, None, _fx("absence-read-as-success"))
+    assert (result.kind, result.reason) == ("no-verdict", f"evidence unreadable: {why}")
 
 
 def test_render_row():

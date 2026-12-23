@@ -80,6 +80,31 @@ def test_validate_verdict_missing_critic_raises() -> None:
         validate_verdict({"objections": []})
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [{}, {"objection": []}, {"objections": ""}, {"objections": {}}, {"objections": None}],
+    ids=["absent", "misspelt", "string", "object", "null"],
+)
+def test_validate_verdict_without_an_objections_list_raises(raw: dict) -> None:
+    """It read as a critic with no objection, and the plan passed."""
+    with pytest.raises(InvalidVerdictError, match="'objections' is not a list"):
+        validate_verdict({"critic": "goal-fit", **raw})
+
+
+def test_validate_objection_that_is_no_object_raises() -> None:
+    with pytest.raises(InvalidVerdictError, match="objection is not a JSON object"):
+        validate_verdict({"critic": "goal-fit", "objections": ["unsafe default"]})
+
+
+@pytest.mark.parametrize("resolution", ["", " \n"])
+def test_blank_resolution_leaves_the_objection_unresolved(resolution: str) -> None:
+    raw = {"description": "unsafe default", "resolution": resolution}
+    blocking = validate_objection({**raw, "blocking": True, "rationale": "deletes data"})
+    assert blocking.is_unresolved() is True
+    with pytest.raises(InvalidVerdictError, match="must carry either 'resolution'"):
+        validate_objection(raw)
+
+
 # #1984: an objection citing a locked/rejected decision carries source_path +
 # a verbatim source_quote; a quote that is not in that file rejects it. The
 # fixture mirrors the #1982 incident: the record says extending the file set

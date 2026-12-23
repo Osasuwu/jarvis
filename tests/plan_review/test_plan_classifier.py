@@ -148,11 +148,17 @@ def test_classify_task_row_is_the_named_policy_entry_point() -> None:
     assert classify_task_row(_CFG, row) == 2
 
 
-def test_classify_task_row_defaults_missing_fields() -> None:
-    """A row missing optional fields defaults to the least-alarming values
-    rather than raising — matches ``row.get(...)`` conventions elsewhere
-    in agents/ (escalation.py, task_queue.py)."""
-    assert classify_task_row(_CFG, {}) == 1
+@pytest.mark.parametrize(
+    "field", ["scope_files", "churn_lines", "prod_areas", "mechanical_criteria"]
+)
+def test_classify_task_row_refuses_a_row_without_a_field(field: str) -> None:
+    """A default would read as "small change", which nobody measured."""
+    row = {"scope_files": ["agents/x.py"], "churn_lines": 5, "prod_areas": 1}
+    row["mechanical_criteria"] = []
+    assert classify_task_row(_CFG, row) == 1
+    del row[field]
+    with pytest.raises(KeyError, match=field):
+        classify_task_row(_CFG, row)
 
 
 @pytest.mark.parametrize(

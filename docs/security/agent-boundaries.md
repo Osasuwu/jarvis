@@ -96,7 +96,7 @@ marketplace checkout, which `~/.claude/CLAUDE.md` imports; they are edited in a 
 `jarvis-private` and pushed, never in the checkout. The reference `settings.json` also lives in
 `jarvis-private` and is copied to each device by hand.
 
-Enforced via PreToolUse hook: `.claude/hooks/protected-files.py` (covers both tables; user-level paths anchored to `Path.home() / ".claude"` or the `$JARVIS_CLAUDE_HOME` override). It has no principal detection, so both tables block for every principal.
+Enforced via PreToolUse hook: `.claude/hooks/protected-files.py` (covers both tables; a repo-level file is known by its name in any folder, so a worktree's copy counts; user-level paths anchored to `Path.home() / ".claude"` or the `$JARVIS_CLAUDE_HOME` override). It has no principal detection, so both tables block for every principal.
 
 ## Branch Rules
 

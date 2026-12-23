@@ -1,12 +1,12 @@
 """PreToolUse hook: scan tool inputs for secret patterns before execution.
 
-Handles four tool types:
-- GitHub MCP write tools: scans body/title/content fields
+Handles three tool types:
+- GitHub MCP write tools: scans every string in the input
 - Bash tool: scans command string for secrets and dangerous exfiltration patterns
-- Memory MCP tools: scans content/description fields for secrets
 - File writes (Edit/Write/NotebookEdit): scans the text being written to disk
 
-Reads tool_input from stdin (JSON). Exits 2 to block if secrets detected.
+Reads tool_input from stdin (JSON). Exits 2 to block if secrets detected, or if the input cannot
+be read.
 Does NOT scan for personal data — only credentials that grant access.
 """
 
@@ -129,36 +129,21 @@ COMPILED_BASH = [(re.compile(p, re.IGNORECASE), label) for p, label in BASH_DANG
 # ---------------------------------------------------------------------------
 
 
-def extract_github_text(tool_input: dict) -> str:
-    """Pull all text fields from GitHub MCP tool inputs."""
-    parts = []
-    for key in ("body", "title", "content", "message", "description", "comment"):
-        val = tool_input.get(key)
-        if isinstance(val, str):
-            parts.append(val)
-    # push_files: list of {path, content}
-    files = tool_input.get("files")
-    if isinstance(files, list):
-        for f in files:
-            if isinstance(f, dict) and isinstance(f.get("content"), str):
-                parts.append(f["content"])
-    return "\n".join(parts)
+def extract_github_text(value: object) -> str:
+    """Every string in a GitHub MCP tool's input, however deep.
+
+    A list of fields would pass the next tool's own field unread.
+    """
+    if isinstance(value, str):
+        return value
+    inner = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
+    return "\n".join(filter(None, map(extract_github_text, inner)))
 
 
 def extract_bash_command(tool_input: dict) -> str:
     """Pull command string from Bash tool input."""
     cmd = tool_input.get("command", "")
     return cmd if isinstance(cmd, str) else ""
-
-
-def extract_memory_text(tool_input: dict) -> str:
-    """Pull text fields from memory_store input."""
-    parts = []
-    for key in ("content", "description", "name"):
-        val = tool_input.get(key)
-        if isinstance(val, str):
-            parts.append(val)
-    return "\n".join(parts)
 
 
 # Fields that carry text destined for disk, per file-write tool:
@@ -202,12 +187,6 @@ def extract_file_write_text(tool_input: dict) -> str:
         val = tool_input.get(key)
         if isinstance(val, str):
             parts.append(val)
-    # MultiEdit-style batches: list of {old_string, new_string}
-    edits = tool_input.get("edits")
-    if isinstance(edits, list):
-        for e in edits:
-            if isinstance(e, dict) and isinstance(e.get("new_string"), str):
-                parts.append(e["new_string"])
     return "\n".join(parts)
 
 
@@ -280,21 +259,25 @@ def block(findings: list[str]):
     sys.exit(2)
 
 
-def main():
-    raw = sys.stdin.read()
-    if not raw.strip():
-        sys.exit(0)
+def read_call() -> tuple[str, dict]:
+    """The tool name and input. Exits 2 on input it cannot read: what was not read was not checked.
 
+    Bytes, not text: Claude Code sends UTF-8, whatever this device's locale.
+    """
     try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        sys.exit(0)  # can't parse — don't block
-
-    tool_name = data.get("tool_name", "")
-    tool_input = data.get("tool_input", {})
+        data = json.loads(sys.stdin.buffer.read())
+    except ValueError as error:
+        sys.stderr.write(f"BLOCKED: the hook input is not JSON ({type(error).__name__}).\n")
+        sys.exit(2)
+    tool_input = (data.get("tool_input") or {}) if isinstance(data, dict) else None
     if not isinstance(tool_input, dict):
-        sys.exit(0)
+        sys.stderr.write("BLOCKED: the hook input has no tool call.\n")
+        sys.exit(2)
+    return str(data.get("tool_name") or ""), tool_input
 
+
+def main():
+    tool_name, tool_input = read_call()
     findings = []
 
     if tool_name in SHELL_TOOLS:
@@ -305,12 +288,6 @@ def main():
         findings.extend(scan_secrets(command))
         # Check for dangerous exfiltration patterns
         findings.extend(scan_bash_dangers(command))
-    elif "memory" in tool_name:
-        # Memory MCP tools (memory_store)
-        text = extract_memory_text(tool_input)
-        if not text:
-            sys.exit(0)
-        findings.extend(scan_secrets(text))
     elif tool_name in FILE_WRITE_TOOLS:
         # File writes — the path a secret actually takes to reach git
         if is_self_test_fixture(tool_input):

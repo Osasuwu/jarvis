@@ -8,9 +8,12 @@ write-time secret scanner active in this repo.
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 HOOK_PATH = (
     Path(__file__).resolve().parent.parent.parent / ".claude" / "hooks" / "secret-scanner.py"
@@ -65,6 +68,41 @@ def test_blocks_file_write_with_secret():
     }
     result = _run_hook(payload)
     assert result.returncode == 2, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize(
+    "tool_input",
+    [
+        {"commit_message": _FAKE_AWS_KEY},
+        {"comments": [{"path": "a.py", "body": "see " + _FAKE_AWS_KEY}]},
+        {"files": [{"path": "a.py", "content": _FAKE_AWS_KEY}]},
+    ],
+    ids=["merge", "review-comments", "files"],
+)
+def test_blocks_a_secret_in_any_field_of_a_github_write(tool_input):
+    result = _run_hook({"tool_name": "mcp__github__any_write", "tool_input": tool_input})
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert "AWS Access Key" in result.stdout
+
+
+@pytest.mark.parametrize("raw", [b"", b"not json", b"[]", b'{"tool_input": "x"}'])
+def test_blocks_an_input_it_cannot_read(raw):
+    result = subprocess.run([sys.executable, str(HOOK_PATH)], input=raw, capture_output=True)
+    assert result.returncode == 2
+    assert result.stderr.startswith(b"BLOCKED: the hook input ")
+
+
+def test_reads_its_input_as_utf8_whatever_the_locale():
+    """cp1252 has no character for a byte of this text, so a text-mode read would raise and exit 1,
+    which does not block."""
+    payload = {"tool_name": "Bash", "tool_input": {"command": "echo лиса " + _FAKE_AWS_KEY}}
+    result = subprocess.run(
+        [sys.executable, str(HOOK_PATH)],
+        input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        capture_output=True,
+        env={**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252"},
+    )
+    assert (result.returncode, b'"deny"' in result.stdout) == (2, True), result.stderr
 
 
 def test_allows_benign_bash_command():

@@ -9,9 +9,12 @@ accepted trade-off this implies for the live principal's local edits).
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 HOOK_PATH = (
     Path(__file__).resolve().parent.parent.parent / ".claude" / "hooks" / "protected-files.py"
@@ -33,22 +36,31 @@ def test_hook_file_exists():
     assert HOOK_PATH.exists(), ".claude/hooks/protected-files.py must exist"
 
 
-def test_blocks_canonical_path():
-    payload = {"tool_input": {"file_path": ".gitleaks.toml"}}
-    result = _run_hook(payload)
+@pytest.mark.parametrize(
+    "path",
+    [
+        ".gitleaks.toml",
+        "/work/jarvis/.claude/worktrees/topic/.gitleaks.toml",
+        "/work/jarvis-topic/.pre-commit-config.yaml",
+        "/work/jarvis/docs/../.gitleaks.toml",
+        "C:\\work\\jarvis-topic\\.GitLeaks.toml",
+    ],
+)
+def test_blocks_canonical_path(path):
+    result = _run_hook({"tool_name": "Edit", "tool_input": {"file_path": path}})
     assert result.returncode == 2, result.stdout + result.stderr
-    assert "hookSpecificOutput" in result.stdout
+    assert "is a protected canonical source" in result.stdout
 
 
 def test_blocks_mirror_path_with_no_principal_bypass(tmp_path, monkeypatch):
     """Standalone hook must block a mirror path even though the user-level
     hook would allow it for a live principal — there is no bypass here."""
-    fake_home = tmp_path / "claude_home"
-    fake_home.mkdir()
+    fake_home = tmp_path / "jarvis" / "claude_home"
+    fake_home.mkdir(parents=True)
     env = {**__import__("os").environ, "JARVIS_CLAUDE_HOME": str(fake_home)}
-    payload = {"tool_input": {"file_path": str(fake_home / "settings.json")}}
-    result = _run_hook(payload, env=env)
-    assert result.returncode == 2, result.stdout + result.stderr
+    for path in (fake_home / "settings.json", tmp_path / "jarvis/x/../claude_home/settings.json"):
+        result = _run_hook({"tool_input": {"file_path": str(path)}}, env=env)
+        assert result.returncode == 2, (path, result.stdout + result.stderr)
 
 
 def test_shell_command_naming_a_protected_file_asks():
@@ -68,6 +80,26 @@ def test_shell_command_naming_a_protected_file_asks():
 def test_shell_command_naming_no_protected_file_passes_silently():
     result = _run_hook({"tool_name": "PowerShell", "tool_input": {"command": "git status"}})
     assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize("raw", [b"", b"not json", b"[]", b'{"tool_input": "x"}'])
+def test_blocks_an_input_it_cannot_read(raw):
+    result = subprocess.run([sys.executable, str(HOOK_PATH)], input=raw, capture_output=True)
+    assert result.returncode == 2
+    assert result.stderr.startswith(b"BLOCKED: the hook input ")
+
+
+def test_reads_its_input_as_utf8_whatever_the_locale():
+    """cp1252 has no character for a byte of this text, so a text-mode read would raise and exit 1,
+    which does not block."""
+    payload = {"tool_name": "Write", "tool_input": {"file_path": "лиса/.gitleaks.toml"}}
+    result = subprocess.run(
+        [sys.executable, str(HOOK_PATH)],
+        input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        capture_output=True,
+        env={**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1252"},
+    )
+    assert (result.returncode, b'"deny"' in result.stdout) == (2, True), result.stderr
 
 
 def test_allows_non_protected_path():

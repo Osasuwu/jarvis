@@ -47,7 +47,6 @@ def build_task_row(
 def evaluate_trigger(
     config: PlanReviewConfig,
     paths: tuple[str, ...],
-    labels: tuple[str, ...] = (),
     churn_lines: int = 0,
     mechanical_criteria: tuple[str, ...] = (),
     *,
@@ -55,12 +54,10 @@ def evaluate_trigger(
 ) -> TriggerResult:
     """Classify the estimated change and decide whether the plan stage runs.
 
-    Every class-2 change requires a plan. No label waives it: `labels` is
-    supplied by the calling agent, not read from GitHub, so a waiver keyed
-    on it (the old `priority:critical` carve-out) let any agent skip the
-    planner + critic panel by labelling the issue or by passing the label
-    (#2110). `labels` stays in the signature so existing callers (the
-    `/implement` step 2a one-liner) keep working; it is not consulted.
+    Every class-2 change requires a plan. No label waives it, so none is
+    taken: labels come from the calling agent, not from GitHub, and a waiver
+    keyed on them (the old `priority:critical` carve-out) let any agent skip
+    the planner + critic panel (#2110).
     Ordinal 3 (true-HITL, #1707) never requires the class-2 plan gate
     either — it routes to a human, not the planner.
 
@@ -69,7 +66,6 @@ def evaluate_trigger(
     that carries this config and whose `guarded` bucket already feeds the
     shared-surface input (#2200).
     """
-    del labels  # accepted for caller compatibility, never a waiver (#2110)
     areas = config.class_2.prod_areas[repo or config.class_2.shared_surface_repo]
     row = build_task_row(paths, areas, churn_lines, mechanical_criteria)
     classification = classify_task_row(config, row)
