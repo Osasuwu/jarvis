@@ -147,7 +147,12 @@ def main(argv: list[str] | None = None) -> int:
     whole = sub.add_parser("section")
     whole.add_argument("heading")
     whole.add_argument("--from-file", type=Path, required=True)
-    args = ap.parse_args(argv)
+    # Before Python 3.12 argparse stops taking Column=value after a flag and hands them back here.
+    args, late = ap.parse_known_args(argv)
+    if late and (args.command != "row" or any(x.startswith("-") for x in late)):
+        ap.error(f"unrecognized arguments: {' '.join(late)}")
+    if args.command == "row":
+        args.fields += late
 
     try:
         raw = args.ledger.read_bytes().decode("utf-8")

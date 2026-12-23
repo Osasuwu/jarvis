@@ -33,6 +33,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PYPROJECT_PATH = REPO_ROOT / "pyproject.toml"
+# What /implement's plan stage installs in a session of its own; built, see PUBLISHED.json.
+REQUIREMENTS_PATH = REPO_ROOT / "skills/implement/plan_stage/requirements.txt"
 
 # Files that declare installable dependency ranges (lockfiles are resolved
 # output, not a range surface, so they are not manifests here).
@@ -61,6 +63,12 @@ def _pyproject_dependency_specs(path: Path = PYPROJECT_PATH) -> dict[str, str]:
     return specs
 
 
+def _requirements_specs(path: Path = REQUIREMENTS_PATH) -> dict[str, str]:
+    """Map ``"<file>[<line>]" -> spec string`` for every requirement in a requirements file."""
+    lines = (raw.split("#", 1)[0].strip() for raw in path.read_text(encoding="utf-8").splitlines())
+    return {f"{path.name}[{spec}]": spec for spec in lines if spec}
+
+
 def _unbounded(specs: dict[str, str]) -> list[str]:
     """Keys whose spec has a version constraint but no upper bound."""
     offenses = []
@@ -84,6 +92,12 @@ class TestDependencyBoundsGuard:
             "2.0 outage / #1292 / #1294):\n" + "\n".join(f"  {o}" for o in offenses)
         )
 
+    def test_requirements_file_has_upper_bounds(self):
+        specs = _requirements_specs()
+        assert specs, f"expected at least one requirement in {REQUIREMENTS_PATH.name}"
+        offenses = _unbounded(specs)
+        assert not offenses, f"unbounded requirement(s) in {REQUIREMENTS_PATH.name}: {offenses}"
+
     def test_guarded_files_are_canonical(self):
         """Lock the scanned-file set so a new manifest can't quietly join the repo
         unbounded (e.g. a second requirements.txt) without this guard being
@@ -97,7 +111,10 @@ class TestDependencyBoundsGuard:
             check=True,
         ).stdout.splitlines()
         manifests = sorted(p for p in tracked if _MANIFEST_RE.search(p))
-        assert manifests == ["pyproject.toml"], (
-            "the tracked dependency-manifest set changed; this guard only scans "
-            f"pyproject.toml — extend it to cover every manifest listed: {manifests}"
+        assert manifests == [
+            "pyproject.toml",
+            REQUIREMENTS_PATH.relative_to(REPO_ROOT).as_posix(),
+        ], (
+            "the tracked dependency-manifest set changed; this guard scans pyproject.toml and the "
+            f"plan stage's requirements.txt — extend it to cover every manifest listed: {manifests}"
         )

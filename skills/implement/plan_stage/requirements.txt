@@ -1,2 +1,2 @@
 # What step 2a's Python needs beyond the standard library (run.py, agents/plan_review_config.py).
-PyYAML>=6
+PyYAML>=6,<7
