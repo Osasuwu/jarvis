@@ -5,7 +5,8 @@ L2: Suffixed-N anchor drift (informational punch-list)
 L3: Line-number annotations in link text (CI-enforced with regex)
 
 Usage (CLI):
-  python scripts/audit_anchors.py  -> prints broken + L2 punch-list, exits 0 or 1
+  python scripts/audit_anchors.py  -> prints broken + L2 punch-list, exits 0 or 1,
+                                      2 when the files could not be listed or read
 
 Usage (import):
   from scripts.audit_anchors import get_corpus, find_broken_links, find_line_number_annotations
@@ -147,7 +148,8 @@ def find_broken_links(corpus: dict[Path, str]) -> list[tuple[Path, int, str, str
                             anchors_by_file[resolved] = collect_anchors(
                                 resolved.read_text(encoding="utf-8", errors="replace")
                             )
-                        except Exception:
+                        except OSError:  # its anchors are unknown, so the link is unproven
+                            broken.append((f, lineno, label, target))
                             continue
                     if anchor.lower() not in anchors_by_file[resolved]:
                         broken.append((f, lineno, label, target))
@@ -184,51 +186,55 @@ def is_excluded(rel_posix: str) -> bool:
     return any(rel_posix.startswith(p) for p in EXCLUDED_PREFIXES)
 
 
-def get_corpus() -> dict[Path, str]:
+class CorpusError(Exception):
+    """The files to audit could not be listed or read, so no audit is clean."""
+
+
+def get_corpus(root: Path = ROOT) -> dict[Path, str]:
     """Get the audit corpus: all tracked *.md files except docs/research/.
 
     Uses `git ls-files` to get tracked files, filters to *.md, excludes
-    docs/research/, returns dict of Path -> text.
+    docs/research/, returns dict of Path -> text. Raises CorpusError when git
+    fails, a file cannot be read, or there is no file at all.
     """
     try:
+        # -z: without it git quotes a non-ASCII path, and the quoted name is no file.
         result = subprocess.run(
-            ["git", "ls-files", "*.md"],
-            cwd=ROOT,
+            ["git", "ls-files", "-z", "*.md"],
+            cwd=root,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             check=True,
         )
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        # Fallback: direct glob if git fails
-        result_files = sorted(ROOT.glob("**/*.md"))
-        corpus = {}
-        for f in result_files:
-            if is_excluded(f.relative_to(ROOT).as_posix()):
-                continue
-            try:
-                corpus[f] = f.read_text(encoding="utf-8", errors="replace")
-            except Exception:
-                pass
-        return corpus
+    except (subprocess.CalledProcessError, OSError) as error:
+        raise CorpusError(
+            f"git ls-files failed: {getattr(error, 'stderr', '') or error}"
+        ) from error
 
     corpus: dict[Path, str] = {}
-    for line in result.stdout.strip().splitlines():
-        if not line:
-            continue
+    unread: list[str] = []
+    for line in result.stdout.split("\0"):
         # `git ls-files` already emits repo-relative posix paths.
-        if is_excluded(line):
+        if not line or is_excluded(line):
             continue
-        f = ROOT / line
         try:
-            corpus[f] = f.read_text(encoding="utf-8", errors="replace")
-        except Exception:
-            pass
+            corpus[root / line] = (root / line).read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            unread.append(f"{line} ({type(error).__name__})")
+    if unread:
+        raise CorpusError(f"{len(unread)} file(s) could not be read: {', '.join(unread)}")
+    if not corpus:
+        raise CorpusError("no tracked *.md file to audit")
     return corpus
 
 
 def main() -> int:
     """CLI entry point."""
-    corpus = get_corpus()
+    try:
+        corpus = get_corpus()
+    except CorpusError as error:
+        print(f"NOT AUDITED: {error}", file=sys.stderr)
+        return 2
     broken = find_broken_links(corpus)
     line_annotations = find_line_number_annotations(corpus)
 

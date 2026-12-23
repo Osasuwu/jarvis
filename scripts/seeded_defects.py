@@ -171,6 +171,8 @@ def classify(evidence, head_sha, gate, fx):
     """
     if evidence is None:
         return _no_verdict("no review evidence", gate)
+    if isinstance(evidence, dict) and "unreadable" in evidence:
+        return _no_verdict(f"evidence unreadable: {evidence['unreadable']}", gate)
     if not isinstance(evidence, dict) or evidence.get("schema") != 1:
         return _no_verdict("evidence unreadable: schema", gate)
     if evidence.get("sha") != head_sha:
@@ -239,11 +241,13 @@ def select_artifact(artifacts):
 
 
 def read_evidence_zip(blob):
+    """The evidence in an artifact, or ``{"unreadable": <why>}``: a broken artifact is not the
+    absence of a review."""
     try:
         with zipfile.ZipFile(io.BytesIO(blob)) as zf:
             return json.loads(zf.read(EVIDENCE_FILE).decode("utf-8"))
-    except (zipfile.BadZipFile, KeyError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
+    except (zipfile.BadZipFile, KeyError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return {"unreadable": type(exc).__name__}
 
 
 ROW_HEADER = (

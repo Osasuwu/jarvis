@@ -10,6 +10,7 @@ Pattern follows #326: fixture tests validate both config and logic.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -278,6 +279,15 @@ def test_find_broken_links_cross_file_anchor_missing(tmp_path):
     assert any(b[3] == "test2.md#missing" for b in broken)
 
 
+def test_find_broken_links_reports_an_anchor_in_a_file_it_cannot_read(tmp_path):
+    """A target outside the corpus whose text cannot be read proves no anchor (here: a folder)."""
+    from scripts.audit_anchors import find_broken_links
+
+    (tmp_path / "target.md").mkdir()
+    corpus = {tmp_path / "test.md": "[link](target.md#heading)"}
+    assert find_broken_links(corpus) == [(tmp_path / "test.md", 1, "link", "target.md#heading")]
+
+
 def test_find_broken_links_missing_file():
     """Find broken links: referenced file doesn't exist."""
     from scripts.audit_anchors import find_broken_links
@@ -384,6 +394,49 @@ def test_l3_finds_annotations_in_corpus():
     assert len(found) == 1
     assert found[0][1] == 3  # line number (1-indexed)
     assert "line 5" in found[0][2].lower()
+
+
+# -- Corpus reading ----------------------------------------------------------
+
+
+def _tracked(root, *names):
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    for name in names:
+        (root / name).write_text("[x](#gone)\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "."], check=True)
+
+
+def test_get_corpus_reads_a_tracked_file_with_a_non_ascii_name(tmp_path):
+    from scripts.audit_anchors import get_corpus
+
+    _tracked(tmp_path, "a.md", "лиса.md")
+    assert sorted(f.name for f in get_corpus(tmp_path)) == ["a.md", "лиса.md"]
+
+
+@pytest.mark.parametrize(
+    ("break_it", "message"),
+    [
+        (lambda root: None, "git ls-files failed: fatal: not a git repository"),
+        (lambda root: _tracked(root, "notes.txt"), "no tracked *.md file to audit"),
+        (
+            lambda root: (_tracked(root, "a.md", "b.md"), (root / "a.md").unlink()),
+            "1 file(s) could not be read: a.md (FileNotFoundError)",
+        ),
+    ],
+    ids=["no-git", "no-files", "unread-file"],
+)
+def test_cli_exits_2_when_the_files_could_not_be_read(
+    tmp_path, monkeypatch, capsys, break_it, message
+):
+    """It printed "OK, no broken references" on nothing read."""
+    from scripts import audit_anchors
+
+    break_it(tmp_path)
+    read = audit_anchors.get_corpus
+    monkeypatch.setattr(audit_anchors, "get_corpus", lambda: read(tmp_path))
+    assert audit_anchors.main() == 2
+    out, err = capsys.readouterr()
+    assert (out, err.startswith(f"NOT AUDITED: {message}")) == ("", True), err
 
 
 # -- Corpus exclusion tests --------------------------------------------------
