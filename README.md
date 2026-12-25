@@ -52,7 +52,7 @@ You (desktop, laptop, phone via Remote Control)
   |     |-- CLAUDE.md + SOUL.md of your own, imported by ~/.claude/CLAUDE.md
   |     |-- native file-based memory, synced through that private repo
   |     |-- MCP servers registered per device (github, obsidian)
-  |     |-- this repo: AGENTS.md (rules), CONTEXT.md (domain model), .claude/ (project hooks)
+  |     |-- this repo: AGENTS.md (rules), GLOSSARY.md (domain model), .claude/ (project hooks)
   |
   |-- GitHub Actions on this repo: the seven required merge checks, the code reviewer,
   |   risk-tier, and the pinned actions other repos call
@@ -105,7 +105,7 @@ yours, so that every device reads the same files: [`docs/setup.md`](docs/setup.m
 ```
 jarvis/
   AGENTS.md          <- agent rules (read natively by Claude Code)
-  CONTEXT.md         <- domain model: glossary, architectural shape
+  GLOSSARY.md        <- domain model: glossary, architectural shape
   REVIEW.md          <- the code reviewer's rules
   config/            <- SOUL.md template, protected-paths.json, plan_review.yaml, examples of the hand-written configs
   skills/            <- the plugin's skills

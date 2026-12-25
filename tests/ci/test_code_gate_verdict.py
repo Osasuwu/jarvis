@@ -75,7 +75,7 @@ def test_cosmetic_paths(path):
         "docs/diagram.svg",  # svg can carry script
         "AGENTS.md",
         "SOUL.md",
-        "CONTEXT.md",
+        "GLOSSARY.md",
         "sub/README.md",  # README is cosmetic at the root only
         "notes.txt",
         "logo.svg",

@@ -12,15 +12,15 @@ fact-checked.
 
 | # | Claim class | Independent source | Scope |
 |---|---|---|---|
-| 1 | Dead user-level paths: `~/.claude/reference/` and `~/.claude/hooks` no longer exist on the operator's devices. The reference files ship with the jarvis-private plugin at `~/.claude/plugins/marketplaces/jarvis-private/reference/`; `docs/reference/test-quality.md` is the repo-local copy of one of them. | text match | `AGENTS.md`, `CONTEXT.md`, `config/SOUL.md`, `docs/reference/*.md`, `docs/security/*.md`, `.github/scripts/`, `scripts/` |
+| 1 | Dead user-level paths: `~/.claude/reference/` and `~/.claude/hooks` no longer exist on the operator's devices. The reference files ship with the jarvis-private plugin at `~/.claude/plugins/marketplaces/jarvis-private/reference/`; `docs/reference/test-quality.md` is the repo-local copy of one of them. | text match | `AGENTS.md`, `GLOSSARY.md`, `config/SOUL.md`, `docs/reference/*.md`, `docs/security/*.md`, `.github/scripts/`, `scripts/` |
 | 2 | Required merge gates: every check branch protection reports is named in `AGENTS.md` and `docs/reference/github-repo-setup.md`; no in-scope line gives a different count; `risk-tier` is not described as still pending. | `gh api repos/Osasuwu/jarvis/branches/main/protection/required_status_checks` | same files |
-| 3 | Backticked repo-relative paths that do not exist at the head. A hit is explained when its paragraph says the file is gone (retired, deleted, removed, no longer, historical, ...), or the token is a placeholder, a convention directory (`.claude/rules/`, `.claude/skills/`), or its line names another repo (`jarvis-oss`, `jarvis-private`), or its line names a commit (a backticked SHA, as in a seeded-defect row's Head) whose tree holds the path. That last one is per line and per path: a path the named commit lacks is still a hit, and so is one whose commit is missing from the local clone (fetch its branch). | filesystem, `git cat-file` | `AGENTS.md`, `CONTEXT.md`, `config/SOUL.md`, `docs/reference/*.md` |
+| 3 | Backticked repo-relative paths that do not exist at the head. A hit is explained when its paragraph says the file is gone (retired, deleted, removed, no longer, historical, ...), or the token is a placeholder, a convention directory (`.claude/rules/`, `.claude/skills/`), or its line names another repo (`jarvis-oss`, `jarvis-private`), or its line names a commit (a backticked SHA, as in a seeded-defect row's Head) whose tree holds the path. That last one is per line and per path: a path the named commit lacks is still a hit, and so is one whose commit is missing from the local clone (fetch its branch). | filesystem, `git cat-file` | `AGENTS.md`, `GLOSSARY.md`, `config/SOUL.md`, `docs/reference/*.md` |
 
 Not covered, by design: `docs/research/**` and `docs/decisions/**` (dated records of the state
 on their date).
 
 `tests/ci/test_steering_doc_paths_guard.py` (#2045) is the CI-enforced subset of class 3 for
-`.github/` and `docs/` paths in `AGENTS.md`, `CONTEXT.md` and `docs/reference/*.md`; it has its
+`.github/` and `docs/` paths in `AGENTS.md`, `GLOSSARY.md` and `docs/reference/*.md`; it has its
 own allowlist. The script below adds the other roots (`scripts/`, `tests/`, `config/`,
 `agents/`, `.claude/`), `config/SOUL.md`, and classes 1 and 2.
 
@@ -64,7 +64,7 @@ def tracked(*specs):
     return subprocess.check_output(["git", "ls-files", *specs], text=True, cwd=ROOT).split()
 
 
-DOCS = ["AGENTS.md", "CONTEXT.md", "config/SOUL.md", *tracked("docs/reference/*.md")]
+DOCS = ["AGENTS.md", "GLOSSARY.md", "config/SOUL.md", *tracked("docs/reference/*.md")]
 SCAN = DOCS + tracked("docs/security/*.md")
 CODE = [f for f in tracked(".github/scripts", "scripts") if f.endswith((".py", ".ps1", ".sh", ".yml"))]
 
@@ -152,7 +152,7 @@ for rel in DOCS:
                 path = re.sub(r":\d+(-\d+)?$", "", tok.split("#")[0].rstrip(".,;:)"))
                 if path.startswith(("~", "http", "/", "$", "<", "-")) or re.search(r"[*<>{}$|=()\[\]]", path):
                     continue
-                if not (path.startswith(TOP) or path in ("AGENTS.md", "CONTEXT.md", "README.md")):
+                if not (path.startswith(TOP) or path in ("AGENTS.md", "GLOSSARY.md", "README.md")):
                     continue
                 if not SUFFIX.search(path):
                     continue

@@ -626,7 +626,7 @@ def test_the_real_docs_claim_exactly_these_required_checks():
         ("AGENTS.md", "risk-tier"),
         ("AGENTS.md", "ruff"),
         ("AGENTS.md", "waiting-human-review"),
-        ("CONTEXT.md", "risk-tier"),
+        ("GLOSSARY.md", "risk-tier"),
         ("docs/reference/ci-guard-meta-tests.md", "gitleaks"),
         ("docs/reference/ci-guard-meta-tests.md", "pytest"),
         ("docs/reference/failure-class-coverage.md", "pytest"),

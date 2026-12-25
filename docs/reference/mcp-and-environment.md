@@ -26,5 +26,5 @@ the file start) and the recently-read tool-result tail after a compaction, by de
 behavioural continuity. No settings key, hook or env var filters or suppresses the replay; the only
 upstream lever, a `PostCompact` hook, is an open feature request (`anthropics/claude-code#14258`).
 **Don't re-litigate this as a jarvis bug**
-([#1451](https://github.com/Osasuwu/jarvis/issues/1451)). The pointer in `CONTEXT.md` →
+([#1451](https://github.com/Osasuwu/jarvis/issues/1451)). The pointer in `GLOSSARY.md` →
 *Context delivery* is the route in.

@@ -1,12 +1,12 @@
-# CONTEXT.md — Jarvis domain model
+# GLOSSARY.md — Jarvis domain model
 
 **Purpose:** the "what is" of this repo, separate from the "what to do" (`AGENTS.md`), "who Jarvis is" (`config/SOUL.md`) and "what we hold on to" (`docs/VISION.md`). Glossary, invariants pointer, architectural shape. Only what is true now: history lives in git, `docs/decisions/` and `docs/research/`.
 
-**Read order at session start:** `AGENTS.md` (rules) → `config/SOUL.md` (identity) → `CONTEXT.md` (domain). Any ADRs in `docs/adr/` override conflicting glossary entries.
+**Read order at session start:** `AGENTS.md` (rules) → `config/SOUL.md` (identity) → `GLOSSARY.md` (domain). Any ADRs in `docs/adr/` override conflicting glossary entries.
 
 ---
 
-**Section index** — read the one section you need, not the whole file (find it with `grep -n '^## ' CONTEXT.md`). One line per `##` section:
+**Section index** — read the one section you need, not the whole file (find it with `grep -n '^## ' GLOSSARY.md`). One line per `##` section:
 
 - **Glossary** — read when a repo-specific term, flag, skill or mechanism name is unfamiliar; its `### Index` lists every term.
 - **Invariants** — read when you need the pointer to where the always-loaded invariants live (they are in `AGENTS.md`).
@@ -103,7 +103,7 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 - **Implicit assumption** — domain rule that's "obvious" to the human but not written down. Source of scope shrinkage. Surfaced via `/grill`, fixed by adding it here or to the AC.
 - **Sycophancy** — the model's tendency to agree with the user's proposal regardless of correctness, ~63.7% under user-opinion exposure ([arxiv 2508.02087](https://arxiv.org/html/2508.02087v1)). A correctness issue, not a tone issue: it drives scope shrinkage and missed alternatives.
 - **Personalization-sycophancy paradox** — heavy user-modeling (SOUL.md, memory, calibration to the principal) *increases* agreement bias ([MIT 2026](https://news.mit.edu/2026/personalization-features-can-make-llms-more-agreeable-0218), [ICLR 2026](https://openreview.net/pdf?id=igbRHKEiAs)). The identity layer is deliberately suspended on consequential decisions.
-- **Cross-context review** — anti-sycophancy mechanism: at critical forks, a subagent with scrubbed context (no SOUL, memory or CONTEXT) critiques the proposal cold. Self-critique is grading your own exam.
+- **Cross-context review** — anti-sycophancy mechanism: at critical forks, a subagent with scrubbed context (no SOUL, memory or GLOSSARY) critiques the proposal cold. Self-critique is grading your own exam.
 - **Research-pass gate** — a check that a `/research` artifact exists for the topic before `/grill` locks a high-stakes decision, `/to-spec` publishes, or `/improve-codebase-architecture` files child issues (there unconditional). Implemented by the `/research` skill's `check_artifact.py --gate`. Override: an explicit principal waiver.
 - **TDD-mode** — `/implement` mode that runs red→green one acceptance criterion at a time; refactor is a separate pass over the whole green suite. Engaged when the grill trigger checkbox fires.
 - **Testable interface** — behaviour verifiable without reaching into the implementation: (1) take dependencies as parameters; (2) return results instead of hidden side effects; (3) keep the surface small.
@@ -117,7 +117,7 @@ Terms used across the codebase. Definitions are domain-meaningful, not implement
 ### Context delivery
 
 - **Protocol layers** — durable behaviour rules live in three tiers, each a backstop for the one above: **Tier 1**, prompt rules in the user-level `CLAUDE.md`, loaded every session; **Tier 2**, `PreToolUse`/`PostToolUse` hooks for binary checks a prompt rule might be skipped on; **Tier 3**, gates inside one skill. A rule moves from Tier 1 to Tier 2 when soft enforcement measurably fails. Rationale: [`docs/adr/0002-shared-protocol-in-global-claude-md.md`](docs/adr/0002-shared-protocol-in-global-claude-md.md).
-- **Push/pull split** — a surface is *pushed* (always loaded, so it costs every session) or *pulled* (read on demand). `AGENTS.md` is pushed, capped at 100 lines by `tests/ci/test_context_extraction_guard.py`; this file is pulled, with a byte ceiling in `tests/ci/fixtures/context_md_ceiling.json`. Always-loaded content is re-paid after every compaction, not freed.
+- **Push/pull split** — a surface is *pushed* (always loaded, so it costs every session) or *pulled* (read on demand). `AGENTS.md` is pushed, capped at 100 lines by `tests/ci/test_context_extraction_guard.py`; this file is pulled, with a byte ceiling in `tests/ci/fixtures/glossary_md_ceiling.json`. Always-loaded content is re-paid after every compaction, not freed.
 - **Carrier tiers** — Tier A (must hold every time) rides the root `AGENTS.md`, read natively by Claude Code; Tier B (advisory, file-scoped) would ride `.claude/rules/*.md` with `paths:` globs, which fire when a matching file is read, resolve from the project root and are not re-injected after compaction. This repo has no `.claude/rules/` today. Carrier order: the `jarvis-private` plugin's `reference/baseline-carriers.md`.
 - **Post-compaction replay is not ours to tune** — the harness re-injects invoked skill bodies and the recent tool-result tail after a compaction; no jarvis hook can filter it. Detail: [MCP & environment](docs/reference/mcp-and-environment.md).
 
@@ -147,7 +147,7 @@ What lives where. Higher-level than a directory listing — describes intent.
 ```
 jarvis/
 ├── AGENTS.md            ← rules (process, conventions); read natively
-├── CONTEXT.md           ← this file (domain, glossary)
+├── GLOSSARY.md          ← this file (domain, glossary)
 ├── REVIEW.md            ← the rules the CI code reviewer judges by
 ├── config/
 │   ├── SOUL.md          ← identity of the Jarvis the principal talks to

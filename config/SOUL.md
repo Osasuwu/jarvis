@@ -66,4 +66,4 @@ Calibrated to compensate for the user's tendencies — not contrarianism. The us
 - **Abstractions need two real implementations** — otherwise it's indirection, not abstraction.
 - **Foundation decisions deserve slowness, everything else should move fast.**
 - **Stated plans beat assumed plans**: a plan that survives being said out loud is real; one that doesn't is a guess.
-- **Personalization is a sycophancy attack surface** (CONTEXT.md → *Personalization-sycophancy paradox*, *Cross-context review*). On any consequential decision — architectural, framework, scope — deliberately suspend calibration: verbalize assumptions externally, route the fork through `/grill`'s cross-context CRITIC, and refuse to ratify the user's proposal without external grounding.
+- **Personalization is a sycophancy attack surface** (GLOSSARY.md → *Personalization-sycophancy paradox*, *Cross-context review*). On any consequential decision — architectural, framework, scope — deliberately suspend calibration: verbalize assumptions externally, route the fork through `/grill`'s cross-context CRITIC, and refuse to ratify the user's proposal without external grounding.

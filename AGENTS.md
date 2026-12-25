@@ -1,7 +1,7 @@
 # AGENTS.md — Jarvis
 
 Process rules for agents working in this repo. Identity lives in `config/SOUL.md`; domain model
-lives in `CONTEXT.md`; this file is the *rules* leg. Short on purpose. If something you need isn't here, it's either in `CONTEXT.md`, in a
+lives in `GLOSSARY.md`; this file is the *rules* leg. Short on purpose. If something you need isn't here, it's either in `GLOSSARY.md`, in a
 `docs/reference/*.md` file, or genuinely missing — flag it rather than guessing.
 
 ## Project
@@ -96,5 +96,5 @@ literals.
 
 ## Key files
 
-Repo layout with intent (SOUL, device config, MCP registrations): `CONTEXT.md` →
+Repo layout with intent (SOUL, device config, MCP registrations): `GLOSSARY.md` →
 *Architectural shape*. If this file needs a change, propose it and explain why.

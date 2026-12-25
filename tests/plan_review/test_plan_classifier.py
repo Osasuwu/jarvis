@@ -181,7 +181,7 @@ def test_label_for(cls, expected_label) -> None:
 # top-level areas got hard-blocked (PR #1817). classify() now derives the
 # criterion from paths when, and only when, the caller supplied none.
 
-_DOCS_CHANGE = ("CONTEXT.md", "docs/research/x.md")
+_DOCS_CHANGE = ("GLOSSARY.md", "docs/research/x.md")
 
 
 def test_docs_only_is_derived_when_caller_supplies_no_criteria() -> None:

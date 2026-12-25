@@ -42,7 +42,7 @@ jobs:
             docs/security
             AGENTS.md
             README.md
-            CONTEXT.md
+            GLOSSARY.md
             SECURITY.md
           persist-credentials: false
 

@@ -158,7 +158,7 @@ def find_history_drift(protection, unreadable, rules):
 
 # Files whose prose describes current state. Dated records (docs/decisions, docs/research,
 # docs/incidents) describe the past and are not scanned.
-SCANNED_FILES = ("AGENTS.md", "README.md", "CONTEXT.md", "SECURITY.md")
+SCANNED_FILES = ("AGENTS.md", "README.md", "GLOSSARY.md", "SECURITY.md")
 SCANNED_DIRS = ("docs/reference", "docs/security", ".github")
 SCANNED_ROOTS = SCANNED_FILES + SCANNED_DIRS
 

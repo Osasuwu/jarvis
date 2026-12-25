@@ -12,7 +12,7 @@ meaningfully different shape, and what actually helps is a document a human foll
 a repo's infra, not an automated re-sync that fights per-repo customization. This doc is that
 replacement. It describes the *current* jarvis baseline as a reference point to copy from and
 adapt, not a canon that must match byte-for-byte. The repo-baseline machinery
-(`scripts/repo_baseline/`, its manifests, CONTEXT.md's Repo-baseline glossary section) has
+(`scripts/repo_baseline/`, its manifests, the glossary's Repo-baseline section) has
 been fully torn down (#1755) — this doc is now the only process for bringing a repo to
 baseline.
 
