@@ -105,8 +105,8 @@ class TestCheckLogic:
         assert checker._duplicates(["a", "b", "c"]) == []
 
 
-class TestLiveContextFile:
-    def test_real_context_glossary_is_in_sync(self, checker):
+class TestLiveGlossaryFile:
+    def test_real_glossary_is_in_sync(self, checker):
         """GLOSSARY.md itself must pass — this is the script's CI wiring."""
         assert GLOSSARY_PATH.exists(), f"GLOSSARY.md missing at {GLOSSARY_PATH}"
         rc = checker.check(GLOSSARY_PATH.read_text(encoding="utf-8"))
