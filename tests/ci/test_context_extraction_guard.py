@@ -3,7 +3,7 @@
 History: #1417 extracted the old Invariants into `docs/context/invariants.md`,
 delivered by a bare `@import` line in root `CLAUDE.md` (bypassing the
 SessionStart hook's budget-constrained assembler entirely — the assembler
-used to drop `project_context` in 47% of sessions, see CONTEXT.md → *Context
+used to drop `project_context` in 47% of sessions, see GLOSSARY.md → *Context
 delivery*). #1418 retired the second extracted file, `docs/context/glossary-index.md`.
 #1791 rebuilt the always-loaded half from scratch: a from-zero root `AGENTS.md`
 (<=100 lines, jarvis's process rules + exactly two invariants) replaces
@@ -50,7 +50,7 @@ COPILOT_INSTRUCTIONS_PATH = REPO_ROOT / ".github" / "copilot-instructions.md"
 
 # Session-mechanism vocabulary that must not leak into the cross-tool-readable
 # AGENTS.md — these terms are jarvis-instance-internal (MCP tool names, this
-# operator's memory backend, sandcastle infra) and belong in CONTEXT.md,
+# operator's memory backend, sandcastle infra) and belong in GLOSSARY.md,
 # never in the file Codex/Cursor/Copilot/etc. read directly.
 BANNED_TOKEN_PATTERN = re.compile(
     r"mcp__memory|memory_recall|record_decision|session-context|jarvis-oss|"
@@ -84,7 +84,7 @@ class TestAgentsMdIsSoleRulesFile:
             f"{present} exist(s) — Claude Code reads AGENTS.md natively only when no "
             "CLAUDE.md / .claude/CLAUDE.md exists, so this file replaces AGENTS.md for "
             "every Claude Code session instead of adding to it. #1955 deleted the "
-            "`@AGENTS.md` shim; put rules in AGENTS.md, CONTEXT.md, or docs/reference/*.md."
+            "`@AGENTS.md` shim; put rules in AGENTS.md, GLOSSARY.md, or docs/reference/*.md."
         )
 
 

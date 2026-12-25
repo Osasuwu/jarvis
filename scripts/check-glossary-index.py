@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate that the CONTEXT.md glossary index is in sync with section entries.
+"""Validate that the GLOSSARY.md glossary index is in sync with section entries.
 
 Scans the `## Glossary` section:
   - Reads indexed entries under `### Index`
@@ -149,7 +149,7 @@ def check(text: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--file", default="CONTEXT.md")
+    parser.add_argument("--file", default="GLOSSARY.md")
     args = parser.parse_args()
 
     with open(args.file, encoding="utf-8") as f:

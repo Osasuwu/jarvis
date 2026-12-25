@@ -1,6 +1,6 @@
 """Steering docs must not point at `.github/` or `docs/` paths that no longer exist (#2045).
 
-`AGENTS.md`, `CONTEXT.md` and `docs/reference/*.md` name workflows and docs in backticks.
+`AGENTS.md`, `GLOSSARY.md` and `docs/reference/*.md` name workflows and docs in backticks.
 When the file goes, the mention stays, and nothing fails: an agent following the pointer
 wastes a turn, or concludes the mechanism does not exist. `github-repo-setup.md` kept naming
 the deleted `issue-checks.yml`, and `ci-guard-meta-tests.md` kept sending readers to the
@@ -41,7 +41,7 @@ DEAD_PATH_ALLOWLIST: dict[str, str] = {
 def steering_docs(root: Path) -> list[Path]:
     return [
         root / "AGENTS.md",
-        root / "CONTEXT.md",
+        root / "GLOSSARY.md",
         *sorted((root / "docs/reference").glob("*.md")),
     ]
 

@@ -6,7 +6,7 @@
 - [docs/VISION.md](docs/VISION.md): Project frame — what is fixed, decided, experimental or open
 - [AGENTS.md](AGENTS.md): Process rules — development workflow, merge gates, engineering posture, delegation
 - [config/SOUL.md](config/SOUL.md): Agent identity, personality, judgment calibration
-- [CONTEXT.md](CONTEXT.md): Domain glossary, invariants, architectural model
+- [GLOSSARY.md](GLOSSARY.md): Domain glossary, invariants, architectural model
 - [README.md](README.md): Project overview and setup instructions
 - [Decisions](docs/decisions/): Dated decision journal
 - [Research](docs/research/): Dated research reports

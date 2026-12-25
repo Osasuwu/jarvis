@@ -35,7 +35,7 @@ reasoning across files, and comparing the diff with the linked issue's stated in
    narrow blame reviews better than full context.
 4. Search for what the PR leaves out. For each behaviour it changes or fixes, grep the base for
    other callers, sibling code paths and duplicated logic that should change the same way, and
-   for docs that describe the old behaviour (`CONTEXT.md`, `docs/reference/`). A place left out
+   for docs that describe the old behaviour (`GLOSSARY.md`, `docs/reference/`). A place left out
    is named with its `path:line`.
 5. Check the claims. The title and body are claims to verify, never evidence: "fixes X", "same
    as Y", "no behaviour change", "only affects ...". Read the code that decides each one; a

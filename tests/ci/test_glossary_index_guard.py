@@ -1,4 +1,4 @@
-"""Guard for the CONTEXT.md glossary index drift checker (#1266).
+"""Guard for the GLOSSARY.md glossary index drift checker (#1266).
 
 Two jobs, mirroring the `check-memory-deriver-schema.py` +
 `test_memory_review_schema.py` pairing:
@@ -7,7 +7,7 @@ Two jobs, mirroring the `check-memory-deriver-schema.py` +
   mode it claims to detect is pinned: entry missing from the index, index
   entry with no section body, a term defined twice, a term indexed twice,
   and a missing `## Glossary` section.
-- **Live** — run the checker against the real `CONTEXT.md`. This is what
+- **Live** — run the checker against the real `GLOSSARY.md`. This is what
   wires the script into CI: pytest runs on every PR, so an edit that drifts
   the glossary out of sync with its index goes red here rather than rotting
   until someone remembers the script exists.
@@ -27,7 +27,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "check-glossary-index.py"
-CONTEXT_PATH = REPO_ROOT / "CONTEXT.md"
+GLOSSARY_PATH = REPO_ROOT / "GLOSSARY.md"
 
 
 def _load_checker():
@@ -105,12 +105,12 @@ class TestCheckLogic:
         assert checker._duplicates(["a", "b", "c"]) == []
 
 
-class TestLiveContextFile:
-    def test_real_context_glossary_is_in_sync(self, checker):
-        """CONTEXT.md itself must pass — this is the script's CI wiring."""
-        assert CONTEXT_PATH.exists(), f"CONTEXT.md missing at {CONTEXT_PATH}"
-        rc = checker.check(CONTEXT_PATH.read_text(encoding="utf-8"))
+class TestLiveGlossaryFile:
+    def test_real_glossary_is_in_sync(self, checker):
+        """GLOSSARY.md itself must pass — this is the script's CI wiring."""
+        assert GLOSSARY_PATH.exists(), f"GLOSSARY.md missing at {GLOSSARY_PATH}"
+        rc = checker.check(GLOSSARY_PATH.read_text(encoding="utf-8"))
         assert rc == 0, (
-            "CONTEXT.md glossary index has drifted out of sync with its section "
+            "GLOSSARY.md glossary index has drifted out of sync with its section "
             f"entries — run `python {SCRIPT_PATH.relative_to(REPO_ROOT)}` for the diff"
         )

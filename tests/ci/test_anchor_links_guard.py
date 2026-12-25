@@ -456,7 +456,7 @@ def test_is_excluded_does_not_match_siblings():
 
     assert not is_excluded("docs/design/jarvis-v2-redesign.md")
     assert not is_excluded("docs/research-notes.md")  # not the directory
-    assert not is_excluded("CONTEXT.md")
+    assert not is_excluded("GLOSSARY.md")
 
 
 def test_corpus_excludes_research_dir():
