@@ -32,7 +32,7 @@ dependencies = []
 # plan_review_config/critic_verdict/plan_assumptions/implement_plan_gate).
 agents = [
   # config-file parsing for agents/plan_review_config.py.
-  "pyyaml>=6.0.3,<7",
+  "pyyaml>=6.0.4,<7",
 ]
 # All runtime components
 full = [
@@ -41,7 +41,7 @@ full = [
 # Development
 dev = [
   "pytest>=9.2.0,<10",
-  "ruff>=0.17.4,<1",
+  "ruff>=0.17.6,<1",
 ]
 
 [project.urls]
