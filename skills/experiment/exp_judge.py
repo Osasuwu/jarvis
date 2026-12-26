@@ -11,8 +11,9 @@ record and the schema checks are `exp.py`, `exp_record.py` and `exp_check.py`.
 A question key's earlier runs are listed by `exp.py lookup KEY` (D9), which reads the index
 through `exp_record.prior_runs`, the reader the rerun check below uses too. Lookup shows aborted
 runs apart; the rerun check still counts them, so a run after an aborted one needs a reason.
-`key` checks a key against the per-repo registry, `experiments/keys.json`; a key not in it
-gets the nearest existing keys listed, and is added only with `--add` (D9). `threshold` computes a
+`key` checks a key against the per-repo registry, `keys.json` beside the index folder
+(`experiments/keys.json` by default), so a repo that keeps its index out of git keeps its keys out too, and `--add` refuses
+a registry git would see there; a key not in it gets the nearest existing keys listed, and is added only with `--add` (D9). `threshold` computes a
 sample threshold by a rule of the skill's table. `judge` writes the judgement into a
 finished run's record, under the key `judgement` (D7):
 
@@ -44,11 +45,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import exp_record as rec  # noqa: E402
+import exp_store  # noqa: E402
 
 # Exit codes: 0 done; 1 `key` found no registered key and --add was not given; 2 a usage or input
 # error; 4 (PRESS) `judge` wrote the judgement and the fresh-context press is owed.
 
-REGISTRY_FILE = "experiments/keys.json"
+REGISTRY_NAME = "keys.json"  # beside the index folder: it is private where the index is
 NEAREST = 5  # how many existing keys a new key is shown against
 
 # The cheap limit (D14): ≤ 1 h compute, ≤ $5 tokens, no robot, no action in external accounts.
@@ -87,14 +89,18 @@ BOILERPLATE = {
 # --- the key registry (D9) -----------------------------------------------------------------------
 
 
-def load_registry(root: Path) -> dict:
-    path = root / REGISTRY_FILE
+def registry_path(settings: rec.Settings) -> Path:
+    """Beside the index folder, so an index kept outside the checkout takes the registry with it."""
+    return settings.index_dir.parent / REGISTRY_NAME
+
+
+def load_registry(path: Path, name: str) -> dict:
     if not path.is_file():
         return {"schema_version": 1, "keys": {}}
     try:
         data = rec.read_json(path)
     except json.JSONDecodeError as exc:
-        raise rec.ExpError(f"{REGISTRY_FILE}: {exc}") from exc
+        raise rec.ExpError(f"{name}: {exc}") from exc
     data.setdefault("keys", {})
     return data
 
@@ -128,7 +134,9 @@ def nearest_keys(key: str, registry: dict, settings: rec.Settings) -> list[str]:
 def cmd_key(args: argparse.Namespace) -> int:
     root = rec.repo_root(Path.cwd())
     settings = rec.load_settings(root)
-    registry = load_registry(root)
+    path = registry_path(settings)
+    name = rec.rel(path, root)
+    registry = load_registry(path, name)
     known = registry["keys"].get(args.key)
     if known:
         print(f"exp_judge key: {args.key} is registered: {known.get('question', '')}")
@@ -144,8 +152,9 @@ def cmd_key(args: argparse.Namespace) -> int:
         raise rec.ExpError("--add needs --question: the question the key stands for")
     registry["keys"][args.key] = {"question": args.question.strip(), "added": rec.now()[:10]}
     registry["keys"] = dict(sorted(registry["keys"].items()))
-    rec.write_json(root / REGISTRY_FILE, registry)
-    print(f"exp_judge key: added {args.key} to {REGISTRY_FILE}")
+    exp_store.require_ignored(settings, path)
+    rec.write_json(path, registry)
+    print(f"exp_judge key: added {args.key} to {name}")
     return 0
 
 

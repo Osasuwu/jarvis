@@ -1,6 +1,6 @@
 ---
 name: improve-codebase-architecture
-description: Find deepening opportunities in a codebase using the glossary's domain language (`GLOSSARY.md`, else legacy `CONTEXT.md`) + docs/adr/ decisions. Use for: improve architecture, find refactoring opportunities, consolidate tightly-coupled modules, make code more testable/AI-navigable.
+description: "Find deepening opportunities in a codebase using the glossary's domain language (`GLOSSARY.md`) + docs/adr/ decisions. Use for: improve architecture, find refactoring opportunities, consolidate tightly-coupled modules, make code more testable/AI-navigable."
 effort: xhigh
 ---
 
@@ -33,7 +33,7 @@ This skill is _informed_ by the project's domain model. The domain language give
 
 ### 1. Explore
 
-Read the project's domain glossary (`GLOSSARY.md`, else legacy `CONTEXT.md`) and any ADRs in the area you're touching first.
+Read the project's domain glossary (`GLOSSARY.md`) and any ADRs in the area you're touching first.
 
 Then use the Agent tool with `subagent_type=Explore` to walk the codebase. Don't follow rigid heuristics — explore organically and note where you experience friction:
 
@@ -67,7 +67,7 @@ Present a numbered list of the deepening opportunities that survived step 2. For
 - **Benefits** — explained in terms of locality and leverage, and also in how tests would improve
 - **Overlap** — the verdict from step 2 and the issue or PR numbers behind it, or `none found`
 
-**Use the glossary's vocabulary (`GLOSSARY.md`, else legacy `CONTEXT.md`) for the domain, and [LANGUAGE.md](LANGUAGE.md) vocabulary for the architecture.** If the glossary defines "Order," talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
+**Use the glossary's vocabulary (`GLOSSARY.md`) for the domain, and [LANGUAGE.md](LANGUAGE.md) vocabulary for the architecture.** If the glossary defines "Order," talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
 
 **ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly (e.g. _"contradicts ADR-0007 — but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
 
@@ -87,7 +87,7 @@ Once the user picks a candidate from the numbered list, drop into a grilling con
 
 Side effects happen inline as decisions crystallize:
 
-- **Naming a deepened module after a concept not in the glossary?** Add the term to the glossary (the file that exists, else `GLOSSARY.md`) — same discipline as `/grill` (see [GLOSSARY-FORMAT.md](../grill/GLOSSARY-FORMAT.md)). Create the file lazily if it doesn't exist.
-- **Sharpening a fuzzy term during the conversation?** Update the glossary (the file that exists, else `GLOSSARY.md`) right there.
-- **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing — skip ephemeral reasons ("not worth it right now") and self-evident ones. See [ADR-FORMAT.md](../grill/ADR-FORMAT.md).
+- **Naming a deepened module after a concept not in the glossary?** Add the term to the glossary (`GLOSSARY.md`) (format: [GLOSSARY-FORMAT.md](GLOSSARY-FORMAT.md)). Create the file lazily if it doesn't exist.
+- **Sharpening a fuzzy term during the conversation?** Update the glossary (`GLOSSARY.md`) right there.
+- **User rejects the candidate with a load-bearing reason?** Offer an ADR, framed as: _"Want me to record this as an ADR so future architecture reviews don't re-suggest it?"_ Only offer when the reason would actually be needed by a future explorer to avoid re-suggesting the same thing — skip ephemeral reasons ("not worth it right now") and self-evident ones. See [ADR-FORMAT.md](ADR-FORMAT.md).
 - **Want to explore alternative interfaces for the deepened module?** See [INTERFACE-DESIGN.md](INTERFACE-DESIGN.md).

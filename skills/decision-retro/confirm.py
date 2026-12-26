@@ -12,7 +12,9 @@ Usage:
       Files in DIR with `status: proposed`, LOGIN in `participants` and LOGIN's cell empty, oldest
       first (date, then slug), at most N (default 25). One row each, tab-separated: date, slug,
       first line of `## Ответ`; then `-- <shown> of <total> awaiting LOGIN`. A file LOGIN is a
-      participant of but whose cell cannot be found is named on stderr as `skip <file>: <reason>`.
+      participant of but whose cell cannot be found is named on stderr as `skip <file>: <reason>`; so
+      is a proposed file with no participants, and one whose status is missing or a misspelt
+      `proposed`. Exit 1 when DIR does not exist. Logins compare in any case, as on GitHub.
   python confirm.py confirm --login LOGIN --cell TEXT FILE...
       Writes TEXT into LOGIN's cell of each FILE and sets `status: confirmed` where every
       participant's cell is then filled. Prints `<file>\\t<status>` per file. Every file is checked
@@ -28,6 +30,7 @@ Line endings and a BOM are kept as they are.
 from __future__ import annotations
 
 import argparse
+import difflib
 import re
 import sys
 from pathlib import Path
@@ -141,10 +144,14 @@ class Decision:
                 return text
         return ""
 
+    def has_participant(self, login: str) -> bool:
+        return login.casefold() in (p.casefold() for p in self.participants)
+
     def _column(self, header: list[str], login: str) -> int:
-        if login not in header:
+        names = [name.casefold() for name in header]
+        if login.casefold() not in names:
             raise Refused(f"no {login} column")
-        return header.index(login)
+        return names.index(login.casefold())
 
     def cell(self, login: str) -> str:
         header, row = _table(self.lines)
@@ -210,6 +217,16 @@ def _decision_files(directory: Path) -> list[Path]:
     ]
 
 
+def _status_problem(status: str) -> str | None:
+    """Why a status that is not `proposed` may be one all the same; None for any other word, since
+    the repo's README names its own statuses."""
+    if not status:
+        return "no status"
+    if difflib.get_close_matches(status.casefold(), ["proposed"], cutoff=0.85):
+        return f"unknown status '{status}', is it 'proposed'?"
+    return None
+
+
 def awaiting(directory: Path, login: str) -> tuple[list[Decision], list[str]]:
     """Proposed decisions whose `login` cell is empty, oldest first, and skip notes."""
     found, skipped = [], []
@@ -219,7 +236,15 @@ def awaiting(directory: Path, login: str) -> tuple[list[Decision], list[str]]:
         except Refused as error:
             skipped.append(f"skip {path}: {error}")
             continue
-        if decision.status != "proposed" or login not in decision.participants:
+        if decision.status != "proposed":
+            problem = _status_problem(decision.status)
+            if problem:
+                skipped.append(f"skip {path}: {problem}")
+            continue
+        if not decision.participants:
+            skipped.append(f"skip {path}: no participants")
+            continue
+        if not decision.has_participant(login):
             continue
         try:
             if decision.cell(login):
@@ -233,6 +258,9 @@ def awaiting(directory: Path, login: str) -> tuple[list[Decision], list[str]]:
 
 
 def cmd_list(args: argparse.Namespace) -> int:
+    if not Path(args.dir).is_dir():
+        print(f"no such directory: {args.dir}", file=sys.stderr)
+        return 1
     found, skipped = awaiting(Path(args.dir), args.login)
     for note in skipped:
         print(note, file=sys.stderr)
@@ -260,7 +288,7 @@ def _load_proposed(paths: list[str], login: str) -> list[Decision]:
             d = Decision(Path(name))
             if d.status != "proposed":
                 raise Refused(f"status is {d.status or 'missing'}, not proposed")
-            if login not in d.participants:
+            if not d.has_participant(login):
                 raise Refused(f"{login} is not in participants")
             decisions.append(d)
         except Refused as error:

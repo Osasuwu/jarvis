@@ -32,9 +32,12 @@ own `agents/`, which may be absent or something else.
   when it names one, is **context**: it explains history and prior choices. Where it reads as
   contradicting the contract, the contract wins and the plan keeps the step the contract asks
   for.
-- The recall `lessons-<N>.md` and the readers list `readers-<N>.md`, when the caller passes
+- The recalls `lessons-<N>.md` and `recall-<N>.md` (decisions and notes found by meaning) and the
+  readers list `readers-<N>.md`, when the caller passes
   them (`/implement` step 2, *Lessons and readers*), are **context** like the journal: a
-  lesson that bears on a step shapes that step, and a plan never breaks a reader the list
+  lesson or a record that bears on a step shapes that step, a step that goes against a record names it
+  with the reason (a memory note by its subject, never quoted: the plan and the verdicts are
+  published on the issue), and a plan never breaks a reader the list
   marks `updated in this PR`. A step that moves, renames or deletes something the readers list
   does not hold names that thing, so the caller can add its readers before the edit.
 

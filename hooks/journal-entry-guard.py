@@ -28,6 +28,9 @@ Checked writes:
 - an Edit or Write of a file named `decisions*`. Only lines the call adds are checked: a line
   already in any `decisions*` file in the same directory is not added, so rewriting a journal,
   or moving its older entries into the archive, passes whatever counter form they carry.
+A write that passes is given the recorded decisions nearest to its first entry (`journal_news.near_notice`),
+as context beside the tool result: a decision that repeats or overturns an older one is seen while it
+is still cheap to say so. That half never blocks; when the search fails, the context says it did.
 Exit 2 blocks the call; stderr is shown to the agent. An event the guard cannot read, or a bug in
 it, blocks too: an unhandled exit 1 would let the write through unchecked (Osasuwu/jarvis#2145).
 """
@@ -42,7 +45,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
     import shell_read  # noqa: E402
-except Exception:  # read in missing_counter, inside main's try: the call blocks
+except Exception:  # read in written_lines, inside main's try: the call blocks
     shell_read = None
 
 # pre_lock.py in skills/decision-retro keeps the same marker list: what this hook guards is
@@ -195,31 +198,68 @@ def _added(old: str, new: str, path: Path) -> list[str]:
     return [line for line in new.splitlines() if line.strip() not in before]
 
 
-def missing_counter(tool: str, tool_input: dict) -> list[tuple[str, int]]:
+def written_lines(tool: str, tool_input: dict) -> list[str]:
+    """The lines this call adds to a decision journal; [] when it writes none."""
     if tool in ("Bash", "PowerShell") or shell_read.TERMINAL.fullmatch(tool):
         command = str(tool_input.get("command", ""))
         texts = [command, *shell_read.loose(command)]
         if not any("decisions" in t and any(m in t.lower() for m in WRITE_MARKERS) for t in texts):
             return []
-        return _bad(command.splitlines())
+        return command.splitlines()
     path = Path(str(tool_input.get("file_path", "")))
     if not path.name.startswith("decisions"):
         return []
     if tool == "Edit":
-        return _bad(
-            _added(
-                str(tool_input.get("old_string", "")), str(tool_input.get("new_string", "")), path
-            )
+        return _added(
+            str(tool_input.get("old_string", "")), str(tool_input.get("new_string", "")), path
         )
     if tool == "Write":
-        return _bad(_added("", str(tool_input.get("content", "")), path))
+        return _added("", str(tool_input.get("content", "")), path)
     return []
+
+
+def repo_decision(tool: str, tool_input: dict) -> list[str]:
+    """The decision a Write or Edit puts into a repo's own `docs/decisions/`, as a journal line, so the
+    search below reads it like one. Nothing is checked in such a file: its README sets its format."""
+    path = Path(str(tool_input.get("file_path", "")))
+    if tool not in ("Write", "Edit") or path.parts[-3:-1] != ("docs", "decisions"):
+        return []
+    import journal_news
+
+    text = str(tool_input.get("content" if tool == "Write" else "new_string", ""))
+    if journal_news.SHARD.match(path.name):
+        heads = [m for m in map(journal_news.SHARD_HEADING.match, text.splitlines()) if m]
+        return [f"- {m.group(1)} — {m.group(2)}" for m in heads[-1:]]
+    named, answer = journal_news.DECISION_FILE.match(path.name), journal_news.ANSWER.search(text)
+    return [f"- {named.group(1)} — {answer.group(1).strip()}"] if named and answer else []
+
+
+def nearest_decisions(
+    lines: list[str], cwd: str = ".", tool: str = "", tool_input: dict | None = None
+) -> str:
+    """What to show beside a write that passed; '' when it writes no decision."""
+    entries = [
+        m.group(0)
+        for m in map(ENTRY.search, lines)
+        if m and "· why:" in m.group(0) and "confidence" in m.group(0)
+    ]
+    try:
+        entries = entries or repo_decision(tool, tool_input or {})
+        if not entries:
+            return ""
+        import journal_news
+
+        return journal_news.near_notice(entries[0], Path(cwd))
+    except Exception as exc:  # advice, so it never blocks; its silence would read as "none is near"
+        return f"The recorded decisions nearest to this entry could not be searched ({type(exc).__name__}: {exc})."
 
 
 def main() -> int:
     try:
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-        bad = missing_counter(str(payload.get("tool_name", "")), payload.get("tool_input") or {})
+        tool, tool_input = str(payload.get("tool_name", "")), payload.get("tool_input") or {}
+        lines = written_lines(tool, tool_input)
+        bad = _bad(lines)
     except Exception as exc:  # an unhandled exit 1 lets the write through unchecked; block instead
         note = f"BLOCKED (journal-entry-guard): guard error, call blocked: {type(exc).__name__}: {exc}\n"
         sys.stderr.buffer.write(note.encode("utf-8", "replace"))
@@ -240,6 +280,10 @@ def main() -> int:
         # Bytes, not text: a cp1252 stderr would raise on the middot and exit 1, which does not block.
         sys.stderr.buffer.write(message.encode("utf-8"))
         return 2
+    cwd = str(payload.get("cwd") or ".")
+    if near := nearest_decisions(lines, cwd, tool, tool_input):
+        context = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": near}}
+        sys.stdout.write(json.dumps(context) + "\n")  # ASCII, so any stdout encoding takes it
     return 0
 
 

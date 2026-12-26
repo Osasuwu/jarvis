@@ -182,7 +182,7 @@ def _rest_pages(path: str, get: Callable[[str], str]) -> list[dict]:
     while True:
         sep = "&" if "?" in path else "?"
         try:
-            items = json.loads(get(f"{path}{sep}per_page=100&page={page}") or "[]")
+            items = json.loads(get(f"{path}{sep}per_page=100&page={page}"))
         except json.JSONDecodeError as exc:
             raise FetchError(f"gh returned non-JSON output for {path}") from exc
         if not isinstance(items, list):

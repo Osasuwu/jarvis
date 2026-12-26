@@ -12,7 +12,8 @@ spelling (`git a""dd -A`), at any depth (`$(git add -A)`), and in the body of a 
 shell.
 
 A command that cannot be parsed (an unclosed quote) is matched as text, as the grep did. Hook input
-that cannot be read passes: nothing can be staged by a command that is not there.
+that cannot be read passes: nothing can be staged by a command that is not there. A `shell_read.py`
+that cannot be loaded blocks, since no command could be read then.
 
 Exit 2 blocks the tool call and shows stderr to Claude.
 """
@@ -25,7 +26,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import shell_read  # noqa: E402
+try:
+    import shell_read  # noqa: E402
+except Exception as exc:  # an unhandled exit 1 lets the call through
+    print(
+        f"BLOCKED (git-add-guard): shell_read.py cannot be loaded ({type(exc).__name__}: {exc}), so the command "
+        "cannot be read. Repair the plugin's hooks folder.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
 BLOCKED = (
     "BLOCKED: git add -A / --all / . stages untracked scratch files with the change. "

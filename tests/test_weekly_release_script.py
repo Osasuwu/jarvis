@@ -71,7 +71,7 @@ def trust_ramp_state(prior_releases):
     return "auto" if len(prior_releases) >= 2 else "draft"
 
 def assemble_release_body(notes_body, remaining_section, full_changelog_url, footer="", retraction_section="",
-                          disclosure_section="", goal_section="", experiments_section=""):
+                          disclosure_section="", experiments_section=""):
     _log("assemble_release_body", notes_body, remaining_section, full_changelog_url, footer,
          retraction_section, disclosure_section, experiments_section)
     return "BODY:" + notes_body
@@ -203,6 +203,40 @@ def test_decide_reports_each_repo_from_the_engine_and_bumps_from_the_last_publis
         },
     ]
     assert ["classify_bump", [[{"number": 5}, {"number": 6}]]] in calls(cwd)
+
+
+def test_a_repo_not_gathered_whole_gets_no_decision_while_the_others_do(tmp_path):
+    # Read as a decision, a failed read is "no release this week" or a second draft beside a pending one.
+    cwd = make_checkout(tmp_path)
+    error = "gh_merged_prs: HTTP 502: Bad Gateway"
+    data = {
+        "repos": [
+            {"repo": "o/r", "window_entries": [], "prior_releases": [], "errors": [error]},
+            {"repo": "o/other", "window_entries": [], "prior_releases": [], "errors": []},
+        ],
+        "errors": [f"o/r: {error}"],
+    }
+    (cwd / "gather.json").write_text(json.dumps(data), encoding="utf-8")
+    (cwd / "notes.md").write_text("- fixed #10\n", encoding="utf-8")
+
+    decided = run(cwd, "decide", "--gather", "gather.json")
+    assert decided.returncode == 2
+    assert [json.loads(line)["repo"] for line in decided.stdout.splitlines()] == ["o/other"]
+    assert decided.stderr.splitlines() == [f"release.py: not gathered: o/r: {error}"]
+
+    for args in (["lint"], ["assemble", "--out", "body.md"]):
+        refused = run(cwd, *args, "--gather", "gather.json", "--repo", "o/r", "--notes", "notes.md")
+        assert refused.returncode == 2
+        assert refused.stderr.strip() == f"release.py: o/r was not gathered whole: {error}"
+
+
+def test_decide_on_a_gather_without_a_repo_list_is_not_a_quiet_week(tmp_path):
+    cwd = make_checkout(tmp_path)
+    data = {"repos": [], "errors": ["repos.conf is empty, unreadable, or not found"]}
+    (cwd / "gather.json").write_text(json.dumps(data), encoding="utf-8")
+    result = run(cwd, "decide", "--gather", "gather.json")
+    assert (result.returncode, result.stdout) == (2, "")
+    assert "repos.conf is empty, unreadable, or not found" in result.stderr
 
 
 def test_lint_checks_notes_against_window_and_remaining_against_the_union(tmp_path):

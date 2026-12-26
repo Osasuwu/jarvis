@@ -362,6 +362,16 @@ def test_block_stops_when_danger_re_is_unset(tmp_path: Path) -> None:
     assert "breakers:" not in proc.stdout
 
 
+def test_block_stops_when_danger_re_is_not_a_regex(tmp_path: Path) -> None:
+    # grep's exit 2 read as "no match" would print the LOW skip for a diff on a danger path.
+    proc, _, _ = _run_gate(
+        tmp_path, base=RULES_BASE, head=DANGER_CHANGE, risk="LOW", danger_re="^service/(payments/"
+    )
+    assert proc.returncode == 1
+    assert "grep cannot read DANGER_RE: ^service/(payments/" in proc.stderr
+    assert "breakers:" not in proc.stdout
+
+
 def _listed_repos() -> set[str]:
     """Owners and names in this checkout's config/repos.conf, where it has one, jarvis's own aside."""
     conf = REPO_ROOT / "config" / "repos.conf"

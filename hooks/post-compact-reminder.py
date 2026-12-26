@@ -20,8 +20,15 @@ error exits 0 with no output.
 """
 
 import json
+import os
 import sys
+from pathlib import Path
 
+SEARCH = Path(__file__).resolve().parent.parent / "skills" / "transcript-search" / "search.py"
+OWN_WORDS = (
+    "- The task's own words: the summary retells them. `python -X utf8 "
+    '"{search}" show {session} --role user --first 1` prints them.'
+)
 REMINDER = "\n".join(
     [
         "Post-compaction: premises carried by the summary (paths, literals, symbols, issue/PR "
@@ -47,10 +54,19 @@ def main() -> None:
     payload = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
     if not isinstance(payload, dict) or payload.get("source") != "compact":
         return
+    lines = REMINDER.split("\n")
+    # A cloud session keeps no transcript here, and the public copy of the plugin has no such skill.
+    if os.environ.get("CLAUDE_CODE_REMOTE") != "true" and SEARCH.is_file():
+        lines.insert(
+            -1,
+            OWN_WORDS.format(
+                search=SEARCH.as_posix(), session=payload.get("session_id") or "<session id>"
+            ),
+        )
     out = {
         "hookSpecificOutput": {
             "hookEventName": "SessionStart",
-            "additionalContext": REMINDER,
+            "additionalContext": "\n".join(lines),
         }
     }
     sys.stdout.write(json.dumps(out))

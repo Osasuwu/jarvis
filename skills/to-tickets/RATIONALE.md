@@ -8,7 +8,7 @@ Retired on 2026-09-17. Historically a queue label (the `DEFAULT_ASSIGNEE` of the
 
 ## Why Q1 links jarvis by URL
 
-The script and the legacy config are the jarvis repo's own files. This skill runs from a plugin that does not promise to carry them (#1798), in a repo that has neither, so a relative link is no address: these are permanent GitHub URLs instead.
+The script is the jarvis repo's own file. This skill runs from a plugin that does not promise to carry it (#1798), in a repo that has none, so a relative link is no address: it is a permanent GitHub URL instead.
 
 ## Why Q4 keeps its own treatment
 
@@ -20,4 +20,4 @@ Q4 is categorically an owner-confirmation gate (a human must confirm the side ef
 
 ## The single source of AFK-truth
 
-**The AFK-fit verdict is the single source of AFK-truth — for manual *and* automated emission.** Any **automated task emitter** the project runs must honor the same verdict rather than trust a label blindly. In jarvis the reactive-core orchestrator's `emit_task` route and its `task_queue` that used to be that emitter are retired (#1793, #1802); `/orchestrate` reads the class label directly. The semantics are unchanged: AFK-safe ⇒ unattended pickup (an `/orchestrate` worker session), AFK-unsafe ⇒ `assignee=owner` (routed for owner attention, never auto-spawned). Who emits with what priority lives in the project's rules file and glossary (`GLOSSARY.md`, else legacy `CONTEXT.md`) — not here, so this checklist stays project-agnostic.
+**The AFK-fit verdict is the single source of AFK-truth — for manual *and* automated emission.** Any **automated task emitter** the project runs must honor the same verdict rather than trust a label blindly. In jarvis the reactive-core orchestrator's `emit_task` route and its `task_queue` that used to be that emitter are retired (#1793, #1802); `/orchestrate` reads the class label directly. The semantics are unchanged: AFK-safe ⇒ unattended pickup (an `/orchestrate` worker session), AFK-unsafe ⇒ `assignee=owner` (routed for owner attention, never auto-spawned). Who emits with what priority lives in the project's rules file and glossary (`GLOSSARY.md`) — not here, so this checklist stays project-agnostic.

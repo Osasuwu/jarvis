@@ -44,8 +44,8 @@ Group the claims by source and open each source once.
 
 **Read the page's own text.** A tool that answers a question about a page through a model
 does not give you the page; it gives you a second paraphrase, and two models agreeing is not a
-quote being there. Use a fetch that returns the text — `curl -sL "<url>"` and search in it, a
-full-text fetch, the HN or GitHub API. `TOOLING.md`, next to this file, records what the
+quote being there. Read the text itself: `python "<directory of this file>/page_text.py" "<url>"
+--find "<quote>"` (web pages, PDFs, Word files, GitHub files and threads), or the HN API. `TOOLING.md`, next to this file, records what the
 built-in tools really return and where they fail. If you cannot get the page's own text, the verdict is
 UNCHECKABLE — not SUPPORTED on the strength of a summary.
 
@@ -227,8 +227,12 @@ outcome; an `answered` that a later finding overturns is the expensive one.
      read it.
    - `changed` → nothing to do: the quote was in the file on the audit date and the file has
      moved on since.
-   - `unfetchable` and `no source` → nothing to do. They mean the script could not check,
-     not that the quote is wrong.
+   - `unfetchable` with `HTTP 404` or `HTTP 410` on a claim you kept → the URL may be invented
+     or mistyped: open the source yourself, and with no page there the claim is UNSUPPORTED.
+   - Any other `unfetchable`, and `no source` → nothing to do. They mean the script could not
+     check, not that the quote is wrong.
+   - `0 of <n> claims labelled quoted` while the report has quotes → the labels are not written
+     `[quoted]`; fix them and run the check again.
 
    Copy the last line it prints under the table, after `Label verdict:`, as one line starting
    `Quote check:`. If it did not run, write `Quote check: not run — <why>`.

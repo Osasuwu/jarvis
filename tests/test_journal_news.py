@@ -7,10 +7,13 @@ standing in for a device that records decisions after the cloud session has star
 
 from __future__ import annotations
 
+import importlib.util
+import io
 import os
 import shutil
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -81,7 +84,9 @@ class World:
         git(self.pc, "commit", "-qam", "memory: sync")
         git(self.pc, "push", "-q", "origin", f"HEAD:{self.branch}")
 
-    def run(self, *args: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess:
+    def run(
+        self, *args: str, cwd: Path | None = None, script: Path = SCRIPT, **env: str
+    ) -> subprocess.CompletedProcess:
         base = {
             k: v
             for k, v in os.environ.items()
@@ -102,7 +107,7 @@ class World:
             }
         )
         return subprocess.run(
-            [sys.executable, str(SCRIPT), *args],
+            [sys.executable, str(script), *args],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -290,11 +295,16 @@ def test_a_store_whose_config_repo_is_not_the_named_one_binds_no_other_project(t
         USERPROFILE=str(home),
     )
     assert (
-        r.returncode == 0
+        r.returncode == 1
         and "the cache is only a hint" in r.stdout
         and "new dependencies" not in r.stdout
     )
-    assert "decisions that bind every project are not shown" in r.stderr
+    # The notice itself says it: a hook that shows the notice has no stderr anyone reads.
+    assert r.stdout.startswith(
+        "Decisions could not be read, so some may be missing here: the decisions that bind every "
+        f"project ({home / '.claude' / 'operator.json'}: needs a JSON object with a config_repo)."
+    )
+    assert "could not read: the decisions that bind every project" in r.stderr
 
 
 def test_a_device_reads_its_store_with_the_lines_it_has_not_pushed(tmp_path):
@@ -363,3 +373,240 @@ def test_with_no_journal_in_reach_it_says_so(tmp_path):
     w = World(tmp_path, {JOURNAL: "- old\n"})
     r = w.run("--repo-dir", str(w.service), CLAUDE_CODE_REMOTE="")  # a device with no store
     assert r.returncode == 3 and "no journal" in r.stderr
+
+
+def load(name: str):
+    spec = importlib.util.spec_from_file_location(
+        name.replace("-", "_").removesuffix(".py") + "_under_test", REPO_ROOT / "hooks" / name
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_repo_journal_git_is_too_slow_for_is_named_not_replaced_by_the_shared_one(
+    tmp_path, monkeypatch, capsys
+):
+    w = World(
+        tmp_path,
+        {JOURNAL: "", SERVICE: entry(1, "from the journal the repo no longer writes") + "\n"},
+    )
+    put(
+        w.service,
+        {
+            "docs/decisions/2026-12-02-x.md": "---\nstatus: confirmed\n---\n## Ответ\n\nthe new one\n"
+        },
+    )
+    git(w.service, "push", "-q", "origin", "HEAD:master")
+    (tmp_path / "home" / ".claude").mkdir(parents=True)
+    (tmp_path / "home" / ".claude" / "operator.json").write_text(
+        '{"config_repo": "Octo-Org/my-config"}', encoding="utf-8"
+    )
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    monkeypatch.setenv("JARVIS_MEMORY_STORE", str(w.pc))
+    news = load("journal_news.py")
+    real = subprocess.run
+
+    def slow_archive(cmd, **kwargs):
+        if "archive" in cmd:
+            raise subprocess.TimeoutExpired(cmd, 3)
+        return real(cmd, **kwargs)
+
+    monkeypatch.setattr(news.subprocess, "run", slow_archive)
+    assert news.notice(w.service) == (
+        f"Decisions could not be read, so some may be missing here: docs/decisions of {w.service.as_posix()} "
+        "(git archive: TimeoutExpired)."
+    )
+    seen = tmp_path / "seen"
+    seen.write_text("kept\n", encoding="utf-8")
+    monkeypatch.setattr(
+        sys, "stdout", io.TextIOWrapper(io.BytesIO())
+    )  # main reconfigures it; capsys's has no such method
+    monkeypatch.setattr(sys, "stderr", io.TextIOWrapper(io.BytesIO()))
+    assert news.main(["--repo-dir", str(w.service), "--seen", str(seen)]) == 1
+    out, err = (
+        (s.flush(), s.buffer.getvalue().decode("utf-8"))[1] for s in (sys.stdout, sys.stderr)
+    )
+    assert out == "" and err.startswith("could not read: docs/decisions of ")
+    assert seen.read_text(encoding="utf-8") == "kept\n"
+
+
+# The public copy of these tests (publish/) has only the hooks that are published.
+SHOWS = [
+    n
+    for n in ("memory-sync.py", "cloud-session.py", "repo-context.py")
+    if (REPO_ROOT / "hooks" / n).is_file()
+]
+
+
+@pytest.mark.parametrize("name", SHOWS)
+def test_every_hook_that_shows_the_decisions_says_when_it_could_not(name, tmp_path, monkeypatch):
+    def broken(path):
+        raise ValueError("bad journal")
+
+    monkeypatch.setitem(sys.modules, "journal_news", types.SimpleNamespace(notice=broken))
+    hook = load(name)
+    text = hook.newest_decisions(tmp_path) if name == "repo-context.py" else hook.newest_decisions()
+    assert text == (
+        "The newest decisions could not be read (ValueError: bad journal); to see them, run "
+        f"`python {SCRIPT.as_posix()} --repo-dir <repo>`."
+    )
+
+
+def test_a_cloud_session_with_no_checkout_shows_the_shipped_journal_and_never_claims_it_is_current(
+    tmp_path,
+):
+    w = World(tmp_path, {JOURNAL: entry(1, "unused") + "\n"})
+    released = tmp_path / "released"
+    for part in ("hooks", "scripts"):
+        shutil.copytree(
+            REPO_ROOT / part, released / part, ignore=shutil.ignore_patterns("__pycache__")
+        )
+    for rel, text in (
+        (JOURNAL, entry(1, "no new dependencies", " · scope: all")),
+        (SERVICE, entry(2, "a hint")),
+    ):
+        journal = released / rel
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        journal.write_text(text + "\n", encoding="utf-8")
+        (journal.parent / "MEMORY.md").write_text("- index\n", encoding="utf-8")
+    shutil.rmtree(w.config)
+    shutil.rmtree(w.pc)  # it sits beside `work`, where a checkout is looked for
+    args = ("--repo-dir", str(w.service), "--seen", str(tmp_path / "seen"))
+    script = released / "hooks" / "journal_news.py"
+    first, second = w.run(*args, script=script), w.run(*args, script=script)
+    assert "no new dependencies" in first.stdout and "a hint" in first.stdout
+    assert "read-only copy shipped" in first.stdout and "git -C" not in first.stdout
+    assert [first.returncode, second.returncode] == [
+        1,
+        1,
+    ] and "Later decisions may be missing" in second.stderr
+    assert second.stdout == ""  # not "no decisions recorded since the last look"
+    where = w.run("where", script=released / "hooks" / "memory_inbox.py")
+    assert (
+        where.returncode == 3
+        and f"to read only: {(released / 'memory').as_posix()} (a read-only copy" in where.stdout
+    )
+    device = w.run(*args, script=script, CLAUDE_CODE_REMOTE="")
+    assert device.returncode == 3 and "a hint" not in device.stdout
+
+
+def test_the_checkouts_own_script_does_not_call_its_memory_a_copy(tmp_path):
+    w = World(
+        tmp_path,
+        {
+            JOURNAL: entry(1, "no new dependencies", " · scope: all") + "\n",
+            "memory/octo-org/my-config/MEMORY.md": "- index\n",
+        },
+    )
+    for part in ("hooks", "scripts"):
+        shutil.copytree(
+            REPO_ROOT / part, w.config / part, ignore=shutil.ignore_patterns("__pycache__")
+        )
+    r = w.run("--repo-dir", str(w.service), script=w.config / "hooks" / "journal_news.py")
+    assert (
+        r.returncode == 0 and "no new dependencies" in r.stdout and "copy shipped" not in r.stdout
+    )
+
+
+# ---- --about: was this decided before? ------------------------------------------------------
+
+WHITELIST = entry(2, "settings carry the whitelist as one soft rule")
+REVERSAL = entry(
+    4,
+    "the forbidden list moves to a hard rule",
+    ' · revisits 2026-12-02 "settings carry the whitelist": reversed',
+)
+
+
+def about(world, topic: str, repo_dir: Path):
+    return world.run("--about", topic, cwd=repo_dir)
+
+
+def test_about_finds_a_reversed_decision_of_another_project_and_marks_it(tmp_path):
+    """A search shows a decision that a later one reversed."""
+    world = World(
+        tmp_path,
+        {
+            JOURNAL.replace("decisions.md", "decisions-archive.md"): WHITELIST + "\n",
+            JOURNAL: entry(3, "the parser caches its tokens") + "\n" + REVERSAL + "\n",
+            SERVICE: entry(5, "retries back off twice") + "\n",
+        },
+    )
+    out = about(world, "whitelist rule in settings", world.service)
+    lines = out.stdout.splitlines()
+    assert out.returncode == 0, out.stderr
+    assert lines[1].startswith(
+        "- 2026-12-02 — settings carry the whitelist as one soft rule [reversed] (`"
+    )
+    assert lines[1].endswith("memory/octo-org/my-config/decisions-archive.md`)")
+    assert "parser caches" not in out.stdout
+    assert "Read 4 decisions: " in lines[-1] and "/Octo-Org/service (1)" in lines[-1]
+
+
+def test_about_marks_every_entry_a_bare_revisit_may_have_reversed(tmp_path):
+    """An entry reversed by the legacy form came back as if it still held."""
+    world = World(
+        tmp_path,
+        {
+            JOURNAL: "\n".join(
+                [
+                    entry(2, "small PR merged by the second reviewer"),
+                    entry(2, "retries back off twice"),
+                    entry(5, "anyone merges a green PR", " · revisits 2026-12-02: reversed"),
+                ]
+            )
+            + "\n"
+        },
+    )
+    out = about(world, "second reviewer", world.service).stdout
+    assert "second reviewer [maybe reversed: a later entry reverses one of this date] (`" in out
+
+
+def test_about_matches_a_russian_word_in_another_case(tmp_path):
+    world = World(tmp_path, {JOURNAL: entry(3, "кнопка закладок у заголовка остаётся") + "\n"})
+    assert "- 2026-12-03 — кнопка закладок" in about(world, "новые закладки", world.service).stdout
+
+
+def test_about_sees_what_another_device_has_just_recorded(tmp_path):
+    world = World(tmp_path, {JOURNAL: entry(3, "the parser caches its tokens") + "\n"})
+    world.decide(entry(6, "the doorbell rings before the door opens"))
+    assert (
+        "- 2026-12-06 — the doorbell rings before the door opens (`"
+        in about(world, "doorbell", world.service).stdout
+    )
+
+
+def test_about_reads_the_own_journals_of_the_clones_in_a_folder(tmp_path):
+    """A Duet thread starts beside its clones, not in one; a decision file's body is searched, not its title alone."""
+    world = World(tmp_path, {JOURNAL: entry(3, "the parser caches its tokens") + "\n"})
+    mill = world.repo(
+        "Octo-Org/mill",
+        {
+            "docs/decisions/2026-11-02-paper-first.md": "---\nstatus: superseded\n---\n\n## Answer\n\nPaper first.\n\n## Why\n\nThe envelope arrives stamped.\n",
+            "docs/decisions/2026-Q4.md": "## 2026-11-05 — nightly runs stay\n\ncost\n\n## 2026-11-06 — lathe speed\n\nchatter\n",
+        },
+    )
+    prepared = about(world, "is the envelope stamped", world.work).stdout
+    assert (
+        f"- 2026-11-02 — Paper first. [superseded] (`{mill.as_posix()}/docs/decisions/2026-11-02-paper-first.md`)"
+        in prepared
+    )
+    assert (
+        "Paper first." in about(world, "envelope", world.service).stdout
+    )  # a clone beside the one it runs in
+    chatter = about(world, "chatter", world.work).stdout
+    assert "- 2026-11-06 — lathe speed (`" in chatter and "nightly runs" not in chatter
+
+
+def test_about_with_nothing_near_says_so_and_a_failed_fetch_is_not_a_clean_answer(tmp_path):
+    world = World(tmp_path, {JOURNAL: entry(3, "the parser caches its tokens") + "\n"})
+    nothing = about(world, "doorbell", world.service)
+    assert nothing.returncode == 0
+    assert nothing.stdout.startswith(
+        'no recorded decision shares a word with "doorbell"\nRead 1 decisions: '
+    )
+    shutil.rmtree(tmp_path / "Octo-Org" / "my-config")
+    cut_off = about(world, "doorbell", world.service)
+    assert cut_off.returncode == 1 and "could not fetch: shared memory" in cut_off.stderr

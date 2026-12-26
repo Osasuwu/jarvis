@@ -72,7 +72,7 @@ A decision node is scoped to producing a decision, not shippable code. **Never d
 
 | Label | Route | Removed by |
 |---|---|---|
-| `needs-grill` | `/grill` | `/grill`, when its confirmation gate passes |
+| `needs-grill` | `/grill` | `/grill`, by the script that writes its result into the issue |
 | `needs-research` | `/research` | `/research`, on completion |
 | `needs-prd` | `/to-spec` | `/to-spec`, on completion |
 | `needs-prototype` | a `/prototype` session | the operator, by hand, once the prototype yields a decision (`/prototype` manages no labels, #1154); the route is for a project that defines the label |

@@ -578,7 +578,7 @@ def cmd_hop(client: Client, log: Log, args, out, err) -> int:
     per_hop = max(1, remaining // directions_left)
 
     items: list[dict] = []
-    offset, ceiling_hit = 0, False
+    offset, ceiling_hit, no_data = 0, False, False
     while True:
         try:
             data = client.s2_get(
@@ -590,6 +590,8 @@ def cmd_hop(client: Client, log: Log, args, out, err) -> int:
         except ApiFailure as failure:
             err.write(f"{direction} of {args.id} failed: {failure.reason}\n")
             return 1
+        # A publisher can withhold a paper's list: no `data` then, which is not an empty list.
+        no_data = no_data or data.get("data") is None
         items += data.get("data") or []
         if "next" not in data:
             break
@@ -628,11 +630,12 @@ def cmd_hop(client: Client, log: Log, args, out, err) -> int:
             "cut": cut,
             **counts,
             "ceiling_hit": ceiling_hit,
+            "no_data": no_data,
         }
     )
     err.write(
-        f"{direction} of {args.id}: returned {len(items)}, per-hop limit {per_hop}, "
-        f"cut {cut}, new {counts['new']}, seen {counts['seen']}\n"
+        f"{direction} of {args.id}: returned {len(items)}{' (no data)' if no_data else ''}, "
+        f"per-hop limit {per_hop}, unresolved {len(items) - len(resolved)}, cut {cut}, new {counts['new']}, seen {counts['seen']}\n"
     )
     if log.new_hop_candidates() >= HOP_CAP:
         _cap_reached(client, log, err)
@@ -677,7 +680,8 @@ def report_lines(log: Log) -> list[str]:
         elif kind == "hop":
             line = (
                 f"- hop · {r['seed_id']} · {r['direction']} · limit {r['limit']} · "
-                f"returned {r['returned']} · cut {r['cut']} · new {r['new']} · "
+                f"returned {r['returned']}{' (no data)' if r.get('no_data') else ''} · "
+                f"unresolved {r['unresolved']} · cut {r['cut']} · new {r['new']} · "
                 f"seen {r['seen']}"
             )
             if r.get("ceiling_hit"):

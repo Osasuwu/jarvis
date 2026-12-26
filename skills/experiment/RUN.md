@@ -41,6 +41,14 @@ counted in `end.left_running`, on Linux except a process in a session of its own
 the harness has no terminal: ssh and sudo cannot ask for a password, and Ctrl-C reaches it as
 SIGTERM.
 
+`exp run` sets `PYTHONUNBUFFERED=1` unless the variable is already set, so what a Python harness
+prints is stored as it prints it. A file it opens still needs a flush after each row, and a harness
+in another language, one started with `python -I` or `-E`, or one that passes a child its own
+environment flushes its output itself. An unbuffered `print` writes the text and the line end apart,
+so lines that several threads or processes print at once, to stdout or stderr, come out torn: let one
+of them write the rows, to a channel file. `PYTHONUNBUFFERED=` (set and empty) switches it off for a
+run.
+
 ## 6a. The analysis
 
 **What reproduces means.** Each `--output` file comes out byte for byte the same when the stored

@@ -117,3 +117,16 @@ def test_open_issue_citation_passes_against_window_refs_union_remaining_refs():
     remaining_refs = {"2014"}
     lines = ["- Restore probe still returns a hardcoded slot (#2014)."]
     assert lint_release_notes(lines, WINDOW_REFS | remaining_refs) == []
+
+
+def test_a_toggles_short_label_is_not_flagged_and_a_longer_one_is():
+    assert (
+        lint_release_notes(
+            ["<details><summary>Русский</summary>", "<summary>In Russian</summary>"], WINDOW_REFS
+        )
+        == []
+    )
+    for claim in ("Everything works again", "Fixes loss", "3"):
+        assert (
+            len(lint_release_notes([f"<details><summary>{claim}</summary>"], WINDOW_REFS)) == 1
+        ), claim

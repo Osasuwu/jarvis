@@ -1,6 +1,6 @@
 ---
 name: prototype
-description: Build a cheap, rough, concrete artifact — outline, stub, or working UI/logic sketch — to raise the fidelity of a "how should this look/behave" discussion. Use when reacting to a mockup beats reacting to a description. Feeds /grill. Triggers: "прототипируй", "накидай черновик", "покажи как это может выглядеть", /prototype.
+description: "Build a cheap, rough, concrete artifact — outline, stub, or working UI/logic sketch — to raise the fidelity of a 'how should this look/behave' discussion. Use when reacting to a mockup beats reacting to a description. Feeds /grill. Triggers: 'прототипируй', 'накидай черновик', 'покажи как это может выглядеть', /prototype."
 ---
 
 # Prototype

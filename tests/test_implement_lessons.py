@@ -195,6 +195,73 @@ def test_a_repo_journal_directory_gives_one_entry_per_decision_file(repo, tmp_pa
     assert "[2026-12-05 decision #11]" in proc.stdout
 
 
+SHARD = """\
+# Decision journal — 2026-Q4
+
+Hand-written shard; the hook half moved out in #30.
+
+---
+
+## 2026-12-02 — guard reads the tail (`/grill` #99)
+
+Notes of the session.
+
+### D1 — The whole tail, not its last line
+
+- **Answer:** read the whole tail (#11).
+- **Confidence:** 0.8.
+
+### D2 — Nothing about the guard
+
+- **Answer:** something else (#21), after D1 of 2026-12-01.
+
+## 2026-12-05 — the other file (#21)
+
+- **Answer:** unrelated.
+
+## 2026-12-07 — the docs follow (#41)
+
+- **Answer:** keep the old name readable.
+"""
+
+
+def test_a_quarter_shard_gives_one_entry_per_heading_with_its_line(repo, tmp_path):
+    # A shard read as one entry names every ref, so it always matched and its excerpt (the file's
+    # first and last characters) never showed the decisions that did.
+    decisions = tmp_path / "docs" / "decisions"
+    decisions.mkdir(parents=True)
+    (decisions / "2026-Q4.md").write_text(SHARD, encoding="utf-8")
+    (decisions / "INDEX.md").write_text("- [guard](2026-Q4.md) #11 #41\n", encoding="utf-8")
+    proc = recall(repo, decisions, "hooks/guard2.py")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stderr == ""
+    assert [line for line in proc.stdout.splitlines() if line.startswith("- [")] == [
+        "- [2026-12-07 decision #41 2026-Q4.md:24] ## 2026-12-07 — the docs follow (#41) "
+        "- **Answer:** keep the old name readable.",
+        "- [2026-12-02 decision #11 2026-Q4.md:11] ### D1 — The whole tail, not its last line "
+        "- **Answer:** read the whole tail (#11). - **Confidence:** 0.8.",
+        "- [undated decision #30 2026-Q4.md:1] # Decision journal — 2026-Q4 Hand-written shard; "
+        "the hook half moved out in #30. ---",
+    ]
+
+
+def test_a_journal_file_in_no_known_format_is_named_on_stderr(repo, tmp_path):
+    decisions = tmp_path / "docs" / "decisions"
+    (decisions / "grill").mkdir(parents=True)
+    (decisions / "2026-12-05-guard.md").write_text("# Guard tail\nChosen in #11.\n")
+    (decisions / "2026-Q3.md").write_text("**2026-09-01** no headings here, #10\n")
+    (decisions / "grill" / "notes.md").write_text("#21\n")
+    proc = recall(repo, decisions, "hooks/guard2.py")
+    assert proc.returncode == 0
+    assert proc.stderr == (
+        "lessons: in no known format, read whole as one entry each: 2026-Q3.md, grill/notes.md\n"
+    )
+    assert shown(proc.stdout) == [
+        "# Guard tail Chosen in #11.",
+        "**2026-09-01** no headings here, #10",
+    ]
+
+
 def test_paths_are_read_from_where_the_shell_stands(repo, journal):
     top = recall(repo, journal, "hooks/guard2.py")
     sub = recall(repo / "hooks", journal, "guard2.py")

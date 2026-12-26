@@ -139,6 +139,35 @@ def test_cloud_append_queues_target_and_entry_in_the_checkout_inbox(tmp_path):
     ) == "- old line\n"
 
 
+def test_an_appended_decision_is_shown_the_recorded_ones_nearest_to_it(tmp_path):
+    """The Bash guard shows this on a device; an entry on this script's stdin never passes it."""
+    checkout = config_repo(tmp_path / "work" / "my-config")
+    decision = (
+        "- 2026-12-{} — {} · why: x · counter: agent, at journaling — none raised · confidence 0.7"
+    )
+    journal = checkout / "memory" / "octo-org" / "my-config" / "decisions.md"
+    journal.write_text(
+        "\n".join(
+            [
+                decision.format("01", "cache cleared at midnight"),
+                decision.format("02", "retries back off twice"),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    r = run(
+        ["append", "octo-org/service/decisions.md"],
+        tmp_path,
+        env={"CLAUDE_CODE_REMOTE": "true"},
+        stdin=decision.format("09", "cache kept overnight") + "\n",
+        cwd=tmp_path / "work",
+    )
+    assert r.returncode == 0, r.stderr
+    assert f"- 2026-12-01 — cache cleared at midnight (`{journal.as_posix()}`)" in r.stdout
+    assert "retries back off" not in r.stdout
+
+
 def test_cloud_append_finds_the_checkout_inside_the_folder_the_session_started_in(tmp_path):
     checkout = config_repo(tmp_path / "work" / "my-config")
     r = run(

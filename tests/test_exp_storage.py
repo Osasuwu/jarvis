@@ -11,7 +11,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from exp_repo import EXP_DIR, SETTINGS, exp, git, make_repo, only_run, run_args
+from exp_repo import EXP_DIR, SETTINGS, exp, fake_gitleaks, git, make_repo, only_run, run_args
 
 EXAMPLE = (EXP_DIR / "placement" / "parser-bench.toml.example").read_text(encoding="utf-8")
 # A repo that keeps the record, the index and the raw data of its runs in a local, git-ignored folder.
@@ -138,6 +138,59 @@ def test_with_the_summary_out_of_git_a_folder_that_is_not_git_ignored_refuses_th
     assert "harness ran" not in done.stdout, "the command does not start"
 
 
+# Each a setting the user believes is on, misspelt: without the stop the run goes on with the default.
+@pytest.mark.parametrize(
+    "old, new, message",
+    [
+        (
+            "[manifest]\n",
+            'index = "x"\n[manifest]\n',
+            ": unknown key 'index' (keys: runs_dir, index_dir, manifest, storage, redaction, limits, closure)",
+        ),
+        (
+            "[manifest]\n",
+            "[manifest]\nchanels = []\n",
+            " [manifest]: unknown key 'chanels' (keys: context, channels)",
+        ),
+        (
+            "summary_in_git",
+            "summary_in_gti",
+            " [storage]: unknown key 'summary_in_gti' (keys: stores, raw_store, "
+            "heavy_bytes, route, budget, downsample, summary_in_git)",
+        ),
+        (
+            "[storage]\n",
+            '[storage.stores.a]\nroot = "r"\nid = "i"\nbackups = false\n[storage]\n',
+            " [storage.stores.a]: unknown key 'backups' (keys: root, id, backup)",
+        ),
+        (
+            "[storage]\n",
+            "[limits]\ndaily_second = 60\n[storage]\n",
+            " [limits]: unknown key 'daily_second' "
+            "(keys: wall_clock_seconds, daily_seconds, per_key_seconds, approvals_dir)",
+        ),
+        (
+            "[storage]\n",
+            "[closure]\ntimebox_day = 3\n[storage]\n",
+            " [closure]: unknown key 'timebox_day' (keys: timebox_days)",
+        ),
+        (
+            "[storage]\n",
+            '[redaction]\npersonal_stores = "a"\n[storage]\n',
+            " [redaction]: unknown key 'personal_stores' (keys: personal_store, personal, allow)",
+        ),
+    ],
+    ids=["top", "manifest", "storage", "store", "limits", "closure", "redaction"],
+)
+def test_a_key_no_loader_reads_stops_the_run_and_is_named(tmp_path, old, new, message):
+    repo = make_repo(tmp_path, LOCAL_ONLY.replace(old, new), {".gitignore": "data/\n"})
+
+    done = exp(repo, *run_args())
+
+    assert (done.returncode, done.stderr.strip()) == (2, f"exp run: experiments/exp.toml{message}")
+    assert not (repo / "data").exists() and "harness ran" not in done.stdout
+
+
 def unmounted(tmp_path: Path, how: str) -> dict[str, str]:
     """The example's store in one of the ways it can be absent on a device."""
     root = tmp_path / "archive"
@@ -171,6 +224,9 @@ def test_an_unavailable_store_is_not_written_and_the_wrapper_says_so(tmp_path, h
 
     assert done.returncode == 0, "the run itself is not blocked (D4)"
     assert "store archive is unavailable: " in done.stderr and reason in done.stderr  # at start
+    assert (
+        how == "variable unset" or f"(here: {tmp_path / 'archive' / 'parser-bench'})" in done.stderr
+    )
     assert "channel events.csv was not written to store archive: " in done.stderr  # at write
     assert sorted(p for p in tmp_path.rglob("*") if "archive" in p.parts) == before, (
         "nothing written to the store"
@@ -181,6 +237,9 @@ def test_an_unavailable_store_is_not_written_and_the_wrapper_says_so(tmp_path, h
     entry = record["end"]["channels"]["events"]
     assert entry["path"] == "unplaced/events.csv"
     assert entry["unplaced"]["store"] == "archive" and reason in entry["unplaced"]["reason"]
+    assert tmp_path.name not in entry["unplaced"]["reason"], (
+        "the record is in git: no device path, so no user name"
+    )
     assert entry["sha256"] == sha(events(HEAVY_ROWS))
     visible = git(repo, "status", "--porcelain", "-uall")
     assert "channels/stdout.txt" in visible, "git sees the run folder"
@@ -246,7 +305,7 @@ def unmount_store(repo, env, store, run_id):
     (store / ".exp-store").unlink()
     return (
         env,
-        f"  events: unreachable: store archive: {store.as_posix()} has no .exp-store marker (not mounted, not synced, or not this store)",
+        "  events: unreachable: store archive: ${EXP_ARCHIVE}/parser-bench has no .exp-store marker (not mounted, not synced, or not this store)",
     )
 
 
@@ -507,6 +566,85 @@ def test_two_channel_files_sharing_a_name_each_keep_their_record_entry(tmp_path,
         assert out[name]["address"] == f"r1/channels/{name}" and out[name]["sha256"] == sha(data)
         assert (store / "r1" / "channels" / name).read_bytes() == data
     assert exp_check.kept_elsewhere({"end": {"channels": out}}) == {"events"}
+
+
+@pytest.mark.parametrize("how", ["store refuses", "placement fails", "scan fails"])
+def test_an_error_keeps_the_device_path_out_of_the_record(tmp_path, monkeypatch, capsys, how):
+    """An OSError names its file by the resolved path, the user's home folder included."""
+    monkeypatch.syspath_prepend(str(EXP_DIR))
+    import exp_redact
+    import exp_store
+
+    env, store = archive(tmp_path)
+    monkeypatch.setenv("EXP_ARCHIVE", env["EXP_ARCHIVE"])
+    monkeypatch.setenv("EXP_GITLEAKS", str(fake_gitleaks()))
+    settings, run_dir = channels_dir(tmp_path, {"events.csv": b"t\n1\n"})
+    settings.storage.route["events"] = "archive"
+
+    def refused(*_, **__):
+        raise PermissionError(13, "Permission denied", str(store / "r1"))
+
+    site = {
+        "store refuses": (exp_store.shutil, "copyfile"),
+        "placement fails": (exp_store, "apply_budget"),
+        "scan fails": (exp_redact, "scan"),
+    }[how]
+    monkeypatch.setattr(*site, refused)
+    entry = exp_redact.place_channels(run_dir, "r1", "exploratory", settings)["events"]
+
+    said = {
+        "store refuses": "write failed",
+        "placement fails": "placement failed",
+        "scan fails": "not scanned",
+    }[how]
+    assert entry["unplaced"]["reason"] == f"{said}: Permission denied"
+    assert repr(str(store / "r1")) in capsys.readouterr().err, (
+        "the path is still said to the person at the device"
+    )
+
+
+def test_a_partial_copy_that_cannot_be_removed_is_named_and_the_channel_is_kept(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.syspath_prepend(str(EXP_DIR))
+    import exp_store
+
+    env, store = archive(tmp_path)
+    monkeypatch.setenv("EXP_ARCHIVE", env["EXP_ARCHIVE"])
+    settings, run_dir = channels_dir(tmp_path, {"events.csv": b"t\n1\n"})
+    settings.storage.route["events"] = "archive"
+
+    def dropped(_, part):  # the share goes away in the middle: the part is there and stays held
+        Path(part).mkdir()
+        raise OSError(5, "Input/output error", str(part))
+
+    monkeypatch.setattr(exp_store.shutil, "copyfile", dropped)
+    entry = exp_store.place_channels(run_dir, "r1", "exploratory", settings)["events"]
+
+    assert entry["unplaced"]["reason"] == "write failed: Input/output error"
+    assert "a partial copy may be left in store archive" in capsys.readouterr().err
+
+
+def test_a_message_the_raiser_wrote_itself_is_not_recorded(tmp_path, monkeypatch):
+    """`tempfile` puts the folders it tried, the user's own among them, into the message."""
+    monkeypatch.syspath_prepend(str(EXP_DIR))
+    import errno
+    import os
+
+    import exp_record
+
+    exc = FileNotFoundError(errno.ENOENT, f"No usable temporary directory found in ['{tmp_path}']")
+    assert exp_record.error_text(exc) == os.strerror(errno.ENOENT)
+
+
+@pytest.mark.parametrize("kind", ["SameFileError", "SpecialFileError"])
+def test_an_error_shutil_words_itself_is_recorded_by_its_type(tmp_path, monkeypatch, kind):
+    monkeypatch.syspath_prepend(str(EXP_DIR))
+    import shutil
+
+    import exp_record
+
+    assert exp_record.error_text(getattr(shutil, kind)(f"{tmp_path} is not a plain file")) == kind
 
 
 def test_a_filesystem_error_while_placing_keeps_the_channel_out_of_git_and_recorded(

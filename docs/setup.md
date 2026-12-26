@@ -2,6 +2,8 @@
 
 Setup guide for your own instance: clone, environment, `~/.claude/`, MCP servers, CI secrets. To
 use the published skills and hooks as they are, the two commands in the [README](../README.md) are enough.
+What each file is for, and the shortest way to a setup of your own: [How the files fit together](file-hierarchy.md).
+§1, §2, §8 and §9 are for working on this repo itself or running its CI in a fork; a setup of your own needs §3 to §7.
 
 > **Cost of entry:** Claude Code requires a paid Claude.ai plan (Pro, Max, or Team) or
 > Anthropic API billing — there is no free tier that covers it. Budget this before
@@ -13,7 +15,7 @@ use the published skills and hooks as they are, the two commands in the [README]
 - [GitHub CLI](https://cli.github.com) installed and authenticated (`gh auth status`)
 - Python 3.11+ and [`uv`](https://docs.astral.sh/uv/) (`pip install uv`)
 - Node.js 18+ only if you register the `obsidian` MCP server (it runs via `npx`)
-- Windows 11 (primary), Linux/macOS also supported
+- Windows 11 (primary, with [Git for Windows](https://git-scm.com/downloads/win): the plugin's hooks are shell commands), Linux/macOS also supported
 
 ## 1. Clone and configure
 
@@ -38,7 +40,7 @@ No script of this repo reads a local secret.
 nothing in this repo syncs into it. The skills and hooks published here are a plugin you can install
 beside your own, or copy into it. The reference
 instance ([`Osasuwu/jarvis-private`](https://github.com/Osasuwu/jarvis-private), private) keeps
-its skills, subagents, hooks, `CLAUDE.md`, `SOUL.md`, `reference/` docs and their tests in a
+its skills, subagents, hooks, `CLAUDE.md`, `CONDUCT.md` (its `SOUL.md`), `reference/` docs and their tests in a
 private repo that is **its own Claude Code plugin marketplace** — Claude Code clones and updates
 it, so nothing is junctioned, symlinked or synced into `~/.claude/` by hand. The pattern:
 
@@ -70,7 +72,7 @@ it, so nothing is junctioned, symlinked or synced into `~/.claude/` by hand. The
   key).
 - **`~/.claude/CLAUDE.md` stays a stub** of bare `@import` lines, each on its own line,
   pointing into the marketplace clone at
-  `~/.claude/plugins/marketplaces/<marketplace>/` (e.g. its `CLAUDE.md` and `SOUL.md`).
+  `~/.claude/plugins/marketplaces/<marketplace>/` (e.g. its `CLAUDE.md` and `CONDUCT.md`).
   Claude Code doesn't load a `CLAUDE.md` at a plugin root, so the import is how rules ride
   the same auto-updated checkout.
 - **Per-device settings stay per device.** A plugin's own `settings.json` applies only
@@ -79,7 +81,7 @@ it, so nothing is junctioned, symlinked or synced into `~/.claude/` by hand. The
 
 Edit the rules and skills in a separate clone of the repo and push — never in
 `~/.claude/plugins/marketplaces/`, which Claude Code updates in place. Use
-[`config/SOUL.md`](../config/SOUL.md) as the template for your own `SOUL.md`. Plugins enabled
+[`config/SOUL.md`](../config/SOUL.md) as the starting point for your own `CONDUCT.md`, the name the skills use. Plugins enabled
 only in user settings don't load in cloud sessions (see [§7](#7-cloud-scheduled-tasks)).
 
 ## 4. Memory shared between devices (optional)
@@ -224,7 +226,7 @@ claude mcp list
 uv run python -m pytest -q
 ```
 
-Then open the project in Claude Code and run `/triage`.
+Then open a project of yours in Claude Code and run `/triage`.
 
 ## Key paths
 
@@ -234,6 +236,6 @@ Then open the project in Claude Code and run `/triage`.
 | Per-device config | `config/device.json` (gitignored, hand-written from `config/device.example.json`): `/weekly-release` and the scheduled CI reader read `routine_host` there |
 | Scheduled workflows to watch | `config/scheduled-ci.conf` (gitignored, hand-written from `config/scheduled-ci.conf.example`); setup: `reference/scheduled-ci-reader.md` |
 | Repos for the weekly release | `config/repos.conf`, hand-written from `config/repos.conf.example`: committed in the config repo, where the other skills read it too, with `/weekly-release` run from that checkout; gitignored in a clone of this one |
-| Your own list of repos | `~/.claude/operator.json` (from `config/operator.example.json`) names the repo that holds it, and your memory (§4); `/implement`, `/orchestrate`, `/research` and `/file-issue` read it |
+| Your own list of repos | `~/.claude/operator.json` (from `config/operator.example.json`) names the repo that holds it, and your memory (§4); `/implement`, `/orchestrate` and `/research` read it |
 | Native memory | `~/.claude/projects/<project>/memory/`, or `~/.claude/memory-store/memory/<owner>/<repo>/` once [§4](#4-memory-shared-between-devices-optional) is done |
 | User-level skills | your private dotfiles repo, delivered as a Claude Code plugin (clone at `~/.claude/plugins/marketplaces/<marketplace>/`); the ones published here come with this repo's own plugin |

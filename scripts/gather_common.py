@@ -24,12 +24,14 @@ class Provenance:
         ok: True if the source returned data without error.
         input_rows: Number of result rows (-1 for non-row sources like git).
         age: Seconds since data was gathered (None if !ran).
+        error: Why it is not ok, "" when it is.
     """
 
     ran: bool = False
     ok: bool = False
     input_rows: int = -1
     age: float | None = None
+    error: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -37,6 +39,7 @@ class Provenance:
             "ok": self.ok,
             "input_rows": self.input_rows,
             "age": self.age,
+            "error": self.error,
         }
 
 
@@ -70,7 +73,7 @@ def _default_run_gh(repo: str, args: list[str]) -> dict:
             stdin=subprocess.DEVNULL,
             encoding="utf-8",
             errors="replace",
-            timeout=30,
+            timeout=120,  # a month of a busy repo's PRs with their files is several pages
         )
         return {
             "stdout": result.stdout.strip(),

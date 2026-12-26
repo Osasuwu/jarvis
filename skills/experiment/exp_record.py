@@ -8,8 +8,9 @@ One run is a folder `<runs_dir>/<run id>/` holding `record.json`, the criterion'
 one index file `<index_dir>/<run id>.json`. Both are written when the run
 starts (status `in-flight`) and finalised when it ends. Every path stored in either is relative
 (to the repo root, or to the run folder) and uses `/`, so a record reads the same on every device.
-A context path outside the repo (an input or config file beside it, on a mount) is written with
-`..` segments, and absolute only on another Windows drive (`portable_path`).
+A path outside the repo that the person gave (an input, config or criterion file, a runs folder) is
+written with `..` segments, and absolute only on another Windows drive (`portable_path`).
+What the wrapper itself says about a failure holds no path (`error_text`).
 
 The record's keys:
 
@@ -127,6 +128,18 @@ def new_run_id() -> str:
 
 RUN_FOLDER = "run-folder"  # the placement "in the run folder", next to the record
 DOWNSAMPLE_METHODS = ("lines",)
+# The tables and keys of SETTINGS_FILE. [limits], [closure] and [redaction] are read, and their own
+# keys checked, by exp_limits.py, exp_closure.py and exp_redact.py.
+SETTINGS_KEYS = ("runs_dir", "index_dir", "manifest", "storage", "redaction", "limits", "closure")
+STORAGE_KEYS = (
+    "stores",
+    "raw_store",
+    "heavy_bytes",
+    "route",
+    "budget",
+    "downsample",
+    "summary_in_git",
+)
 
 
 @dataclass(frozen=True)
@@ -167,6 +180,13 @@ class Storage:
         return sorted(names)
 
 
+def known_keys(table: dict, known: tuple[str, ...], where: str) -> None:
+    """Stop on a key no loader reads: a misspelt one would leave its default in force unsaid."""
+    unknown = sorted(set(table) - set(known))
+    if unknown:
+        raise ExpError(f"{where}: unknown key {unknown[0]!r} (keys: {', '.join(known)})")
+
+
 def is_count(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
@@ -174,10 +194,12 @@ def is_count(value) -> bool:
 def parse_storage(data: dict) -> Storage:
     """The `[storage]` table, checked so that a typo fails at load rather than misplacing data."""
     where = f"{SETTINGS_FILE} [storage]"
+    known_keys(data, STORAGE_KEYS, where)
     stores = {}
     for name, spec in data.get("stores", {}).items():
         if name == RUN_FOLDER:
             raise ExpError(f"{where}: {RUN_FOLDER!r} is reserved and cannot name a store")
+        known_keys(spec, ("root", "id", "backup"), f"{SETTINGS_FILE} [storage.stores.{name}]")
         root, store_id, backup = spec.get("root"), spec.get("id"), spec.get("backup", True)
         if not isinstance(root, str) or not root or not isinstance(store_id, str) or not store_id:
             raise ExpError(f"{where}: store {name!r} needs a root and an id")
@@ -250,7 +272,9 @@ def load_settings(root: Path) -> Settings:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as exc:
         raise ExpError(f"{SETTINGS_FILE}: {exc}") from exc
+    known_keys(data, SETTINGS_KEYS, SETTINGS_FILE)
     manifest = data.get("manifest", {})
+    known_keys(manifest, ("context", "channels"), f"{SETTINGS_FILE} [manifest]")
     return Settings(
         root=root,
         runs_dir=root / data.get("runs_dir", "experiments/runs"),
@@ -275,6 +299,17 @@ def sha256_file(path: Path) -> str:
         for block in iter(lambda: handle.read(1 << 20), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def error_text(exc: BaseException) -> str:
+    """What an exception says, for the record. An `OSError` names its file by the resolved path, which
+    holds the user's home folder, and the record may be in git: only the system's message for its number
+    is kept, since `strerror` is whatever the raiser wrote (`tempfile` lists folders
+    there). `shutil`'s own errors have no number and name the files in their text, so only their type
+    is kept. The whole text belongs on stderr."""
+    if isinstance(exc, OSError) and exc.errno:
+        return os.strerror(exc.errno)
+    return type(exc).__name__ if type(exc).__module__ == shutil.__name__ else str(exc)
 
 
 def portable_path(path: PurePath, root: PurePath) -> str:
@@ -545,7 +580,9 @@ def index_entry(record: dict, settings: Settings) -> dict:
         "status": record["status"],
         "started_at": record["start"]["at"],
         "ended_at": end["at"] if end else None,
-        "record": rel(settings.run_dir(record["run_id"]) / RECORD_FILE, settings.root),
+        "record": portable_path(
+            (settings.run_dir(record["run_id"]) / RECORD_FILE).resolve(), settings.root.resolve()
+        ),
         "criterion_sha256": criterion["sha256"] if criterion else None,
         "verdict": record["verdict"]["value"] if record["verdict"] else None,
         "limits": record["start"].get("limits"),  # the budgets read it here (exp_limits.py)
@@ -684,7 +721,11 @@ def copy_criterion(criterion: Path, run_dir: Path, root: Path) -> dict:
     copy = "criterion" + criterion.suffix
     run_dir.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(criterion, run_dir / copy)
-    return {"path": rel(criterion, root), "sha256": sha256_file(criterion), "copy": copy}
+    return {
+        "path": portable_path(criterion.resolve(), root.resolve()),
+        "sha256": sha256_file(criterion),
+        "copy": copy,
+    }
 
 
 _held: list[tuple[str, ...]] | None = None

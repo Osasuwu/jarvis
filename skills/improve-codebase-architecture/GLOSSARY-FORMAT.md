@@ -1,6 +1,6 @@
 # GLOSSARY.md Format
 
-The glossary is `GLOSSARY.md` and nothing else. Repos not yet migrated still have `CONTEXT.md`: read it as the glossary, keep writing to it, and never create `GLOSSARY.md` beside it.
+The glossary is `GLOSSARY.md` and nothing else.
 
 ## Structure
 
@@ -72,8 +72,8 @@ _Avoid_: Client, buyer, account
 
 The skill infers which structure applies:
 
-- If `GLOSSARY-MAP.md` exists (else the legacy `CONTEXT-MAP.md`), read it to find contexts
-- If only a root `GLOSSARY.md` exists (else the legacy `CONTEXT.md`), single context
+- If `GLOSSARY-MAP.md` exists, read it to find contexts
+- If only a root `GLOSSARY.md` exists, single context
 - If none of those exist, create a root `GLOSSARY.md` lazily when the first term is resolved
 
 When multiple contexts exist, infer which one the current topic relates to. If unclear, ask.

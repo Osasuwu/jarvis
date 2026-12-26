@@ -6,7 +6,9 @@ repo has it, runs the quoting edge cases through the command registered in `hook
 """
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -109,3 +111,56 @@ def test_an_event_the_guard_cannot_read_is_blocked():
     code, message = run_raw(b"not json")
     assert code == 2
     assert message.startswith("BLOCKED (journal-entry-guard): guard error, call blocked: ")
+
+
+def test_a_written_decision_is_shown_the_recorded_ones_nearest_to_it(tmp_path):
+    """The writer learns of an older decision on the same thing while naming it is still cheap."""
+    journal = tmp_path / "memory" / "octo-org" / "service" / "decisions.md"
+    journal.parent.mkdir(parents=True)
+    old = SOURCED.replace("2026-01-10 — adopt X", "2026-01-05 — the cache is cleared at midnight")
+    journal.write_text(
+        old + "\n" + SOURCED.replace("adopt X", "retries back off twice") + "\n", encoding="utf-8"
+    )
+    hooks = tmp_path / "plugin" / "hooks"
+    shutil.copytree(HOOK.parent, hooks, ignore=shutil.ignore_patterns("__pycache__"))
+
+    def context(tool: str, **tool_input: str) -> str:
+        payload = {"tool_name": tool, "tool_input": tool_input, "cwd": str(tmp_path)}
+        proc = subprocess.run(
+            [sys.executable, str(hooks / HOOK.name)],
+            input=json.dumps(payload).encode(),
+            capture_output=True,
+            timeout=30,
+            cwd=str(tmp_path),
+            env={**os.environ, "JARVIS_MEMORY_STORE": str(tmp_path)},
+        )
+        assert proc.returncode == 0, proc.stderr
+        return (
+            json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
+            if proc.stdout.strip()
+            else ""
+        )
+
+    kept = append(SOURCED.replace("adopt X", "the cache is kept overnight"))
+    near = f"- 2026-01-05 — the cache is cleared at midnight (`{journal.as_posix()}`)"
+    shown = context("Bash", command=kept)
+    assert near in shown and "retries back off" not in shown
+    assert (
+        context("Bash", command=append("- 2026-01-10 — claim octo-org/service#4 the cache")) == ""
+    )
+    # A decision in a repo's own docs/decisions/, whose format this guard does not check, is searched alike.
+    folder = f"{tmp_path.as_posix()}/mill/docs/decisions"
+    assert near in context(
+        "Write",
+        file_path=f"{folder}/2026-01-10-cache.md",
+        content="## Answer\n\nThe cache stays.\n",
+    )
+    assert near in context(
+        "Edit",
+        file_path=f"{folder}/2026-Q1.md",
+        old_string="x",
+        new_string="x\n\n## 2026-01-10 — the cache stays\n",
+    )
+    # The search cannot run: said, never blocked and never silent.
+    (hooks / "journal_news.py").unlink()
+    assert "could not be searched (ModuleNotFoundError" in context("Bash", command=kept)

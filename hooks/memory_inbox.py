@@ -45,6 +45,7 @@ import argparse
 import fnmatch
 import functools
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -97,11 +98,20 @@ def _config_repo() -> str | None:
 
 def config_repo() -> str | None:
     """`owner/repo` of the config repo, lowercase; None when operator.json names none or cannot be
-    read (`nowhere` says which)."""
+    read (`config_error` says which)."""
     try:
         return (_config_repo() or "").lower() or None
     except Exception:  # a hook that asks must not die of a broken config
         return None
+
+
+def config_error() -> str | None:
+    """Why operator.json cannot be read; None when it can, or when there is none."""
+    try:
+        _config_repo()
+    except Exception as e:
+        return str(e)
+    return None
 
 
 def nowhere() -> str:
@@ -175,6 +185,25 @@ def find_checkout() -> Path | None:
         if is_checkout(path, repo):
             return path.resolve()
     return None
+
+
+def bundled_memory() -> Path | None:
+    """The `memory/` this plugin ships, for a cloud session with neither the store nor a checkout:
+    read only, and as old as the plugin's release. None on a device, and in a plugin without one."""
+    if not remote() or store_memory().is_dir() or find_checkout() is not None:
+        return None
+    memory = ROOT / "memory"
+    return memory if any(memory.glob("*/*/MEMORY.md")) else None
+
+
+def bundled_note() -> str:
+    """What to call that copy, so nobody takes it for the live one."""
+    try:
+        manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        version = f"plugin version {manifest['version']}"
+    except (OSError, ValueError, KeyError, TypeError):
+        version = "the plugin, version unread"
+    return f"a read-only copy shipped with {version}; newer notes may exist"
 
 
 def destination(session: str) -> tuple[str, Path] | None:
@@ -377,6 +406,13 @@ def fold(root: Path, refs: list[str]) -> tuple[int, list[str]]:
 # ---- cli ---------------------------------------------------------------------------------
 
 
+def nearest_decisions(entries: list[str]) -> str:
+    """The recorded decisions nearest to the first entry, as journal-entry-guard shows them on a
+    device: its Bash check does not see an entry that reaches this script on stdin."""
+    guard = _load(ROOT / "hooks" / "journal-entry-guard.py", "journal_entry_guard")
+    return guard.nearest_decisions(entries)
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="memory_inbox.py")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -395,12 +431,16 @@ def main(argv: list[str]) -> int:
                 f"nowhere: {nowhere()}"
                 + ("" if remote() else " (outside a cloud session the inbox is not used)")
             )
+            if bundled := bundled_memory():
+                print(f"to read only: {bundled.as_posix()} ({bundled_note()})")
             return 3
         print(f"{where[0]}\t{where[1]}")
         return 0
     if args.cmd == "append":
+        entries = sys.stdin.read().splitlines()
+        near = nearest_decisions(entries) if Path(args.target).name == "decisions.md" else ""
         try:
-            kind, path = append(args.target, sys.stdin.read().splitlines(), session)
+            kind, path = append(args.target, entries, session)
         except Refused as e:
             print(f"refused: {e}", file=sys.stderr)
             return 2
@@ -421,6 +461,8 @@ def main(argv: list[str]) -> int:
                 f"queued in {path}; commit `{path.relative_to(checkout).as_posix()}` in that checkout and "
                 f"push its branch: {how}"
             )
+        if near:
+            print(near)
         return 0
     added, refused = fold(Path(args.root).resolve(), args.ref)
     print(f"folded {added} entr{'y' if added == 1 else 'ies'}")

@@ -148,7 +148,7 @@ heading, which check_artifact.py would read as a Findings sub-question:
 
 - query · s2 · "<query>" · <time> · status <HTTP status> · <n> results · attempt <k>
 - query · arxiv · "<query>" · <time> · status 200 · <n> results · attempt 1 · fallback: <why>
-- hop · <seed id> · <references | citations> · limit <per-hop limit> · returned <r> · cut <c> · new <n> · seen <s>
+- hop · <seed id> · <references | citations> · limit <per-hop limit> · returned <r> · unresolved <u> · cut <c> · new <n> · seen <s>
 - failed call · s2 · <seed <id> | references of <id> | citations of <id>> · <time> · status <HTTP status> · attempt <k> · reason: <why>
 - cap · 30 new hop candidates reached · <time>
 ```
@@ -156,4 +156,6 @@ heading, which check_artifact.py would read as a Findings sub-question:
 A failed attempt has its own query line (`status 429 · no results`). A seed's or a hop's
 call that failed has a `failed call` line per attempt; one that answered shows only in its
 hop line. A 200 whose body did not parse ends with `· bad body: <why>`. A hop that hit the
-fetch ceiling ends with `· fetch ceiling 1000 hit`.
+fetch ceiling ends with `· fetch ceiling 1000 hit`. `unresolved` counts the returned entries the index
+has no paper for: they were dropped. `returned 0 (no data)` is an answer without a list, as when a
+publisher withholds it: the paper may have references all the same.

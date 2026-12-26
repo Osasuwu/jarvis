@@ -9,7 +9,7 @@ bullets too (`- **Predicts:**`, `- **Revisits:**`, a `**Confidence:**` that may 
 in the memory journal) gives no rows, and per-decision files (a team journal's `<date>-<slug>.md`) are
 not read: they are `REPO-JOURNAL.md`'s.
 
-Usage: python shards.py DIR   (the repo's `docs/decisions`; a missing directory prints nothing)
+Usage: python shards.py DIR   (the repo's `docs/decisions`; a missing directory is named on stderr)
 
 Prints one row per entry, oldest first, tab-separated:
 
@@ -221,6 +221,8 @@ def main(argv: list[str]) -> int:
     if len(argv) != 1:
         print("usage: shards.py DIR", file=sys.stderr)
         return 2
+    if not Path(argv[0]).is_dir():
+        print(f"no such directory: {argv[0]}", file=sys.stderr)
     for e, follow in rows(Path(argv[0])):
         print(
             "\t".join(

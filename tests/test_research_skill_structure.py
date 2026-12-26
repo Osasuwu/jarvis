@@ -44,9 +44,11 @@ evidence: Osasuwu/jarvis `docs/research/research-skill-redesign-2026-09-30.md`):
 
 from __future__ import annotations
 
+import http.client
 import importlib.util
 import subprocess
 import sys
+import urllib.error
 from pathlib import Path
 
 import pytest
@@ -490,8 +492,6 @@ def _fetch_from(pages: dict[str, str]):
 
 def _http_404(request, timeout=None):
     """A stand-in for `urlopen` on a page plain HTTP may not read."""
-    import urllib.error
-
     raise urllib.error.HTTPError(request.full_url, 404, "Not Found", None, None)
 
 
@@ -631,18 +631,47 @@ class TestQuoteCheck:
         assert _quote_verdicts(checker, text, {SOURCE_URL: page})["C1"] == "found"
 
     @pytest.mark.parametrize(
-        "pages",
-        [{}, {SOURCE_URL: "Please enable JavaScript."}],
-        ids=["fetch fails", "page comes back near-empty"],
+        ("answer", "why"),
+        [
+            (urllib.error.HTTPError(SOURCE_URL, 404, "Not Found", {}, None), "HTTP 404"),
+            (urllib.error.URLError("connection refused"), "connection refused"),
+            (http.client.IncompleteRead(b"x"), "IncompleteRead(1 bytes read)"),
+            (ValueError("a PDF, and pdftotext gave no text"), "a PDF, and pdftotext gave no text"),
+            ("Please enable JavaScript.", "under 300 characters"),
+        ],
+        ids=["no such page", "no connection", "cut off", "not text", "near-empty"],
     )
-    def test_source_that_cannot_be_read_is_unfetchable_not_a_mismatch(self, checker, pages):
-        verdicts = _quote_verdicts(checker, VALID_REPORT, pages)
-        assert verdicts == {"C1": "unfetchable", "C2": "unfetchable"}
+    def test_source_that_cannot_be_read_is_unfetchable_with_the_reason_not_a_mismatch(
+        self, checker, answer, why
+    ):
+        def fetch(url):
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        assert checker.check_quotes_text(VALID_REPORT, fetch=fetch) == [
+            ("C1", "unfetchable", f"{SOURCE_URL} ({why})"),
+            ("C2", "unfetchable", f"{SOURCE_URL} ({why})"),
+        ]
+
+    def test_a_bug_in_the_checker_does_not_read_as_a_source_that_cannot_be_fetched(
+        self, checker, monkeypatch
+    ):
+        def broken(url):
+            raise NameError("name 'page' is not defined")
+
+        with pytest.raises(NameError):
+            checker.check_quotes_text(VALID_REPORT, fetch=broken)
+        # and not behind the GitHub fallback either
+        monkeypatch.setattr(checker, "_http_text", broken)
+        monkeypatch.setattr(checker, "run_tool", lambda argv: SOURCE_PAGE.encode("utf-8"))
+        with pytest.raises(NameError):
+            checker.fetch_url("https://github.com/o/r/blob/abc123/a.md")
 
     def test_pdf_without_a_reader_is_not_read_as_text(self, checker, monkeypatch):
         """A PDF decoded as text is long enough to look fetched and holds no quote."""
         monkeypatch.setattr(checker, "run_tool", lambda argv: None)
-        with pytest.raises(ValueError, match="pdftotext gave no text"):
+        with pytest.raises(ValueError, match="pdftotext is not installed or failed"):
             checker.page_text(b"%PDF-1.7 " + b"\x00\xff" * 400, "application/pdf")
 
     def test_pdf_is_read_through_pdftotext_and_a_word_broken_at_a_line_end_is_joined(
@@ -885,6 +914,30 @@ class TestQuoteCheck:
         verdicts = _quote_verdicts(checker, text, {SOURCE_URL: SOURCE_PAGE})
         assert verdicts == {"C1": "found"}
 
+    def test_the_summary_line_says_how_many_claims_were_not_looked_at(
+        self, checker, tmp_path, capsys
+    ):
+        """A label the checker does not know (`[Quoted]`) leaves nothing to check, not a clean check."""
+        report = tmp_path / FILENAME
+
+        def last_line(text):
+            report.write_text(text, encoding="utf-8")
+            assert (
+                checker.main(
+                    ["--quotes", str(report)], fetch=_fetch_from({SOURCE_URL: SOURCE_PAGE})
+                )
+                == 0
+            )
+            return capsys.readouterr().out.splitlines()[-1]
+
+        head = f"Quote check {FILENAME}: "
+        assert last_line(VALID_REPORT) == (
+            f"{head}2 of 2 claims labelled quoted: 2 found, 0 changed, 0 NOT FOUND, 0 unfetchable, 0 no source"
+        )
+        assert last_line(VALID_REPORT.replace("[quoted]", "[Quoted]")).startswith(
+            f"{head}0 of 2 claims labelled quoted: 0 found,"
+        )
+
     def test_source_reference_without_a_url_is_no_source(self, checker):
         text = _swap('"requires Z" — [S1], Setup', '"requires Z" — [S7], Setup')
         verdicts = _quote_verdicts(checker, text, {SOURCE_URL: SOURCE_PAGE})
@@ -1074,13 +1127,6 @@ class TestResearchPassGate:
             VALID_REPORT, FILENAME, today=__import__("datetime").date(2026, 12, 20)
         )
         assert any(p.startswith("stale") for p in late), late
-
-    def test_pre_v7_report_is_a_miss_by_default_and_flippable(self, checker):
-        name = "sample-topic-2026-09-20.md"
-        text = VALID_REPORT
-        assert any(p.startswith("pre-v7") for p in self._gate(checker, text, name))
-        flipped = self._gate(checker, text, name, pre_v7_policy="pass")
-        assert not any(p.startswith("pre-v7") for p in flipped), flipped
 
     def test_cli_exit_one_when_no_candidate_passes(self, tmp_path):
         old = tmp_path / "other-topic-2026-01-01.md"

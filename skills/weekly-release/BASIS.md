@@ -16,7 +16,9 @@ Same refusal pattern used elsewhere for routine-gated skills: one device is the 
 
 ## Step 1
 
-It holds a `WeeklyReleaseGatherResult`: one `RepoWindowResult` per `releases=weekly` repos.conf entry, each with `prior_releases` (most-recent-first, `published`/`edited_after_publish` flags), `window_entries` (merged PRs + standalone closed issues, deduped, Dependabot-flagged), `window_refs` (valid PR/issue numbers for the linter), `remaining_issues` (open milestone issues with movement), `remaining_refs` (those issues' own numbers, for linting `remaining_section` — see Step 3), `window_start`/`window_end`/`window_truncated`.
+It holds a `WeeklyReleaseGatherResult`: one `RepoWindowResult` per `releases=weekly` repos.conf entry, each with `prior_releases` (most-recent-first, `published`/`edited_after_publish` flags), `window_entries` (merged PRs + standalone closed issues, deduped, Dependabot-flagged), `window_refs` (valid PR/issue numbers for the linter), `remaining_issues` (open milestone issues with movement), `remaining_refs` (those issues' own numbers, for linting `remaining_section` — see Step 3), `window_start`/`window_end`/`window_truncated`, `errors` (the sources that could not be read whole; empty on a good gather).
+
+Merged PRs, closed issues and moved open issues are searched by date (`merged:>=`, `closed:>=`, `updated:>=`), not taken from a plain list: that list is ordered by creation, so an old issue closed this week fell past its first 100 rows and out of the notes.
 
 ## Step 3
 

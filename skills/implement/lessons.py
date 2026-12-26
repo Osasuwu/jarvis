@@ -7,6 +7,12 @@ touched them -> the `#N` refs in those commits' subjects -> the journal entries 
 refs. The journal's archive half is read too when it sits next to `decisions.md`: a reader of a
 split journal reads both halves.
 
+A `docs/decisions` directory holds one file per decision (`<date>-<slug>.md`) or quarter shards
+(`<year>-Q<n>.md`), hand-written files of `## <date> — <title>` sections with `### <title>` entries
+in them. A shard is split at those headings, one entry each, printed with its `<shard>:<line>`: a
+shard taken whole names every ref there is, and its excerpt shows none of the entries that do. A
+file in neither format, or a shard with no such heading, is read whole and named on stderr.
+
     python -X utf8 lessons.py recall --repo OWNER/REPO --journal <decisions.md | docs/decisions> <file>...
 
 Exit 0 with the entries (none found is a result), exit 2 when the recall cannot be trusted: not
@@ -25,6 +31,8 @@ from pathlib import Path
 
 ARCHIVE = "decisions-archive.md"
 DATE = re.compile(r"(\d{4}-\d{2}-\d{2})")
+SERVICE_FILES = {"readme.md", "index.md"}  # about the entries, not entries
+SHARD_NAME = re.compile(r"\d{4}-Q[1-4]\.md")
 REF = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)?[\w.-]+)?#(\d+)\b")
 EXCERPT = 600
 HEAD = 200
@@ -40,6 +48,7 @@ class Entry:
     text: str
     date: str = ""
     refs: set[int] = field(default_factory=set)
+    line: int = 0  # the entry's heading in a quarter shard; 0 elsewhere
 
     @property
     def kind(self) -> str:
@@ -113,8 +122,38 @@ def history_refs(files: list[str], repo: str, cwd: Path) -> tuple[set[int], int]
     return refs, len(commits)
 
 
+def shard_entries(source: str, text: str) -> list[Entry]:
+    """One entry per `##` or `###` heading of a quarter shard, and one for the text above the first.
+
+    An entry under a `## <date> — …` section takes the section's date.
+    """
+    starts = [(1, "")]
+    lines = text.splitlines()
+    starts += [(n, line) for n, line in enumerate(lines, start=1) if re.match(r"###? ", line)]
+    entries, section = [], ""
+    for i, (n, heading) in enumerate(starts):
+        end = starts[i + 1][0] - 1 if i + 1 < len(starts) else len(lines)
+        block = "\n".join(lines[n - 1 : end]).strip()
+        if heading.startswith("## "):
+            m = DATE.match(heading, 3)
+            section = m.group(1) if m else ""
+        m = DATE.search(block)
+        if block:
+            entries.append(Entry(source, block, section or (m.group(1) if m else ""), line=n))
+    return entries
+
+
+def directory_entries(f: Path) -> tuple[list[Entry], bool]:
+    """(entries of one file of a decisions directory, whether its format is a known one)."""
+    text = f.read_text(encoding="utf-8")
+    if SHARD_NAME.fullmatch(f.name) and re.search(r"(?m)^###? ", text):
+        return shard_entries(str(f), text), True
+    m = DATE.search(f.name) or DATE.search(text)
+    return [Entry(str(f), text.strip(), m.group(1) if m else "")], bool(DATE.match(f.name))
+
+
 def journal_entries(paths: list[Path]) -> list[Entry]:
-    """Entries from the journal: one `- ` line per entry in a file, one file per entry in a directory.
+    """Entries from the journal: one `- ` line per entry in a file, `directory_entries` in a directory.
 
     A `decisions.md` brings its `decisions-archive.md` along when one sits next to it.
     """
@@ -124,7 +163,7 @@ def journal_entries(paths: list[Path]) -> list[Entry]:
         if not p.exists():
             raise RecallError(f"journal not found: {p}")
         if p.is_dir():
-            files.extend(sorted(x for x in p.rglob("*.md") if x.name.lower() != "readme.md"))
+            files.extend(sorted(x for x in p.rglob("*.md") if x.name.lower() not in SERVICE_FILES))
             continue
         files.append(p)
         archive = p.with_name(ARCHIVE)
@@ -132,16 +171,24 @@ def journal_entries(paths: list[Path]) -> list[Entry]:
             files.append(archive)
     files = list(dict.fromkeys(files))  # an archive also named on the command line is read once
     entries: list[Entry] = []
+    unknown: list[str] = []
     for f in files:
-        text = f.read_text(encoding="utf-8")
-        if any(f.is_relative_to(p) for p in paths if p.is_dir()):
-            m = DATE.search(f.name) or DATE.search(text)
-            entries.append(Entry(str(f), text.strip(), m.group(1) if m else ""))
+        home = next((p for p in paths if p.is_dir() and f.is_relative_to(p)), None)
+        if home:
+            found, known = directory_entries(f)
+            entries += found
+            if not known:
+                unknown.append(f.relative_to(home).as_posix())
             continue
-        for line in text.splitlines():
+        for line in f.read_text(encoding="utf-8").splitlines():
             if line.startswith("- "):
                 m = DATE.match(line, 2)
                 entries.append(Entry(str(f), line[2:].strip(), m.group(1) if m else ""))
+    if unknown:
+        print(
+            "lessons: in no known format, read whole as one entry each: " + ", ".join(unknown),
+            file=sys.stderr,
+        )
     return entries
 
 
@@ -179,7 +226,8 @@ def render(hits: list[Entry], refs: set[int], commits: int, files: list[str], li
         # An outcome line ends on its lesson, so a long entry keeps its head and its tail.
         text = flat if len(flat) <= EXCERPT else f"{flat[:HEAD]} … {flat[HEAD - EXCERPT :]}"
         named = " ".join(f"#{n}" for n in sorted(e.refs))
-        lines.append(f"- [{e.date or 'undated'} {e.kind} {named}] {text}")
+        place = f" {Path(e.source).name}:{e.line}" if e.line else ""
+        lines.append(f"- [{e.date or 'undated'} {e.kind} {named}{place}] {text}")
     if len(hits) > limit:
         lines.append(f"… {len(hits) - limit} older entries not shown (raise --limit to see them)")
     return "\n".join(lines)

@@ -7,7 +7,8 @@
 - [AGENTS.md](AGENTS.md): Process rules — development workflow, merge gates, engineering posture, delegation
 - [config/SOUL.md](config/SOUL.md): Agent identity, personality, judgment calibration
 - [GLOSSARY.md](GLOSSARY.md): Domain glossary, invariants, architectural model
-- [README.md](README.md): Project overview and setup instructions
+- [README.md](README.md): Project overview, install, what each skill does
+- [docs/file-hierarchy.md](docs/file-hierarchy.md): Which file does what, who reads it and when
 - [Decisions](docs/decisions/): Dated decision journal
 - [Research](docs/research/): Dated research reports
 - [ADRs](docs/adr/): Architecture Decision Records

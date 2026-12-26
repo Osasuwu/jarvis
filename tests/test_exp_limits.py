@@ -166,6 +166,39 @@ def test_an_agent_run_past_the_wall_clock_limit_is_killed_and_recorded_as_killed
     ]
 
 
+# Python block-buffers a piped stdout: without the wrapper's PYTHONUNBUFFERED the row never leaves
+# the process, and the kill loses it.
+PRINTS = """import time
+print("row 1")
+time.sleep(120)
+"""
+
+
+def test_what_a_python_harness_printed_without_a_flush_survives_the_kill(tmp_path):
+    settings = LIMITS.replace("wall_clock_seconds = 3600", "wall_clock_seconds = 3")
+    repo = make_repo(tmp_path, settings, files={"prints.py": PRINTS})
+    args = run_args()
+    args = args[: args.index("--") + 1] + [sys.executable, "prints.py"]
+
+    exp(repo, *args, env=AGENT, timeout=40)
+
+    _, record, _, _ = only_run(repo)
+    assert record["end"]["killed"] == {"reason": "wall-clock limit", "limit_seconds": 3}
+    stdout = run_dirs(repo)[0] / "channels" / "stdout.txt"
+    assert stdout.read_text(encoding="utf-8").splitlines() == ["row 1"]
+
+
+def test_a_set_and_empty_variable_keeps_python_buffered(tmp_path):
+    """The way out RUN.md gives a harness whose threads or processes print at once."""
+    show = 'import os; print(repr(os.environ["PYTHONUNBUFFERED"]))\n'
+    repo = make_repo(tmp_path, files={"show.py": show})
+    args = run_args()
+    args = args[: args.index("--") + 1] + [sys.executable, "show.py"]
+
+    assert exp(repo, *args).stdout.splitlines()[-1] == "'1'"
+    assert exp(repo, *args, env={"PYTHONUNBUFFERED": ""}).stdout.splitlines()[-1] == "''"
+
+
 # A harness that does what SKILL.md step 6 asks: each row is flushed as it is written,
 # then it hangs past any limit a test sets.
 TRIALS = """import os, pathlib, time

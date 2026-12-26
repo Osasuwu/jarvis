@@ -10,10 +10,7 @@ does gh/repos.conf I/O.
 
 Built on the injectable I/O callables of gather_common.py (RunGhFn, NowFn)
 and their default gh implementation. repos.conf is read through its own
-ReadReposConfEntriesFn seam because none of gather_common.py's
-callables expose token data — parse_repos_conf is documented as "must never
-change shape" (#1059) — and repos_conf.py's own docstring names the
-weekly-release skill as the intended consumer of parse_repos_conf_entries.
+ReadReposConfEntriesFn seam, since none of those callables covers it.
 """
 
 from __future__ import annotations
@@ -113,6 +110,9 @@ class RepoWindowResult:
     window_start: str = ""
     window_end: str = ""
     window_truncated: bool = False
+    # "<source>: <what gh said>" per source that could not be read whole. A repo with one is not
+    # to be released: an unread source looks exactly like a quiet week.
+    errors: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -129,6 +129,7 @@ class RepoWindowResult:
             "window_start": self.window_start,
             "window_end": self.window_end,
             "window_truncated": self.window_truncated,
+            "errors": self.errors,
         }
 
 
@@ -173,6 +174,58 @@ def _reverted_pr_number(pr_body: str) -> str | None:
     return m.group(1) if m else None
 
 
+# GitHub's search returns at most 1000 results, so a full page of that size may be cut.
+_SEARCH_LIMIT = 1000
+
+
+def _said(result: dict) -> str:
+    """What a failed gh call answered, on one line."""
+    return " ".join((result.get("stderr") or "").split()) or f"gh exited {result['returncode']}"
+
+
+def _list_since(
+    repo: str, run_gh: RunGhFn, kind: str, state: str, since: str, fields: str
+) -> tuple[list[dict], Provenance]:
+    """The rows of one `gh <kind> list --search <since>`; not ok, with the reason, when gh failed,
+    answered no JSON list or filled the page.
+
+    `since` is a search date (`closed:>=2026-08-01`): a plain list is ordered by creation, so its
+    first N rows leave out an old issue closed this week. It names the day only; the caller cuts to
+    the window's exact bounds."""
+    start = time.time()
+    result = run_gh(
+        repo,
+        [
+            kind,
+            "list",
+            "--state",
+            state,
+            "--search",
+            since,
+            "--limit",
+            str(_SEARCH_LIMIT),
+            "--json",
+            fields,
+        ],
+    )
+    prov = Provenance(ran=True, ok=False, input_rows=-1, age=time.time() - start)
+    if result["returncode"] != 0:
+        prov.error = _said(result)
+        return [], prov
+    try:
+        rows = json.loads(result["stdout"])
+    except json.JSONDecodeError as exc:
+        prov.error = f"gh printed no JSON: {exc}"
+        return [], prov
+    if len(rows) >= _SEARCH_LIMIT:
+        prov.error = (
+            f"{since}: {_SEARCH_LIMIT} rows came back, the search's limit; the rest is unread"
+        )
+        return [], prov
+    prov.ok = True
+    return rows, prov
+
+
 def _gather_prior_releases(repo: str, run_gh: RunGhFn, now: float) -> tuple[list[dict], Provenance]:
     """Semver (vX.Y.Z) release history, most-recent-first — the shape
     trust_ramp_state() expects, and the source of compute_window()'s
@@ -191,7 +244,8 @@ def _gather_prior_releases(repo: str, run_gh: RunGhFn, now: float) -> tuple[list
     ok = result["returncode"] == 0
     elapsed = time.time() - start
     prov = Provenance(ran=True, ok=ok, input_rows=-1, age=elapsed)
-    if not ok or not result["stdout"]:
+    if not ok:
+        prov.error = _said(result)
         return [], prov
 
     releases: list[dict] = []
@@ -201,8 +255,10 @@ def _gather_prior_releases(repo: str, run_gh: RunGhFn, now: float) -> tuple[list
             continue
         try:
             row = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        except json.JSONDecodeError as exc:
+            # Dropping the row would make an older release the latest one and widen the window.
+            prov.ok, prov.error = False, f"a release row is not JSON: {exc}"
+            return [], prov
         if not _SEMVER_TAG_RE.match(row.get("tag_name") or ""):
             continue
         releases.append(
@@ -244,30 +300,12 @@ def _gather_merged_window(
     entry also carries `is_experiment` - True when the PR changed a file under
     one of the prefixes. `files` is requested only then, so a repo without the
     token issues the same query as before.
-
-    ceiling: single un-paginated `gh pr list --limit 100`; a repo merging
-    more than 100 PRs in one week would silently truncate. Extend with
-    --paginate (mirroring _gather_prior_releases) if a tracked repo ever
-    approaches that volume.
     """
-    start = time.time()
     fields = "number,title,mergedAt,author,body"
     if experiment_prefixes:
         fields += ",files"
-    result = run_gh(
-        repo,
-        ["pr", "list", "--state", "merged", "--limit", "100", "--json", fields],
-    )
-    ok = result["returncode"] == 0
-    elapsed = time.time() - start
-    prov = Provenance(ran=True, ok=ok, input_rows=-1, age=elapsed)
-    if not ok or not result["stdout"]:
-        return [], set(), prov
-
-    try:
-        prs = json.loads(result["stdout"])
-    except json.JSONDecodeError:
-        prov.ok = False
+    prs, prov = _list_since(repo, run_gh, "pr", "merged", f"merged:>={start_iso[:10]}", fields)
+    if not prov.ok:
         return [], set(), prov
 
     entries: list[dict] = []
@@ -312,44 +350,25 @@ def _gather_closed_issues_window(
     pr_linked_issue_refs: set[str],
 ) -> tuple[list[dict], set[str], Provenance]:
     """Closed issues in [start_iso, end_iso) not already represented by a
-    merged PR in the same window (`pr_linked_issue_refs`), excluding issues
-    closed as not_planned — declined work isn't release content.
-
-    ceiling: single un-paginated `gh issue list --limit 100`; a repo closing
-    more than 100 issues in one week would silently truncate. Extend with
-    --paginate (mirroring _gather_prior_releases) if a tracked repo ever
-    approaches that volume.
+    merged PR in the same window (`pr_linked_issue_refs`). Only issues closed
+    as COMPLETED count: declined (NOT_PLANNED) and DUPLICATE ones are not
+    release content.
     """
-    start = time.time()
-    result = run_gh(
+    issues, prov = _list_since(
         repo,
-        [
-            "issue",
-            "list",
-            "--state",
-            "closed",
-            "--limit",
-            "100",
-            "--json",
-            "number,title,closedAt,stateReason",
-        ],
+        run_gh,
+        "issue",
+        "closed",
+        f"closed:>={start_iso[:10]}",
+        "number,title,closedAt,stateReason",
     )
-    ok = result["returncode"] == 0
-    elapsed = time.time() - start
-    prov = Provenance(ran=True, ok=ok, input_rows=-1, age=elapsed)
-    if not ok or not result["stdout"]:
-        return [], set(), prov
-
-    try:
-        issues = json.loads(result["stdout"])
-    except json.JSONDecodeError:
-        prov.ok = False
+    if not prov.ok:
         return [], set(), prov
 
     entries: list[dict] = []
     refs: set[str] = set()
     for issue in issues:
-        if issue.get("stateReason") == "not_planned":
+        if issue.get("stateReason") != "COMPLETED":
             continue
         closed_at = issue.get("closedAt") or ""
         if not (start_iso <= closed_at < end_iso):
@@ -381,36 +400,16 @@ def _gather_remaining_issues(
     issue touched for an unrelated reason (e.g. relabeled) would count. This
     is drafted into prose by the calling agent, not rendered verbatim, so a
     false positive here is a minor drafting nuisance, not a linter failure.
-
-    ceiling: also a single un-paginated `gh issue list --limit 100`; a repo
-    with more than 100 open milestone-attached issues touched in one week
-    would silently truncate. Extend with --paginate (mirroring
-    _gather_prior_releases) if a tracked repo ever approaches that volume.
     """
-    start = time.time()
-    result = run_gh(
+    issues, prov = _list_since(
         repo,
-        [
-            "issue",
-            "list",
-            "--state",
-            "open",
-            "--limit",
-            "100",
-            "--json",
-            "number,title,updatedAt,milestone",
-        ],
+        run_gh,
+        "issue",
+        "open",
+        f"updated:>={start_iso[:10]}",
+        "number,title,updatedAt,milestone",
     )
-    ok = result["returncode"] == 0
-    elapsed = time.time() - start
-    prov = Provenance(ran=True, ok=ok, input_rows=-1, age=elapsed)
-    if not ok or not result["stdout"]:
-        return [], prov
-
-    try:
-        issues = json.loads(result["stdout"])
-    except json.JSONDecodeError:
-        prov.ok = False
+    if not prov.ok:
         return [], prov
 
     remaining: list[dict] = []
@@ -545,6 +544,13 @@ def gather(
             if e.get("reverts")
         ]
 
+        sources = {
+            WeeklyReleaseSourceKind.GH_RELEASES: releases_prov,
+            WeeklyReleaseSourceKind.GH_MERGED_PRS: merged_prov,
+            WeeklyReleaseSourceKind.GH_CLOSED_ISSUES: closed_prov,
+            WeeklyReleaseSourceKind.GH_MILESTONE_ISSUES: remaining_prov,
+        }
+
         repo_result = RepoWindowResult(
             repo=repo,
             lang=entry.tokens.get("lang", ""),
@@ -559,16 +565,12 @@ def gather(
             window_start=window.start,
             window_end=window.end,
             window_truncated=window.truncated,
+            errors=[f"{kind}: {prov.error}" for kind, prov in sources.items() if not prov.ok],
         )
         result.repos.append(repo_result)
-        result.provenance[f"{repo}:{WeeklyReleaseSourceKind.GH_RELEASES}"] = releases_prov.to_dict()
-        result.provenance[f"{repo}:{WeeklyReleaseSourceKind.GH_MERGED_PRS}"] = merged_prov.to_dict()
-        result.provenance[f"{repo}:{WeeklyReleaseSourceKind.GH_CLOSED_ISSUES}"] = (
-            closed_prov.to_dict()
-        )
-        result.provenance[f"{repo}:{WeeklyReleaseSourceKind.GH_MILESTONE_ISSUES}"] = (
-            remaining_prov.to_dict()
-        )
+        result.errors += [f"{repo}: {error}" for error in repo_result.errors]
+        for kind, prov in sources.items():
+            result.provenance[f"{repo}:{kind}"] = prov.to_dict()
 
     return result
 

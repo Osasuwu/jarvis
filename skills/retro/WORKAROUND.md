@@ -42,6 +42,11 @@ Count it when one of these happened **because no connected tool provided the cap
   several calls;
 - a short ordinary shell command (`grep`, `ls`, `python script.py`) that is just the normal way to do
   the step;
+- waiting for work in the background with what the harness has for it: a shell command run in the
+  background, an `until` or sleep loop in one included, `gh pr checks --watch`, `gh run watch`, the
+  Monitor tool;
+- a throwaway script that answers one question about this session's own code (compare two syntax
+  trees, count imports, list unused names, move a block): that is programming, not a missing tool;
 - a step held back by a permission rule, a safety rule, a hook denial or the user's choice;
 - a bug or outage in a tool that is connected (a flaky CI, a crashing server), unless the session
   then built a replacement for it;
@@ -51,7 +56,7 @@ Count it when one of these happened **because no connected tool provided the cap
   recorded under them already.
 
 When unsure, record it and say why in `note`: the ledger collects candidates, and a capability is
-proposed only once two sessions show it.
+proposed only once two occasions (a day in a project) within 28 days show it.
 
 ## For each workaround, record
 

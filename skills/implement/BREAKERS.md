@@ -28,7 +28,10 @@ NUMSTAT=$(git --attr-source="$BASE" diff --numstat "$BASE"...HEAD -- . ':(exclud
 LINES=$(printf '%s\n' "$NUMSTAT" | awk '$1 != "-" { s += $1 + $2 } END { print s + 0 }')
 DANGER=no
 if [ -n "$DANGER_RE" ]; then
-  git diff --name-only -z --no-renames "$BASE"...HEAD | grep -qzE "$DANGER_RE" && DANGER=yes
+  git diff --name-only -z --no-renames "$BASE"...HEAD > <scratch>/breaker-paths
+  HIT=0; grep -qzE -e "$DANGER_RE" <scratch>/breaker-paths || HIT=$?
+  rm -f <scratch>/breaker-paths
+  case "$HIT" in 0) DANGER=yes ;; 1) ;; *) echo "grep cannot read DANGER_RE: $DANGER_RE" >&2; exit 1 ;; esac
 fi
 case "$RISK" in HIGH|CRITICAL) N=2 ;; MEDIUM) N=1 ;; LOW) N=0 ;; esac
 if [ "$DANGER" = yes ] && [ "$N" -lt 2 ]; then N=2; fi
@@ -46,7 +49,7 @@ echo "breakers: count=$N second-round=$SECOND sha=$(git rev-parse HEAD) risk=$RI
 - **Where.** Only a repo whose default branch carries the rules file; elsewhere the block prints the skip and the PR gets no breaker section. The rules come from a freshly fetched `origin/$DEFAULT` (an explicit refspec, so a single-branch clone gets the ref too), so a PR cannot write its own brief or switch the step on for itself. The block names it in full, `refs/remotes/origin/$DEFAULT`: a tag or a local branch called `origin/$DEFAULT` would win over the short name.
 - **How many (B3).** HIGH/CRITICAL 2, MEDIUM 1, LOW none. A diff on the danger paths (`$DANGER_RE`) gets at least 2, refactor included (a file moved out of them counts: `--no-renames` lists both sides): there the breakers confirm the behaviour did not change. Every path the rules' danger row names is raised; a path only some other row names gets its tier's count. The run takes that row as it stands: the skill adds no path and drops none, so a path that should not count is an edit to the repo's rules file, never a carve-out here.
 - **Size (B4).** Lines are counted without lock files (`*.lock`, `*-lock.json`, `*-lock.yaml`), snapshots (`*.snap`) and generated code where `.gitattributes` marks it `linguist-generated` or `linguist-generated=true`. The attributes are read from `origin/$DEFAULT` (`--attr-source`, git 2.41 or later), so a PR that marks its own code generated does not shrink its own count. Above 600 the rules add a round on another lens, alongside step 6's independent review and a green CI: the second round always runs, and at LOW, with no round otherwise, that round is the one breaker (`count=1`). Otherwise the second round runs only after a fix. A PR never gets more than 3 breakers.
-- A skip line is the run log's record of why no breaker ran; only two exist, an absent rules file and LOW off the danger paths at 600 lines or fewer. Any other failure (unset or unknown `RISK`, unset `DANGER_RE`, dirty tree, failed fetch, no `origin/$DEFAULT`, a rules file that cannot be written, empty diff, a failed line count) stops the block with a non-zero exit; it is fixed and re-run, never read as a skip.
+- A skip line is the run log's record of why no breaker ran; only two exist, an absent rules file and LOW off the danger paths at 600 lines or fewer. Any other failure (unset or unknown `RISK`, `DANGER_RE` unset or not a regex grep reads, dirty tree, failed fetch, no `origin/$DEFAULT`, a rules file that cannot be written, empty diff, a failed line count) stops the block with a non-zero exit; it is fixed and re-run, never read as a skip.
 
 ## Round 1
 

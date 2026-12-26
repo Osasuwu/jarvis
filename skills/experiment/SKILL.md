@@ -244,6 +244,8 @@ classifying, working or closing one. At their moment:
 - **Label.** Filing or taking one without `experiment`: add it when
   `gh label list --search experiment --json name` prints that exact name (the search is fuzzy);
   a repo without it, go without.
+- **Search plan.** A grill that ends with a measure and a target but no criteria for the solution
+  hands over a search plan, not a design: [SEARCH-PLAN.md](SEARCH-PLAN.md), read before writing one.
 - **Negative result.** A false criterion is still recorded, in the record's verdict and in the PR
   and the issue, exactly as a positive one (criterion, what the run produced, true or false), from
   step 9's checked draft; a sentence added or changed there goes through the check again when

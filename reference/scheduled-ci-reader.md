@@ -42,9 +42,8 @@ the jarvis checkout (§ Setting it up). A plugin update replaces the plugin's ow
 you write goes in the checkout. With no list in either place the run fails and the `FAILED` line
 says which file to copy where.
 
-A watch on a frequent trigger (a `pull_request_target` workflow, say, jarvis#2312)
-is read for its red runs: a persistent failure shows in any 50-run page, but a busy day can push
-runs past the page (a `GAP` line), and the Monday summary undercounts that workflow's week.
+A watch on a frequent trigger (a `pull_request_target` workflow, say, jarvis#2312) is read page by
+page, up to the 1000 runs GitHub lists. When that is not enough, the messages say so (§ Rules).
 
 ## Rules
 
@@ -73,9 +72,11 @@ runs past the page (a `GAP` line), and the Monday summary undercounts that workf
 - The summary is due when the most recent Monday is later than the last summary sent, so a host
   that was off on Monday sends it on its next run. It counts finished runs created from that
   Monday minus 7 days up to the Sunday.
-- GitHub is read with one run-list call per workflow (50 runs) and one jobs call per red run
-  being handled. If the last handled run is older than those 50, a `GAP` line says so; the runs
-  in between are not fetched.
+- GitHub is read with one jobs call per red run being handled and one run-list call per 100 runs of
+  a workflow, back to the last handled run and, on a summary day, to the start of its week; at most
+  10 calls. If the last handled run is older than those 1000, a `GAP` line and the workflow's
+  message say so (`Scheduled CI not read whole: …` when there is no alert to carry it); a week the
+  calls did not reach the start of is counted as `at least N runs, … (only the newest 1000 were read)`.
 
 ## State, log, exit codes
 
@@ -93,7 +94,7 @@ State and the send log live on the machine, never in the repo: `~/.jarvis/schedu
 | Exit | Meaning |
 |---|---|
 | 0 | every read and every send worked (also when there was nothing to send) |
-| 1 | a send or a read failed (`scheduled_ci_reader: FAILED — …` on stderr, the other workflows are still handled), or the device is not the routine host (`refused: …`) |
+| 1 | a send or a read failed (`scheduled_ci_reader: FAILED — …` on stderr, the other workflows are still handled), or the device is not the routine host or its `config/device.json` cannot be read (`refused: …`, which says which) |
 | 2 | bad arguments |
 
 Telegram credentials (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOW_USER_ID`) are resolved by

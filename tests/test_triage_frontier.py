@@ -392,6 +392,22 @@ def test_rest_fetch_buckets_the_fixture_as_the_graphql_fetch_does(frontier, issu
     assert frontier.bucket(frontier.fetch_rest(REPO, get), REPO) == frontier.bucket(issues, REPO)
 
 
+def test_an_empty_answer_is_a_failed_read_not_an_unblocked_issue(frontier, issues):
+    routes = as_rest(issues)
+
+    def get(path):
+        return (
+            ""
+            if path.split("?")[0].endswith("/blocked_by")
+            else json.dumps(routes[path.split("?")[0]])
+        )
+
+    with pytest.raises(
+        frontier.FetchError, match=r"gh returned non-JSON output for repos/.+/blocked_by$"
+    ):
+        frontier.fetch_rest(REPO, get)
+
+
 def test_main_reads_rest_in_a_cloud_session_and_says_what_it_misses(
     frontier, issues, monkeypatch, capsys
 ):

@@ -86,13 +86,14 @@ def test_experiment_tickets_section_names_the_label_literal() -> None:
     assert re.search(rf"`{LABEL}` label", section), f"the section must name the `{LABEL}` label"
 
 
-def test_grill_empirical_runs_section_links_to_the_experiment_skill() -> None:
-    """/grill's `### Empirical runs` section links the experiment skill.
-
-    /grill links the experiment skill elsewhere too (the search plan), so the file-wide link test
-    stays green without this section's link.
-    """
+def test_grill_sends_an_empirical_run_and_a_search_task_to_the_experiment_skill() -> None:
+    """/grill keeps one paragraph for each and no copy of the rules. Each has its own link, so the
+    file-wide test above stays green when one of them loses it."""
     text = (SKILLS / "grill" / "SKILL.md").read_text(encoding="utf-8")
-    assert LINK_RE.search(_section(text, "### Empirical runs")), (
-        "Empirical runs must link the skill"
-    )
+    for opening, target in (
+        ("**A plan that rests on an empirical run**", "../experiment/SKILL.md"),
+        ("**A search task**", "../experiment/SEARCH-PLAN.md"),
+    ):
+        paragraph = next((p for p in text.split("\n\n") if p.startswith(opening)), "")
+        assert f"]({target})" in paragraph, f"{opening}: no link to {target}"
+        assert (SKILLS / "grill" / target).resolve().is_file()

@@ -30,6 +30,17 @@ MULTILINE = "spans more than one line"
 ALTERNATIVE = "Write the code to a file with the Write tool, then run the file"
 
 
+# The other advice: the program is already in a file.
+SAVED = re.compile(r"The program is saved as `([^`]+)`: run that file")
+
+
+@pytest.fixture(autouse=True)
+def temp_folder(tmp_path, monkeypatch):
+    """The refusal saves the program under the temp folder."""
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.setenv(name, str(tmp_path))
+
+
 def run_hook(command: str, tool: str = "Bash") -> subprocess.CompletedProcess:
     payload = {
         "hook_event_name": "PreToolUse",
@@ -118,7 +129,7 @@ ALLOWED = [
 
 
 @pytest.mark.parametrize("tool,command,reason", DENIED)
-def test_code_from_stdin_or_a_multi_line_c_is_denied_with_the_write_a_file_alternative(
+def test_code_from_stdin_or_a_multi_line_c_is_denied_with_a_file_to_run_or_to_write(
     tool, command, reason
 ):
     proc = run_hook(command, tool)
@@ -126,7 +137,80 @@ def test_code_from_stdin_or_a_multi_line_c_is_denied_with_the_write_a_file_alter
     assert proc.returncode == 2, (command, stderr)
     assert stderr.startswith(PREFIX), stderr
     assert reason in stderr, stderr
-    assert ALTERNATIVE in stderr, stderr
+    assert (ALTERNATIVE in stderr) != bool(SAVED.search(stderr)), stderr
+
+
+BODY = "import re\nprint(re.sub(r'\\d+', \"$x `y`\", 'a1'))"
+HANDED_BACK = [
+    ("Bash", f"cd repo && python - a.txt <<'EOF' | head\n{BODY}\nEOF\necho done", BODY),
+    ("Bash", f'python <<"EOF"\n{BODY}\nEOF', BODY),
+    ("Bash", f"cat <<'EOF' | python3 -\n{BODY}\nEOF", BODY),
+    ("Bash", "python - <<-'EOF'\n\tprint(1)\n\tEOF", "print(1)"),
+    ("Bash", "python -c 'a = 1\nprint(a)'", "a = 1\nprint(a)"),
+    ("PowerShell", f"@'\n{BODY}\n'@ | python -", BODY),
+    ("PowerShell", f"@'\r\n{BODY}\r\n'@ | & 'C:\\Python312\\python.exe' -", BODY),
+]
+
+
+@pytest.mark.parametrize("tool,command,program", HANDED_BACK)
+def test_the_refused_program_comes_back_as_a_file_word_for_word(tool, command, program):
+    stderr = run_hook(command, tool).stderr.decode("utf-8")
+    path = Path(SAVED.search(stderr)[1])
+    assert path.suffix == ".py"
+    assert path.read_text(encoding="utf-8") == program + "\n"
+    assert ALTERNATIVE not in stderr
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="runs the saved file")
+def test_a_node_program_comes_back_as_a_file_node_runs():
+    stderr = run_hook(
+        "node - <<'EOF'\nconsole.log(typeof require('fs').readFileSync)\nEOF"
+    ).stderr.decode("utf-8")
+    ran = subprocess.run(
+        ["node", SAVED.search(stderr)[1]], capture_output=True, text=True, timeout=30
+    )
+    assert ran.stdout == "function\n", ran.stderr
+
+
+# Where the text the interpreter would get is not certain, or is not the text in the command.
+@pytest.mark.parametrize(
+    "tool,command",
+    [
+        ("Bash", "python - <<EOF\nprint('$HOME')\nEOF"),
+        ("Bash", 'python -c "a = 1\nprint($a)"'),
+        ("Bash", "cat > notes.txt <<'EOF'\nnot code\nEOF\ncat x.py | python -"),
+        ("Bash", "sed s/a/b/ <<'EOF' | python -\nprint('a')\nEOF"),
+        ("Bash", "python - <<'A'\nprint(1)\nA\npython - <<'B'\nprint(2)\nB"),
+        ("PowerShell", "@'\nnot code\n'@ | Set-Content n.txt; Get-Content x.py | py -3 -"),
+        # data for a script, beside the refused command
+        ("Bash", "python tool.py <<'EOF'\n{}\nEOF\ncat x.py | python -"),
+        ("Bash", "cat <<'EOF' | python tool.py\n{}\nEOF\ncat x.py | python -"),
+        ("Bash", "cat x.py | python - a && python run.py <<'EOF'\ndata\nEOF"),
+        ("Bash", "grep -v python - <<'EOF' | python -\nprint(1)\nEOF"),
+        ("PowerShell", "@'\n{}\n'@ | python tool.py; Get-Content x.py | python -"),
+        # an opener line that is not the whole of it, or whose stdin is something else
+        ("Bash", "python - <<'EOF' \\\n  2>&1 | head\nprint(1)\nEOF"),
+        ("Bash", "python - <<'EOF' 'a\nb'\nprint(1)\nEOF"),
+        ("Bash", "python - <<'EOF' < x.py\nprint(1)\nEOF"),
+        ("Bash", "cat x.py | python - 3<<'EOF'\nprint(1)\nEOF"),
+        # heredoc text inside a `-c` program, which the splitter drops
+        ("Bash", 'python -c \'s = """\ncat <<EOF\nhi\nEOF\n"""\nprint(s)\''),
+        # a lone surrogate, which no file can hold
+        ("Bash", "python - <<'EOF'\nprint('\ud83d')\nEOF"),
+    ],
+)
+def test_a_program_it_cannot_be_sure_of_is_not_saved(tool, command, tmp_path):
+    proc = run_hook(command, tool)
+    stderr = proc.stderr.decode("utf-8")
+    assert proc.returncode == 2
+    assert ALTERNATIVE in stderr and not SAVED.search(stderr)
+    assert not list(tmp_path.rglob("*.py"))
+
+
+def test_a_folder_it_cannot_write_still_refuses(tmp_path):
+    (tmp_path / "jarvis-stdin-code").write_text("a file in the way")
+    proc = run_hook("python - <<'EOF'\nprint(1)\nEOF")
+    assert proc.returncode == 2 and ALTERNATIVE in proc.stderr.decode("utf-8")
 
 
 # The Terminal-panel tool's command runs in PowerShell on Windows and in the host's sh over SSH, so it
@@ -156,7 +240,18 @@ def load_hook(monkeypatch):
     return module
 
 
-def test_a_guard_that_crashes_lets_the_call_through_with_a_stderr_note(monkeypatch, capsys):
+def let_through(stdout: str | bytes) -> str:
+    """The note to the user and the agent, with no permission decision."""
+    out = json.loads(stdout)
+    note = out["systemMessage"]
+    assert out == {
+        "systemMessage": note,
+        "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note},
+    }
+    return note
+
+
+def test_a_guard_that_crashes_lets_the_call_through_and_says_so(monkeypatch, capsys):
     hook = load_hook(monkeypatch)
 
     def crash(command, tool):
@@ -168,23 +263,20 @@ def test_a_guard_that_crashes_lets_the_call_through_with_a_stderr_note(monkeypat
         sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps(event).encode("utf-8")))
     )
     assert hook.main() == 0
-    assert (
-        capsys.readouterr().err
-        == "stdin-code-guard: hook error, call let through: RuntimeError: guard bug\n"
+    assert let_through(capsys.readouterr().out) == (
+        "stdin-code-guard: hook error, call let through: RuntimeError: guard bug"
     )
 
 
 @pytest.mark.parametrize(
     "stdin", [b"not json", b"[1, 2]", b'{"tool_name": "Bash", "tool_input": "python -"}']
 )
-def test_an_event_it_cannot_read_passes_with_a_stderr_note(stdin):
+def test_an_event_it_cannot_read_passes_and_says_so(stdin):
     proc = subprocess.run(
         [sys.executable, str(SCRIPT)], input=stdin, capture_output=True, timeout=30
     )
     assert proc.returncode == 0
-    assert proc.stderr.decode("utf-8").startswith(
-        "stdin-code-guard: hook error, call let through: "
-    )
+    assert let_through(proc.stdout).startswith("stdin-code-guard: hook error, call let through: ")
 
 
 # --- AC4: registered for Bash and PowerShell -------------------------------------------------

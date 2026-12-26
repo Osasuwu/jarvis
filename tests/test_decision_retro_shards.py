@@ -181,6 +181,16 @@ def test_only_quarter_shards_with_answer_entries_are_read(tmp_path):
     assert rows(d) == []
 
 
+def test_a_directory_that_does_not_exist_is_named_on_stderr(tmp_path):
+    missing = tmp_path / "docs" / "decisions"
+    result = run(str(missing))
+    assert (result.returncode, result.stdout, result.stderr) == (
+        0,
+        "",
+        f"no such directory: {missing}\n",
+    )
+
+
 def test_a_review_or_a_reversal_is_the_entrys_follow_up(tmp_path):
     d = tmp_path / "decisions"
     put(

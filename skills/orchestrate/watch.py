@@ -15,10 +15,12 @@ commands"). It covers what the app does not wake the PM for:
 
 PR states are read with `gh pr view` every `--gh-every` seconds (default 600, and once at start, so a
 merge made before arming is seen at once). It reads the merge state only, never CI. A failed `gh`
-call is skipped: one network error must not end the watch, but three checks running where every
-call failed (expired auth, gh gone) end it, since the PM would otherwise rely on a dead watch.
+call is skipped: one network error must not end the watch, but a PR whose call failed three checks
+running (expired auth, a wrong number) ends it, since the PM would otherwise rely on a dead watch; so
+does a gh that is not on PATH, at once.
 Exit 0 always, with one of: `report: <n> reports (armed at <m>)`, `pr: <owner/repo#N> <STATE>[, ...]`,
-`gh: failing for <k> checks running, PR watch is off`, `heartbeat: <cap>s`.
+`gh: failing for <k> checks running: <owner/repo#N>[, ...]`, `gh: not found on PATH, PR watch is off`,
+`heartbeat: <cap>s`.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ import sys
 import time
 from pathlib import Path
 
-FAILING_CHECKS = 3  # checks in a row where every `gh` call failed: the PR watch is dead, say so
+FAILING_CHECKS = 3  # failed checks of one PR in a row: nobody watches it, say so
 
 
 def report_count(run: Path) -> int:
@@ -70,10 +72,11 @@ def main(argv: list[str] | None = None) -> int:
     run = Path(__file__).resolve().parent
     gh = shutil.which("gh") if a.pr else None
     if a.pr and gh is None:
-        print("watch: gh not found on PATH; watching reports only", file=sys.stderr)
+        print("gh: not found on PATH, PR watch is off")
+        return 0
     start = time.monotonic()
     last_gh = None
-    failing = 0
+    failing = dict.fromkeys(a.pr, 0)
     while True:
         n = report_count(run)
         if n > a.reports:
@@ -87,9 +90,10 @@ def main(argv: list[str] | None = None) -> int:
             if changed:
                 print("pr: " + ", ".join(changed))
                 return 0
-            failing = failing + 1 if all(s is None for s in states.values()) else 0
-            if failing >= FAILING_CHECKS:
-                print(f"gh: failing for {failing} checks running, PR watch is off")
+            failing = {ref: failing[ref] + 1 if s is None else 0 for ref, s in states.items()}
+            dead = [ref for ref, k in failing.items() if k >= FAILING_CHECKS]
+            if dead:
+                print(f"gh: failing for {FAILING_CHECKS} checks running: {', '.join(dead)}")
                 return 0
         if now - start >= a.cap:
             print(f"heartbeat: {a.cap:g}s")

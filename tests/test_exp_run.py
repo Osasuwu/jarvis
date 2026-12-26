@@ -25,6 +25,7 @@ from exp_repo import (
     EXP_DIR,
     EXP,
     INPUT,
+    SETTINGS,
     clean_env,
     exp,
     fake_gitleaks,
@@ -316,6 +317,27 @@ def test_criterion_hash_and_class_are_written_at_start_and_index_is_in_flight(tm
     assert record["start"]["criterion"]["sha256"] == sha(CRITERION), (
         "the start block is not rewritten at the end"
     )
+
+
+def test_a_criterion_outside_the_checkout_is_recorded_relative_to_it(tmp_path):
+    repo = make_repo(tmp_path)
+    (tmp_path / "outside.md").write_bytes(CRITERION)
+
+    done = exp(repo, *run_args("--criterion", str(tmp_path / "outside.md"), cls="confirmatory"))
+
+    assert done.returncode == 0, done.stderr
+    _, record, _, _ = only_run(repo)
+    assert record["start"]["criterion"]["path"] == "../outside.md"
+
+
+def test_an_index_in_git_names_a_run_kept_outside_the_checkout_relative_to_it(tmp_path):
+    repo = make_repo(tmp_path, SETTINGS.replace('"experiments/runs"', '"../runs"'))
+
+    done = exp(repo, *run_args())
+
+    assert done.returncode == 0, done.stderr
+    (index,) = index_files(repo)
+    assert load(index)["record"] == f"../runs/{index.stem}/record.json"
 
 
 def test_confirmatory_run_without_criterion_is_refused_and_names_the_switch(tmp_path):

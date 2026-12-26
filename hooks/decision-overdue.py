@@ -20,7 +20,9 @@ directory name are not read, and a session using one reads a journal elsewhere o
 
 An entry is a line `- YYYY-MM-DD — ...` (em dash, en dash or hyphen) holding
 `predicts: ... by YYYY-MM-DD`, due after its last `by` date; `predicts: none` has no date and is
-never due. Only the entry's own `· predicts:` field counts (Osasuwu/jarvis#2168): one opened by
+never due. A prediction that names its dates in another form (`through 2026-10-31`) is counted, not
+listed, once the last of them has passed or when none is a real date: which one it is due on would be
+a guess. Only the entry's own `· predicts:` field counts (Osasuwu/jarvis#2168): one opened by
 `·` after a space, the last if there are several, since the fields whose text may quote one come
 first. A `predicts:` an answer names or quotes is not it, so it sets neither whether the entry is
 listed nor its date, and neither does one opened inside a closed quote or code span in a later
@@ -63,6 +65,11 @@ shared date it would otherwise clear every entry of that day at once, most never
 entry left listed is a false alarm, cleared by a revisit in the quoted form. An entry cleared in
 silence is a prediction nobody judges.
 
+A repo that keeps its journal in quarter shards (`docs/decisions/<year>-Q<n>.md`) has its due entries
+listed with the others, read from the work tree by skills/decision-retro/shards.py. One decision per file
+(`docs/decisions/<date>-<slug>.md`) is not checked: its reviews are PR comments, which a session start
+does not fetch. A notice shown for another reason says so.
+
 Output is bounded: the count plus the MAX_LISTED entries due longest, oldest by-date first. Each
 distinct (date, label, exact) scans its date's entries once, however many lines repeat it: 2,000 entries
 on one date against 5,000 follow-ups with distinct labels take about 5 s, with fifty
@@ -86,6 +93,7 @@ from pathlib import Path
 MAX_LISTED = 5
 CLAUSE_CHARS = 120
 GIT_TIMEOUT_S = 5
+RETRO = Path(__file__).resolve().parents[1] / "skills" / "decision-retro"  # shards.py is there
 
 DATE = r"\d{4}-\d{2}-\d{2}"
 ENTRY = re.compile(rf"^- ({DATE})\s+[—–-]\s+(.*)$")
@@ -208,7 +216,8 @@ def _names(label: str, text: str, exact: bool = False) -> bool:
 
 
 def overdue(lines: list[str], today: date) -> list[tuple[str, str, str]]:
-    """(entry date, by date, first clause) of every due entry, oldest by-date first."""
+    """(entry date, by date, first clause) of every due entry, oldest by-date first; the by date is
+    "" for one whose date is not written `by YYYY-MM-DD`."""
     entries: dict[str, list[tuple[int, str]]] = {}  # date -> (line index, lowercased text)
     due = []
     for i, line in enumerate(lines):
@@ -223,6 +232,10 @@ def overdue(lines: list[str], today: date) -> list[tuple[str, str, str]]:
         by = parse_date(dates[-1]) if dates else None
         if by is not None and by < today:
             due.append((i, m.group(1), dates[-1], m.group(2)))
+        elif by is None and re.search(DATE, predicts):
+            named = [d for d in map(parse_date, re.findall(DATE, predicts)) if d]
+            if max(named, default=date.min) < today:
+                due.append((i, m.group(1), "", m.group(2)))
     resolved: set[int] = set()
     # One scan of a date's entries per distinct (date, label, exact), however many lines repeat it:
     # the entries the label names, and for a quoted revisit those whose first clause equals it.
@@ -320,16 +333,51 @@ def read_lines(memdir: Path) -> list[str]:
     return lines
 
 
-def render(due: list[tuple[str, str, str]], memdir: Path) -> str:
-    n = len(due)
-    count = f"{n} prediction" if n == 1 else f"{n} predictions"
-    out = [
-        f"Decision journal: {count} past the by-date that no follow-up names, in {memdir}. "
-        "Run /decision-retro to judge them."
+def shards_due(folder: Path, today: date) -> list[tuple[str, str, str]]:
+    """`overdue`'s rows for a repo's quarter shards."""
+    if not folder.is_dir():
+        return []
+    sys.path.append(str(RETRO))
+    import shards
+
+    def open_(follow: str) -> bool:
+        return follow == "-" or (
+            follow.startswith("recheck ") and follow.split()[1] < today.isoformat()
+        )
+
+    return [
+        (e.day, e.by, e.clause)
+        for e, follow in shards.rows(folder)
+        if e.by and e.by < today.isoformat() and open_(follow)
     ]
+
+
+def render(found: list[tuple[str, str, str]], places: str, per_file: bool = False) -> str:
+    """The notice; `places` names the journals the entries are in, `per_file` a repo journal not checked."""
+
+    def count(n: int) -> str:
+        return f"{n} prediction" if n == 1 else f"{n} predictions"
+
+    due = sorted((e for e in found if e[1]), key=lambda e: (e[1], e[0]))
+    n, undated = len(due), len(found) - len(due)
+    out = []
+    if due:
+        out.append(
+            f"Decision journal: {count(n)} past the by-date that no follow-up names, in {places}. "
+            "Run /decision-retro to judge them."
+        )
     out += [f"- {day} (due {by}): {clause}" for day, by, clause in due[:MAX_LISTED]]
     if n > MAX_LISTED:
         out.append(f"- … and {n - MAX_LISTED} more")
+    if undated:
+        out.append(
+            f"Decision journal: {count(undated)} with a passed date not written `by YYYY-MM-DD`, not listed, "
+            f"in {places}."
+        )
+    if per_file:
+        out.append(
+            "The decision files in docs/decisions are not checked here: /decision-retro reads them."
+        )
     return "\n".join(out)
 
 
@@ -340,10 +388,17 @@ def main() -> int:
         except ValueError:
             payload = {}
         cwd = payload.get("cwd") if isinstance(payload, dict) else None
-        memdir = memory_dir(str(cwd or os.getcwd()), Path.home())
-        due = overdue(read_lines(memdir), date.today())
+        cwd, today = str(cwd or os.getcwd()), date.today()
+        memdir = memory_dir(cwd, Path.home())
+        folder = Path(_git_roots(cwd)[0] or cwd) / "docs" / "decisions"
+        found = {memdir: overdue(read_lines(memdir), today), folder: shards_due(folder, today)}
+        due = [e for entries in found.values() for e in entries]
         if due:
-            text = render(due, memdir)
+            text = render(
+                due,
+                " and ".join(str(where) for where, entries in found.items() if entries),
+                per_file=any(folder.glob("[0-9]*-[0-9]*-[0-9]*-*.md")),
+            )
             # ASCII JSON (`…` for `…`): stdout under Claude Code on Windows is the ANSI code
             # page, which cannot encode journal text, and the error would silence the notice.
             print(
