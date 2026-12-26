@@ -46,10 +46,12 @@ for the quote, verbatim. Each claim gets one verdict:
 - `found` — the quote is in a cited source.
 - `NOT FOUND` — a cited source was fetched and the quote is not in it.
 - `unfetchable` — no cited source could be fetched as text, or each came back near-empty
-  (a script-rendered page, a bot check, a PDF on a machine without `pdftotext`). Check by hand.
+  (a script-rendered page, a bot check, a PDF on a machine without `pdftotext`). The reason stands
+  after each URL. Check by hand; `HTTP 404` may be a URL that never existed.
 - `no source` — the line has no readable quote and `[S<n>]`, or `## Sources` has no URL for it.
 
-It exits 1 on `NOT FOUND` and only then: a source that cannot be read never fails the run.
+It exits 1 on `NOT FOUND` and only then: a source that cannot be read never fails the run. Its last
+line says how many of the report's claims are labelled `quoted`: the others were not looked at.
 It checks wording only — whether the claim says more than the quote does stays the auditor's
 job. A checker that looks for a link in the quote's own paragraph cannot be used on these
 reports: a v7 claim line cites `[S<n>]`.
@@ -58,11 +60,9 @@ The gate check (`--gate`) is what the research-pass gates of `/to-spec` and
 `/improve-codebase-architecture` run on the candidate reports they found (jarvis#1939). Exit 0
 when at least one candidate passes, 1 when none does (every candidate's reasons are listed). A
 candidate passes when it passes the structural check, its status is `answered` (`open` means
-the question is still open, so the gate does not pass), it is at most GATE_MAX_AGE_DAYS old by
-the date in its file name, and it is a v7 report. `audit:` that is empty or a placeholder fails
-the structural check already. Pre-v7 reports (file name dated before V7_CUTOFF) were never
-audited by this checker's rules: PRE_V7_POLICY decides, `"miss"` (default) or `"pass"` (the
-structural, status and age checks still apply). One constant to flip.
+the question is still open, so the gate does not pass), and it is at most GATE_MAX_AGE_DAYS old by
+the date in its file name. `audit:` that is empty or a placeholder fails the structural check
+already.
 
 Sources are fetched over plain HTTP. Where `gh` is installed, a GitHub file that plain HTTP
 cannot read and every issue or pull request thread are read through it; where `pdftotext` is
@@ -74,19 +74,26 @@ Standard library only.
 from __future__ import annotations
 
 import html
+import http.client
+import io
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 import unicodedata
+import zipfile
+import zlib
 from datetime import date, timedelta
 import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
+from xml.etree import ElementTree
 
 STATUSES = ("answered", "open")
 VERDICTS = ("SUPPORTED", "PARTIAL", "UNSUPPORTED", "UNCHECKABLE")
@@ -94,11 +101,7 @@ DISPOSITION_STATES = ("landed", "deferred", "dropped")
 RECOMMENDATION_STATES = ("holds", "needs-experiment", "needs-decision", "open")
 REQUIRED_FIELDS = ("topic", "status", "audit")
 
-# Research-pass gate (`--gate`). /research v7 shipped on 2026-09-30: a
-# report dated before it has no audit table in this format. PRE_V7_POLICY is the one switch:
-# "miss" = such a report does not satisfy the gate; "pass" = it is judged like any other.
-V7_CUTOFF = date(2026, 9, 30)
-PRE_V7_POLICY = "miss"
+# Research-pass gate (`--gate`).
 GATE_MAX_AGE_DAYS = 60
 
 # `## Recommendations` (a state per recommendation, set by the auditor) is required at Save
@@ -505,21 +508,13 @@ def check_file(path: str | Path, require_disposition: bool = False) -> list[str]
     )
 
 
-def gate_problems(
-    text: str, filename: str, today: date | None = None, pre_v7_policy: str | None = None
-) -> list[str]:
+def gate_problems(text: str, filename: str, today: date | None = None) -> list[str]:
     """Why one report does not satisfy a research-pass gate; [] means it does."""
     today = today or date.today()
-    policy = pre_v7_policy or PRE_V7_POLICY
     problems: list[str] = []
     name_match = _FILENAME_RE.match(filename)
     if name_match:
         report_date = date.fromisoformat(name_match.group("date"))
-        if report_date < V7_CUTOFF and policy == "miss":
-            problems.append(
-                f"pre-v7: dated {report_date}, before the v7 format ({V7_CUTOFF}); "
-                "treated as a miss, run /research again"
-            )
         if today - report_date > timedelta(days=GATE_MAX_AGE_DAYS):
             problems.append(
                 f"stale: dated {report_date}, more than {GATE_MAX_AGE_DAYS} days before {today}"
@@ -565,6 +560,7 @@ _QUOTED_CLAIM_RE = re.compile(
     r"^\s*[-*]\s+\*\*C(?P<id>\d+)\*\*\s*\[quoted\].*?\s[—–-]+\s*[\"“](?P<quote>.+)[\"”]"
     r"\s*[—–-]+\s*(?P<refs>\[S\d+\].*)$"
 )
+_CLAIM_LINE_RE = re.compile(r"^\s*[-*]\s+\*\*C(\d+)\*\*")
 _QUOTED_LABEL_RE = re.compile(r"^\s*[-*]\s+\*\*C(\d+)\*\*\s*\[quoted\]")
 _SOURCE_REF_RE = re.compile(r"\[S(\d+)\]")
 _SOURCE_ENTRY_RE = re.compile(r"^\s*[-*]\s+\[S(\d+)\]")
@@ -651,27 +647,62 @@ class _TextExtractor(HTMLParser):
     _SKIP = {"script", "style", "noscript", "svg"}
     # MathML carries each formula twice: the rendered nodes and a TeX annotation.
     _MATH_COPY = {"annotation", "annotation-xml"}
+    # A block element starts a line, so page_text.py's output reads and greps by line.
+    _BLOCK = {
+        "p",
+        "div",
+        "li",
+        "tr",
+        "br",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "pre",
+        "section",
+        "article",
+        "table",
+        "ul",
+        "ol",
+        "dt",
+        "dd",
+        "blockquote",
+        "title",
+    }
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.parts_without_math_copy: list[str] = []
+        self.embedded: list[
+            str
+        ] = []  # the bodies of JSON script tags, where some sites keep the text
         self._skip = 0
         self._math_copy = 0
+        self._json = False
 
     def handle_starttag(self, tag, attrs):
+        if tag in self._BLOCK and not self._skip:
+            self.parts.append("\n")
+            self.parts_without_math_copy.append("\n")
+        self._json = tag == "script" and "json" in (dict(attrs).get("type") or "")
         if tag in self._SKIP:
             self._skip += 1
         if tag in self._MATH_COPY:
             self._math_copy += 1
 
     def handle_endtag(self, tag):
+        self._json = False
         if tag in self._SKIP and self._skip:
             self._skip -= 1
         if tag in self._MATH_COPY and self._math_copy:
             self._math_copy -= 1
 
     def handle_data(self, data):
+        if self._json:
+            self.embedded.append(data)
         if self._skip:
             return
         self.parts.append(data)
@@ -692,15 +723,30 @@ def _run_tool(argv: list[str]) -> bytes | None:
 run_tool = _run_tool
 
 
+def _pdf_tools() -> list[str]:
+    """`pdftotext`, and the copy Git for Windows ships, which is on PATH in Git Bash only."""
+    git = shutil.which("git") if os.name == "nt" else None
+    return ["pdftotext"] + [
+        str(p)
+        for up in (Path(git).parents if git else [])
+        if (p := up / "mingw64" / "bin" / "pdftotext.exe").is_file()
+    ][:1]
+
+
 def _pdf_text(body: bytes) -> str:
     """The text of a PDF through `pdftotext`. Raises ValueError when the tool gives none."""
     with tempfile.TemporaryDirectory() as folder:
         source = Path(folder) / "source.pdf"
         source.write_bytes(body)
-        out = run_tool(["pdftotext", "-enc", "UTF-8", "-q", str(source), "-"])
-    text = (out or b"").decode("utf-8", errors="replace")
+        out = None
+        for tool in _pdf_tools():
+            if (out := run_tool([tool, "-enc", "UTF-8", "-q", str(source), "-"])) is not None:
+                break
+    if out is None:
+        raise ValueError("a PDF, and pdftotext is not installed or failed")
+    text = out.decode("utf-8", errors="replace")
     if not text.strip():
-        raise ValueError("not a text page: a PDF, and pdftotext gave no text")
+        raise ValueError("a PDF, and pdftotext gave no text")
     # A word broken at a line end is on the page as "exam-\nple"; offer it joined as well.
     return text + "\n" + re.sub(r"(?<=\w)-\s*\n\s*(?=\w)", "", text)
 
@@ -726,13 +772,61 @@ def _json_strings(text: str) -> str:
     return "".join("\n" + string for string in found)
 
 
-def page_text(body: bytes, content_type: str) -> str:
-    """The text of a fetched page. Raises ValueError for a body that is not text (an image, a
+_WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+DOCX_MAX = 50_000_000  # bytes of document.xml: a zip can unpack to far more than it weighs
+
+
+def _docx_text(body: bytes) -> str:
+    """The paragraphs of a Word file, tables included, one per line. Raises ValueError when it is none."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(body)) as archive:
+            if archive.getinfo("word/document.xml").file_size > DOCX_MAX:
+                raise ValueError("a Word file too large to read")
+            xml = archive.read("word/document.xml")
+        if b"<!DOCTYPE" in xml[:2000]:  # Word writes none; an entity bomb needs one
+            raise ValueError("a Word file with a DOCTYPE")
+        root = ElementTree.fromstring(xml)
+    except (
+        LookupError,
+        zipfile.BadZipFile,
+        zlib.error,
+        EOFError,
+        OSError,
+        ElementTree.ParseError,
+        RuntimeError,
+    ):
+        raise ValueError("a zip file that is no Word document") from None
+    lines = []
+    for paragraph in root.iter(f"{_WORD}p"):
+        lines.append(
+            "".join(
+                "\t"
+                if node.tag == f"{_WORD}tab"
+                else "\n"
+                if node.tag == f"{_WORD}br"
+                else node.text or ""
+                for node in paragraph.iter()
+                if node.tag in (f"{_WORD}t", f"{_WORD}tab", f"{_WORD}br")
+            )
+        )
+    return "\n".join(lines)
+
+
+class ShellText(str):
+    """What a page built by scripts holds before they run: its few words and the text of its JSON. It can
+    show that a quote is on the page, not that it is missing."""
+
+
+def page_text(body: bytes, content_type: str, shell: bool = False) -> str:
+    """The text of a fetched page. `shell`: a web page with next to no text gives a ShellText when it
+    carries JSON, and ValueError when it does not; without it the few words come back as they are. Raises ValueError for a body that is not text (an image, a
     PDF no tool here can read): decoded as text it would be long enough to look fetched and
     hold no quote."""
     kind = content_type.split(";", 1)[0].strip().lower()
     if "pdf" in kind or body[:5] == b"%PDF-":
         return _pdf_text(body)
+    if body[:4] == b"PK\x03\x04":
+        return _docx_text(body)
     if not any(marker in kind for marker in _TEXT_TYPES):
         raise ValueError(f"not a text page: {kind or 'no content type'}")
     text = body.decode("utf-8", errors="replace")
@@ -745,6 +839,14 @@ def page_text(body: bytes, content_type: str) -> str:
     page = " ".join(parser.parts)
     if len(parser.parts_without_math_copy) != len(parser.parts):
         page += "\n" + " ".join(parser.parts_without_math_copy)
+    if shell and len(normalize(page)) < MIN_SOURCE_CHARS:
+        carried = "".join(_json_strings(data) for data in parser.embedded)
+        if not carried.strip():
+            raise ValueError(
+                f"only {len(normalize(page))} characters of text, so probably built by scripts "
+                f"({normalize(page)[:80]})"
+            )
+        return ShellText(page + carried)
     return page
 
 
@@ -817,12 +919,23 @@ def _github_thread(match: re.Match) -> str | None:
     return "\n".join(part.decode("utf-8", errors="replace") for part in parts)
 
 
-def _http_text(url: str) -> str:
+# What reading a source can fail with: the network, a body that is not text, and the AssertionError
+# html.parser raises on markup it cannot parse. Anything else is a bug here and must not read as a page.
+FETCH_ERRORS = (OSError, http.client.HTTPException, ValueError, AssertionError)
+
+
+def _why_unread(error: Exception) -> str:
+    if isinstance(error, urllib.error.HTTPError):
+        return f"HTTP {error.code}"
+    return " ".join(str(getattr(error, "reason", error)).split()) or type(error).__name__
+
+
+def _http_text(url: str, shell: bool = False) -> str:
     request = urllib.request.Request(url, headers={"User-Agent": "research check_artifact"})
     for attempt in range(3):
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
-                return page_text(response.read(), response.headers.get("Content-Type", ""))
+                return page_text(response.read(), response.headers.get("Content-Type", ""), shell)
         except urllib.error.HTTPError as error:
             if error.code != 429 or attempt == 2:
                 raise
@@ -830,7 +943,7 @@ def _http_text(url: str) -> str:
     raise AssertionError("unreachable")
 
 
-def fetch_url(url: str) -> str:
+def fetch_url(url: str, shell: bool = False) -> str:
     """The text of a source: over plain HTTP, and through `gh` for what GitHub shows only to
     a login (a private repository's file) or only in part (an issue or pull request thread)."""
     url = url.split("#", 1)[0]
@@ -841,12 +954,12 @@ def fetch_url(url: str) -> str:
     if blob:
         url = f"https://raw.githubusercontent.com/{blob.group(1)}/{blob.group(2)}"
     try:
-        page = _http_text(url)
-    except Exception:
+        page = _http_text(url, shell) if shell else _http_text(url)
+    except FETCH_ERRORS:
         page = _github_file(file_match) if file_match else None
         if page is None and thread is None:
             raise
-    return "\n".join(part for part in (page, thread) if part)
+    return "\n".join((page, thread)) if page and thread else page or thread or ""
 
 
 def _source_urls(lines: list[str]) -> dict[str, str]:
@@ -895,14 +1008,20 @@ def check_quotes_text(
     lines, _ = _split_audit_section(_blank_code_fences(body))
     urls = _source_urls(lines)
     cache: dict[str, str | None] = {}
+    unread: dict[str, str] = {}  # URL -> why its source is "unfetchable"
 
     def source(url: str) -> str | None:
         if url not in cache:
+            cache[url] = None
             try:
                 page = fetch(url)
-            except Exception:  # any failure to read a source is "unfetchable", never a crash
-                page = None
-            cache[url] = page if page and len(normalize(page)) >= MIN_SOURCE_CHARS else None
+            except FETCH_ERRORS as error:
+                unread[url] = _why_unread(error)
+            else:
+                if page and len(normalize(page)) >= MIN_SOURCE_CHARS:
+                    cache[url] = page
+                else:
+                    unread[url] = f"under {MIN_SOURCE_CHARS} characters"
         return cache[url]
 
     results: list[tuple[str, str, str]] = []
@@ -931,8 +1050,15 @@ def check_quotes_text(
         elif pages:
             results.append((claim_id, "NOT FOUND", f'"{claim.group("quote")}" is not in {tried}'))
         else:
+            tried = ", ".join(f"{url} ({unread[url]})" for url in candidates)
             results.append((claim_id, "unfetchable", tried))
     return results
+
+
+def claims_in(text: str) -> int:
+    """How many claims the report states, whatever their label."""
+    lines, _ = _split_audit_section(_blank_code_fences(_split_frontmatter(text)[1]))
+    return len({m.group(1) for m in map(_CLAIM_LINE_RE.match, lines) if m})
 
 
 def _main_quotes(paths: list[str], fetch) -> int:
@@ -940,10 +1066,11 @@ def _main_quotes(paths: list[str], fetch) -> int:
     for arg in paths:
         path = Path(arg)
         try:
-            results = check_quotes_text(path.read_text(encoding="utf-8"), fetch=fetch)
+            text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
             print(f"ERROR {path}: cannot read ({error.__class__.__name__}) - not checked")
             return 2
+        results = check_quotes_text(text, fetch=fetch)
         counts = {verdict: 0 for verdict in QUOTE_VERDICTS}
         for claim_id, verdict, detail in results:
             counts[verdict] += 1
@@ -952,7 +1079,7 @@ def _main_quotes(paths: list[str], fetch) -> int:
         if counts["NOT FOUND"]:
             exit_code = 1
         print(
-            f"Quote check {path.name}: {len(results)} quoted claim(s): "
+            f"Quote check {path.name}: {len(results)} of {claims_in(text)} claims labelled quoted: "
             + ", ".join(f"{counts[verdict]} {verdict}" for verdict in QUOTE_VERDICTS)
         )
     return exit_code

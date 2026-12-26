@@ -103,6 +103,8 @@ def header(count: str, memdir: Path) -> str:
     )
 
 
+UNDATED = "with a passed date not written `by YYYY-MM-DD`, not listed, in"
+
 JOURNAL = """\
 # Decisions
 - 2020-01-05 — adopt X · why: none given · counter: agent, at journaling — none raised · predicts: X is used in two repos by 2020-02-01 · reversible · confidence 0.7 · session aaaaaaaa
@@ -553,7 +555,11 @@ def test_malformed_journal_never_fails_and_still_lists_valid_entries(tmp_path):
     )
     home, proj, memdir = project(tmp_path, journal)
     assert notice(run_hook(home, start(proj))) == "\n".join(
-        [header("1 prediction", memdir), "- 2020-01-05 (due 2020-02-01): adopt K"]
+        [
+            header("1 prediction", memdir),
+            "- 2020-01-05 (due 2020-02-01): adopt K",
+            f"Decision journal: 1 prediction {UNDATED} {memdir}.",  # adopt M: 2020-13-45 is no date
+        ]
     )
 
 
@@ -671,3 +677,81 @@ def test_registered_session_start_command_lists_due_entries(tmp_path, source):
     assert notice(proc) == "\n".join(
         [header("1 prediction", memdir), "- 2020-01-05 (due 2020-02-01): adopt X"]
     )
+
+
+def test_a_passed_date_in_another_form_is_counted_until_it_is_followed_up():
+    hook = load_hook()
+    lines = [
+        "- 2026-10-14 — adopt A · predicts: no retry from merge through 2026-10-24 · confidence 0.7",
+        "- 2026-10-15 — adopt B · predicts: B держится к 2027-01-31 · confidence 0.7",
+        "- 2026-10-16 — adopt C · predicts: none (nothing to see on 2026-10-20) · confidence 0.7",
+    ]
+    assert hook.overdue(lines, date(2026, 10, 24)) == []
+    assert hook.overdue(lines, date(2026, 10, 25)) == [("2026-10-14", "", "adopt A")]
+    revisit = '- 2026-10-26 — keep A · revisits 2026-10-14 "adopt A": held'
+    assert hook.overdue([*lines, revisit], date(2026, 10, 27)) == []
+
+
+def test_undated_predictions_alone_are_one_counting_line(tmp_path):
+    home, proj, memdir = project(
+        tmp_path,
+        "- 2020-01-04 — adopt M · predicts: M through 2020-02-01\n"
+        "- 2020-01-05 — adopt N · predicts: N through 2020-02-01\n",
+    )
+    assert (
+        notice(run_hook(home, start(proj)))
+        == f"Decision journal: 2 predictions {UNDATED} {memdir}."
+    )
+
+
+SHARD = """\
+# 2020 Q1
+## 2020-01-10 — the lane
+### Freeze the lane
+- **Answer:** freeze it
+- **Predicts:** no lane run by 2020-02-01
+### Keep the shards
+- **Answer:** keep
+- **Predicts:** one file a quarter by 2099-01-01
+### Drop the export
+- **Answer:** drop it
+- **Predicts:** nobody asks by 2020-02-01
+### Ask again
+- **Answer:** ask
+- **Predicts:** an answer by 2020-02-02
+### Ask later
+- **Answer:** later
+- **Predicts:** an answer by 2020-02-02
+## 2020-03-01 — reviews
+- review of 2020-01-10 "Drop the export" — process sound · outcome held
+- review of 2020-01-10 "Ask again" — process sound · outcome too-early recheck 2020-04-01
+- review of 2020-01-10 "Ask later" — process sound · outcome too-early recheck 2099-04-01
+"""
+
+
+def test_a_repo_journal_in_shards_has_its_due_entries_listed(tmp_path):
+    home, proj, memdir = project(
+        tmp_path, "- 2020-01-05 — adopt K · predicts: K lands by 2020-01-20\n"
+    )
+    put(proj / "docs" / "decisions" / "2020-Q1.md", SHARD)
+    assert notice(run_hook(home, start(proj))) == "\n".join(
+        [
+            header("3 predictions", f"{memdir} and {proj / 'docs' / 'decisions'}"),
+            "- 2020-01-05 (due 2020-01-20): adopt K",
+            "- 2020-01-10 (due 2020-02-01): Freeze the lane",
+            "- 2020-01-10 (due 2020-02-02): Ask again",
+        ]
+    )
+
+
+def test_a_notice_says_that_a_repo_journal_of_single_files_is_not_checked(tmp_path):
+    home, proj, memdir = project(
+        tmp_path, "- 2020-01-05 — adopt K · predicts: K lands by 2020-01-20\n"
+    )
+    put(
+        proj / "docs" / "decisions" / "2020-01-06-pick-x.md", "## Предсказание\n\nx by 2020-02-01\n"
+    )
+    assert notice(run_hook(home, start(proj))).splitlines()[1:] == [
+        "- 2020-01-05 (due 2020-01-20): adopt K",
+        "The decision files in docs/decisions are not checked here: /decision-retro reads them.",
+    ]

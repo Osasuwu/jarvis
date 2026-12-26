@@ -58,6 +58,7 @@ def load(root: Path) -> int:
     table = data.get(SECTION, {})
     if not isinstance(table, dict):
         raise rec.ExpError(f"{rec.SETTINGS_FILE}: [{SECTION}] must be a table")
+    rec.known_keys(table, ("timebox_days",), f"{rec.SETTINGS_FILE} [{SECTION}]")
     days = table.get("timebox_days", DEFAULT_DAYS)
     if not rec.is_count(days) or days == 0:
         raise rec.ExpError(

@@ -16,8 +16,8 @@ session, so these stay custom code on merit:
 - `.github/scripts/` — the merge gates (`risk_tier.py`, `code_gate_verdict.py`,
   `waiting_human_review.py`) and `pin_drift.py`.
 - `agents/` — the plan-review grammar and path policy the gates and `/implement` share.
-- `scripts/` — the AFK-fit helper `/to-tickets` calls and the gates' backtests. The weekly
-  release's code is built here from the operator's private repo (`PUBLISHED.json`); his scheduled
-  CI reader and fixer live only there.
+- `scripts/` — the AFK-fit helper `/to-tickets` calls and the gates' backtests. The code of
+  the weekly release, the scheduled CI reader and fixer, and memory sync is built here from the
+  operator's private repo (`PUBLISHED.json`).
 
 The rule is "native-first, not a ban", for any language — decision `d9be0390` (2026-05-20).

@@ -159,6 +159,70 @@ def test_list_skips_a_file_whose_row_has_no_cell_for_the_login(tmp_path):
     assert result.stderr.splitlines() == [f"skip {short}: row too short for the octo-lead column"]
 
 
+def test_list_names_a_file_it_cannot_place_instead_of_counting_it_out(tmp_path):
+    d = tmp_path / "decisions"
+    put(d, "2026-08-20", "good", decision("2026-08-20", "good", ["octo-lead"]))
+    nobody = put(
+        d,
+        "2026-08-21",
+        "nobody",
+        decision("2026-08-21", "nobody", ["octo-lead"]).replace("participants: [octo-lead]\n", ""),
+    )
+    typo = put(
+        d, "2026-08-22", "typo", decision("2026-08-22", "typo", ["octo-lead"], status="propsed")
+    )
+    bare = put(
+        d,
+        "2026-08-23",
+        "bare",
+        decision("2026-08-23", "bare", ["octo-lead"]).replace("status: proposed\n", ""),
+    )
+    put(
+        d,
+        "2026-08-24",
+        "own-word",
+        decision("2026-08-24", "own-word", ["octo-lead"], status="superseded"),
+    )
+
+    result = run("list", str(d), "--login", "octo-lead")
+
+    assert result.stdout.splitlines() == [
+        "2026-08-20\tgood\tAnswer of good.",
+        "-- 1 of 1 awaiting octo-lead",
+    ]
+    assert result.stderr.splitlines() == [
+        f"skip {nobody}: no participants",
+        f"skip {typo}: unknown status 'propsed', is it 'proposed'?",
+        f"skip {bare}: no status",
+    ]
+
+
+def test_a_login_matches_in_any_case(tmp_path):
+    d = tmp_path / "decisions"
+    path = put(d, "2026-08-20", "mixed", decision("2026-08-20", "mixed", ["Octo-Lead"]))
+
+    assert run("list", str(d), "--login", "octo-lead").stdout.splitlines() == [
+        "2026-08-20\tmixed\tAnswer of mixed.",
+        "-- 1 of 1 awaiting octo-lead",
+    ]
+
+    result = run("confirm", "--login", "octo-lead", "--cell", CELL, str(path))
+    assert result.returncode == 0, result.stderr
+    assert path.read_text(encoding="utf-8") == decision(
+        "2026-08-20", "mixed", ["Octo-Lead"], status="confirmed", cells={"Octo-Lead": CELL}
+    )
+
+
+def test_list_of_a_directory_that_does_not_exist_is_not_an_empty_backlog(tmp_path):
+    missing = tmp_path / "docs" / "decisions"
+    result = run("list", str(missing), "--login", "octo-lead")
+    assert (result.returncode, result.stdout, result.stderr) == (
+        1,
+        "",
+        f"no such directory: {missing}\n",
+    )
+
+
 def test_confirm_fills_only_the_login_cell_and_confirms_once_everyone_has(tmp_path):
     d = tmp_path / "decisions"
     solo = put(d, "2026-08-20", "solo", decision("2026-08-20", "solo", ["octo-lead"]))

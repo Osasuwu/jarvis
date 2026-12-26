@@ -9,7 +9,7 @@ The issue tracker and triage label vocabulary should be defined in the project's
 
 ## Process
 
-1. **Explore** the repo to understand the current state of the codebase, if you haven't already. Use the vocabulary of the project's domain glossary (`GLOSSARY.md`, else legacy `CONTEXT.md`) throughout the spec, and respect any ADRs in the area you're touching.
+1. **Explore** the repo to understand the current state of the codebase, if you haven't already. Use the vocabulary of the project's domain glossary (`GLOSSARY.md`) throughout the spec, and respect any ADRs in the area you're touching.
 
 2. **Sketch modules** — Sketch out the major modules you will need to build or modify to complete the implementation. Actively look for opportunities to extract deep modules that can be tested in isolation.
 

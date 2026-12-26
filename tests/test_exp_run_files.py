@@ -410,6 +410,40 @@ def test_a_file_that_cannot_be_moved_is_deleted_rather_than_left_for_git(
     assert "channels/trial-01/events.csv" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("deletable", [True, False])
+def test_a_stray_file_error_keeps_the_device_path_out_of_the_record(
+    tmp_path, monkeypatch, capsys, deletable
+):
+    run_dir = tmp_path / "run"
+    leak = run_dir / "notes.txt"
+    leak.parent.mkdir()
+    leak.write_text("x\n", encoding="utf-8")
+    replace = os.replace
+
+    def refused(src, dst):
+        if Path(src) == leak:
+            raise PermissionError(13, "Permission denied", str(src), None, str(dst))
+        return replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", refused)
+    if not deletable:
+        monkeypatch.syspath_prepend(str(EXP_DIR))
+        import exp_redact
+
+        def held(path):
+            raise PermissionError(13, "Permission denied", str(path))
+
+        monkeypatch.setattr(exp_redact, "remove_file", held)
+    (found,) = keep_stray(monkeypatch, run_dir, {})
+
+    assert found["error"] == (
+        "Permission denied" if deletable else "Permission denied; delete: Permission denied"
+    )
+    assert repr(str(leak)) in capsys.readouterr().err, (
+        "the path is still said to the person at the device"
+    )
+
+
 def test_a_channel_file_the_record_does_not_place_is_kept_out_of_git(tmp_path, monkeypatch):
     # One written after placement listed the folder, and one whose placement failed outright.
     run_dir = tmp_path / "run"

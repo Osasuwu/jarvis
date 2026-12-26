@@ -13,7 +13,8 @@ merge-base. Three-dot on purpose: a rules edit made on this branch is not stalen
 
 Known limit: when the fetch fails and the local ref shows no lag, nothing is said,
 because a warning on every offline start would teach sessions to ignore it. A real
-lag behind an unreachable origin goes unseen until a fetch succeeds.
+lag behind an unreachable origin goes unseen until a fetch succeeds. A count git fails
+to give, or gives too late, is said: it is not a count of zero.
 
 Dependency-free (stdlib only). A broken check must never block a session: any
 internal error exits 0 with no output.
@@ -62,12 +63,17 @@ def default_branch(cwd):
 
 
 def build_message(branch, behind, changed, fetched):
+    """`changed`: the rules files changed on origin, None when git could not say."""
     lines = [
         f"This checkout is {behind} commit(s) behind origin/{branch}: "
         "code and docs read here may be out of date."
     ]
     if not fetched:
         lines.append("The fetch failed, so the count is as of the last successful fetch.")
+    if changed is None:
+        lines.append(
+            f"Whether its rules files ({', '.join(RULES_FILES)}) changed there could not be read."
+        )
     if changed:
         names = ", ".join(changed)
         lines.append(
@@ -90,12 +96,16 @@ def main():
     fetched = git(cwd, "fetch", "--quiet", "origin", branch, timeout=FETCH_TIMEOUT_S) is not None
     ref = f"origin/{branch}"
     behind = git(cwd, "rev-list", "--count", f"HEAD..{ref}")
-    if not behind or int(behind) == 0:
+    if behind is None:
+        message = f"Could not count how far this checkout is behind {ref}: code and docs read here may be out of date."
+    elif int(behind) == 0:
         return
-    specs = [f":(top){name}" for name in RULES_FILES]
-    changed = git(cwd, "diff", "--name-only", f"HEAD...{ref}", "--", *specs)
-    names = changed.splitlines() if changed else []
-    message = build_message(branch, int(behind), names, fetched)
+    else:
+        specs = [f":(top){name}" for name in RULES_FILES]
+        changed = git(cwd, "diff", "--name-only", f"HEAD...{ref}", "--", *specs)
+        message = build_message(
+            branch, int(behind), None if changed is None else changed.splitlines(), fetched
+        )
     json.dump(
         {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}},
         sys.stdout,

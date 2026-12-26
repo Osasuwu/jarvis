@@ -23,16 +23,25 @@ text are data and are never read as commands. Leading `VAR=value` words, `env`, 
 (`bash -c "..."`, `powershell -Command "..."`), an interpreter named through a variable, nested
 double quotes inside `"$(...)"`, `node -e`.
 
+The refusal hands the program back as a file under the temp folder, so nothing is written twice: every
+session kept typing heredocs, and each refusal cost the whole program again. Only a program the shell
+would have passed on unchanged is saved (a quoted heredoc, a here-string, a `-c` text); for any other,
+and when the write fails, the message asks for the Write tool as before.
+
 Exit 2 blocks the call; stderr is shown to the agent. A guard that crashes, or an event it cannot
-read, lets the call through with a note on stderr: a broken seatbelt must not stop every command.
+read, lets the call through: a broken seatbelt must not stop every command. The user and the agent are
+told so (JSON on stdout, with no permission decision; stderr at exit 0 reaches only the debug log).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 
 # `t` is the free-threaded build (python3.13t).
 INTERPRETER = re.compile(
@@ -86,6 +95,11 @@ ALTERNATIVE = (
     " Write the code to a file with the Write tool, then run the file (`python <path>.py`). Code passed"
     " through the shell gets its backslashes and line endings rewritten, and an interpreter waiting on"
     " stdin can hang the turn."
+)
+SAVED = (
+    " The program is saved as `{path}`: run that file in place of the heredoc or the `-c` text, and do not"
+    " write it again. Imports are then looked up from the file's folder, not the working one: set PYTHONPATH"
+    " when a python program imports the repo's modules."
 )
 
 
@@ -344,10 +358,89 @@ def node_program(args: list[Word]) -> str:
 TERMINAL = re.compile(r"mcp__.*__run_in_terminal")
 
 
-def verdict(command: str, tool: str) -> str | None:
+# A PowerShell here-string and the command it is piped into.
+PS_PROGRAM = re.compile(r"@'\r?\n(.*?)\r?\n'@[ \t]*\|([^|;\n]*)", re.DOTALL)
+
+
+def program_text(command: str, powershell: bool, code: Word | None) -> str | None:
+    """The refused program exactly as the interpreter would have got it, or None when that is not certain."""
+    if code is not None:
+        # The splitter drops the quotes, so what the shell would have expanded cannot be told apart.
+        return None if re.search(r"[$`\\]|<<", code.text) or "`" in command else code.text
+    if powershell:
+        found = PS_PROGRAM.findall(command)
+        if (
+            len(found) != 1
+            or command.count("\n'@") != 1
+            or not reads_stdin(found[0][1], powershell=True)
+        ):
+            return None
+        return found[0][0]
+    openers = list(HEREDOC.finditer(command))
+    if len(openers) != 1 or not (openers[0].group(2) or openers[0].group(3)):
+        return None
+    m = openers[0]
+    # The heredoc is the program only when it feeds the interpreter itself, or `cat <<'X' | python -`.
+    end_of_line = command.find("\n", m.end())
+    before = re.split(r"[;|&\n]", command[: m.start()])[-1]
+    own, _, piped = re.split(r";|&&|\|\|", command[m.end() : end_of_line])[0].partition("|")
+    line = command[command.rfind("\n", 0, m.start()) + 1 : end_of_line].rstrip("\r")
+    if (
+        line.endswith("\\")
+        or line.count("<") != 2
+        or line.count('"') % 2
+        or line.count("'") % 2
+        or command[m.start() - 1 : m.start()].isdigit()
+        or not re.match(r"[\s;|&)>]", command[m.end() : end_of_line + 1])
+    ):
+        return None
+    cat = before.strip() == "cat" and not own.strip()
+    if not reads_stdin(piped if cat else f"{before} {own}"):
+        return None
+    lines = command[end_of_line + 1 :].split("\n")
+    if m.group(1):
+        lines = [line.lstrip("\t") for line in lines]
+    end = next(
+        (i for i, line in enumerate(lines) if line.rstrip("\r") == (m.group(2) or m.group(3))), None
+    )
+    return None if end is None else "\n".join(lines[:end])
+
+
+def reads_stdin(text: str, powershell: bool = False) -> bool:
+    """The one command in `text` is an interpreter that takes its program from stdin."""
+    words = program_words(split_commands(text, powershell=powershell)[0].words)
+    match = INTERPRETER.fullmatch(words[0].text) if words else None
+    if not match:
+        return False
+    return (
+        node_program(words[1:])
+        if match.group(1).lower() == "node"
+        else python_program(words[1:])[0]
+    ) == "stdin"
+
+
+def save(program: str | None, suffix: str) -> str | None:
+    if not (program or "").strip():
+        return None
+    try:
+        data = (program.replace("\r\n", "\n") + "\n").encode("utf-8")
+        path = (
+            Path(tempfile.gettempdir())
+            / "jarvis-stdin-code"
+            / (hashlib.sha256(data).hexdigest()[:12] + suffix)
+        )
+        path.parent.mkdir(mode=0o700, exist_ok=True)
+        path.write_bytes(data)
+    except (OSError, ValueError):
+        return None
+    return path.as_posix()
+
+
+def verdict(command: str, tool: str) -> tuple[str, str | None] | None:
+    """Why the call is refused and the file its program is saved in, or None when it passes."""
     readings = (True, False) if TERMINAL.fullmatch(tool) else (tool == "PowerShell",)
-    for cmd in (
-        c for powershell in readings for c in split_commands(command, powershell=powershell)
+    for powershell, cmd in (
+        (p, c) for p in readings for c in split_commands(command, powershell=p)
     ):
         words = program_words(cmd.words)
         match = INTERPRETER.fullmatch(words[0].text) if words else None
@@ -359,9 +452,10 @@ def verdict(command: str, tool: str) -> str | None:
         else:
             source, code = python_program(words[1:])
         if source == "stdin" and cmd.fed:
-            return STDIN_REASON.format(name=name)
+            program = program_text(command, powershell, None)
+            return STDIN_REASON.format(name=name), save(program, ".js" if name == "node" else ".py")
         if source == "code" and code is not None and code.multiline:
-            return MULTILINE_REASON
+            return MULTILINE_REASON, save(program_text(command, powershell, code), ".py")
     return None
 
 
@@ -369,17 +463,26 @@ def main() -> int:
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
         tool_input = event.get("tool_input") or {}
-        reason = verdict(str(tool_input.get("command") or ""), str(event.get("tool_name") or ""))
+        refusal = verdict(str(tool_input.get("command") or ""), str(event.get("tool_name") or ""))
     except Exception as exc:  # fail open: a guard that crashes must not block every command
-        note = f"stdin-code-guard: hook error, call let through: {type(exc).__name__}: {exc}\n"
-        sys.stderr.buffer.write(note.encode("utf-8", "replace"))
-        sys.stderr.flush()
-        return 0
-    if reason:
-        # Bytes, not text: a cp1252 stderr would raise on the section sign and exit 1, which does not block.
-        sys.stderr.buffer.write(
-            f"BLOCKED (stdin-code-guard): {reason}{ALTERNATIVE}\n".encode("utf-8")
+        note = f"stdin-code-guard: hook error, call let through: {type(exc).__name__}: {exc}"
+        print(
+            json.dumps(
+                {
+                    "systemMessage": note,
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "additionalContext": note,
+                    },
+                }
+            )
         )
+        return 0
+    if refusal:
+        reason, path = refusal
+        advice = SAVED.format(path=path) if path else ALTERNATIVE
+        # Bytes, not text: a cp1252 stderr would raise on the section sign and exit 1, which does not block.
+        sys.stderr.buffer.write(f"BLOCKED (stdin-code-guard): {reason}{advice}\n".encode("utf-8"))
         return 2
     return 0
 

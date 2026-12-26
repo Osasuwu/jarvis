@@ -47,7 +47,7 @@ class _RecordingGh:
         self.calls.append(args)
         if args[:2] == ["pr", "list"]:
             return {"stdout": json.dumps(self.prs), "stderr": "", "returncode": 0}
-        return {"stdout": "", "stderr": "", "returncode": 0}
+        return {"stdout": "[]" if args[0] == "issue" else "", "stderr": "", "returncode": 0}
 
 
 # -- gather: the is_experiment flag ---------------------------------------------
@@ -109,45 +109,46 @@ def test_gather_without_token_has_no_experiment_refs_and_no_files_query():
 
 
 def test_no_lines_means_no_section():
-    assert format_experiments_section([], {"10"}) == ""
-    assert format_experiments_section(["", "  "], {"10"}) == ""
+    assert format_experiments_section([], {"10"}, lang="ru") == ""
+    assert format_experiments_section(["", "  "], {"10"}, lang="ru") == ""
 
 
 def test_section_has_heading_and_the_lines():
     line = "- Кэш сборки → −5 % минут при том же покрытии → принята (#10)."
-    section = format_experiments_section([line], {"10"})
+    section = format_experiments_section([line], {"10"}, lang="ru")
     assert section.splitlines() == ["## 🧪 Эксперименты недели", line]
 
 
 def test_uncited_line_is_rejected():
     with pytest.raises(ValueError, match="citation"):
-        format_experiments_section(["- Часы упали на 8 %."], {"10"})
+        format_experiments_section(["- Часы упали на 8 %."], {"10"}, lang="ru")
 
 
 def test_line_citing_a_ref_outside_the_window_is_rejected():
     with pytest.raises(ValueError, match="citation"):
-        format_experiments_section(["- Кэш сборки принят (#99)."], {"10"})
+        format_experiments_section(["- Кэш сборки принят (#99)."], {"10"}, lang="ru")
 
 
 def test_more_than_five_lines_is_rejected():
     lines = [f"- Эксперимент {i} (#10)." for i in range(6)]
     with pytest.raises(ValueError, match="at most 5"):
-        format_experiments_section(lines, {"10"})
+        format_experiments_section(lines, {"10"}, lang="ru")
 
 
 # -- engine: placement in the body ----------------------------------------------
 
 
 def test_section_sits_after_notes_and_disclosure_and_before_retractions():
-    disclosure = format_window_disclosure(WINDOW_START, WINDOW_END, truncated=True)
-    experiments = format_experiments_section(["- Кэш сборки принят (#10)."], {"10"})
+    disclosure = format_window_disclosure(WINDOW_START, WINDOW_END, truncated=True, lang="ru")
+    experiments = format_experiments_section(["- Кэш сборки принят (#10)."], {"10"}, lang="ru")
     retractions = format_retraction_section(
-        [{"original_ref": "5", "revert_ref": "11", "title": "revert x"}]
+        [{"original_ref": "5", "revert_ref": "11", "title": "revert x"}], lang="ru"
     )
     body = assemble_release_body(
         notes_body="- Notes (#12).",
         remaining_section="- Remaining (#13).",
         full_changelog_url="",
+        footer="FOOT",
         retraction_section=retractions,
         disclosure_section=disclosure,
         experiments_section=experiments,
@@ -163,7 +164,9 @@ def test_section_sits_after_notes_and_disclosure_and_before_retractions():
 
 
 def test_empty_section_leaves_body_unchanged():
-    kwargs = dict(notes_body="- Notes (#12).", remaining_section="", full_changelog_url="")
+    kwargs = dict(
+        notes_body="- Notes (#12).", remaining_section="", full_changelog_url="", footer="FOOT"
+    )
     assert assemble_release_body(**kwargs, experiments_section="") == assemble_release_body(
         **kwargs
     )

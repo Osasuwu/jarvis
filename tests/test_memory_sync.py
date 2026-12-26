@@ -546,3 +546,32 @@ def test_a_lock_file_left_by_a_killed_hook_does_not_block(dev):
     write(dev.b / MEM / "topic.md", "new\n")
     assert stop(dev.b, dev.home) == ""
     assert dev.origin_file(f"{MEM}/topic.md") == "new\n"
+
+
+def test_a_failed_add_is_shown(dev):
+    """The index lock a killed git leaves behind: nothing gets staged, so there is nothing to commit either."""
+    write(dev.a / MEM / "MEMORY.md", "- changed\n")
+    (dev.a / ".git" / "index.lock").touch()
+    assert stop(dev.a, dev.home).startswith(f"Memory sync (push): git add failed in {dev.a}: ")
+    assert session_start(dev.a, dev.home).startswith(
+        f"Memory sync (pull): git add failed in {dev.a}: "
+    )
+
+
+def test_a_file_git_cannot_add_does_not_keep_the_other_devices_memory_out(dev):
+    write(dev.b / MEM / "topic.md", "from b\n")
+    assert stop(dev.b, dev.home) == ""
+    git(
+        dev.a, "init", "-q", str(dev.a / MEM / "nested"), home=dev.home
+    )  # git refuses to add an empty repo
+    assert session_start(dev.a, dev.home).startswith(
+        f"Memory sync (pull): git add failed in {dev.a}: "
+    )
+    assert (dev.a / MEM / "topic.md").read_text(encoding="utf-8") == "from b\n"
+
+
+def test_a_store_with_no_memory_folder_yet_syncs_without_a_message(dev):
+    git(dev.a, "rm", "-rq", "memory", home=dev.home)
+    git(dev.a, "commit", "-qm", "no memory yet", home=dev.home)
+    git(dev.a, "push", "-q", "origin", "HEAD", home=dev.home)
+    assert session_start(dev.a, dev.home) == ""

@@ -39,7 +39,7 @@ them puts the whole ledger into the main thread, which is what the index exists 
 
 | Label | Meaning |
 |---|---|
-| `quoted` | the quote was copied from the page's own text in this run; a paper's abstract counts as its own text only when read in this run, from the API response or the abs page |
+| `quoted` | the quote was copied from the page's own text in this run (`page_text.py` beside this file prints it, PDFs included); a paper's abstract counts as its own text only when read in this run, from the API response or the abs page |
 | `snippet` | it comes from a search snippet or a model-written summary; the page was not read |
 | `inference` | it follows from other claims, named as `from [C1], [C2]` |
 | `prior` | you know it but did not fetch it in this run |

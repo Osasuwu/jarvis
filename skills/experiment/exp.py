@@ -29,7 +29,8 @@ in the other modules, names a design decision: `BASIS.md` § Design decisions.
 the criterion's hash and the class (D2) and the common context (D3), then runs the command with
 `EXP_RUN_ID`, `EXP_RUN_DIR` and `EXP_CHANNELS_DIR` set, so the repo's harness writes its channels
 into the run folder. The command's stdout and stderr are shown and also stored as the channels
-`stdout` and `stderr`, flushed line by line. When the command exits, the processes it left running are
+`stdout` and `stderr`, flushed line by line; `PYTHONUNBUFFERED=1` keeps a Python harness from holding
+its prints back, where a kill would lose them. When the command exits, the processes it left running are
 ended (`exp_group.py`), both files are finalised, and the command's exit code is the wrapper's
 (130 when an interrupted or killed command exits 0). A channel is a file at the top of `channels/`; any other file the
 harness leaves in the run folder is moved out of git, unscanned, and named in `end.stray`.
@@ -199,6 +200,8 @@ def cmd_run(args: argparse.Namespace, argv: list[str]) -> int:
     env = dict(
         os.environ, EXP_RUN_ID=run_id, EXP_RUN_DIR=str(run_dir), EXP_CHANNELS_DIR=str(channels)
     )
+    # Python holds what it prints to a pipe back in blocks, which a kill loses.
+    env.setdefault("PYTHONUNBUFFERED", "1")
     if outer := exp_group.outer_run():
         rec.stderr_print(
             f"exp run: warning: this run is inside the harness of {outer}: when that run is ended first, "

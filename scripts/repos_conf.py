@@ -4,18 +4,9 @@ Single source of truth for parsing repos.conf-style files: a bare
 ``owner/repo`` per line, optionally followed by whitespace-delimited
 ``key=value`` tokens (e.g. ``project=3``, ``releases=weekly``).
 
-Two entry points, deliberately different strictness:
-
-- ``parse_repos_conf`` — legacy, permissive, name-only. Only the first
-  whitespace-delimited token (the ``owner/repo``) is extracted; every
-  trailing token is silently discarded regardless of recognition. This
-  is depended on by weekly_release_gather.py and its tests
-  (#1059) — it must never raise and must never change shape.
-- ``parse_repos_conf_entries`` — structured parser with per-token
-  validation, for consumers that need repos.conf metadata (the
-  weekly-release skill). An unknown key is forward-compat
-  tolerated (non-fatal warning, OSS operators may add tokens this parser
-  doesn't know yet); a known key with an invalid value is an error.
+``parse_repos_conf_entries`` validates each token. An unknown key is
+forward-compat tolerated (non-fatal warning, OSS operators may add tokens
+this parser doesn't know yet); a known key with an invalid value is an error.
 """
 
 from __future__ import annotations
@@ -60,21 +51,6 @@ _KNOWN_KEYS = {
 class RepoEntry:
     name: str
     tokens: dict[str, str] = field(default_factory=dict)
-
-
-def parse_repos_conf(raw: str) -> list[str]:
-    """Parse repos.conf content into owner/repo list (pure, tested directly).
-
-    A line may carry trailing key=value tokens (e.g. ``project=3``, #1059);
-    only the first whitespace-delimited token — the ``owner/repo`` — is the
-    repo identifier. Bare lines (no tokens) are returned unchanged.
-    """
-    repos: list[str] = []
-    for line in raw.splitlines():
-        line = line.strip()
-        if line and not line.startswith("#"):
-            repos.append(line.split()[0])
-    return repos
 
 
 def _parse_line_tokens(name: str, raw_tokens: list[str]) -> dict[str, str]:

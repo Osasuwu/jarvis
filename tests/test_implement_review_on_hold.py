@@ -8,6 +8,11 @@ round's findings and answers in its body.
 Each test reads skills/implement/SKILL.md and goes red when one sentence slips back: step 6 limited
 to LOW and MEDIUM again, a hold sentence ending the run before step 6, a HIGH stop sent to step 7,
 or the held state line losing the review reason.
+
+A bot can also answer without judging the code (#471): a verdict that is red because of which files
+the PR changes and sends it to a person, or no verdict at all. Neither turns green on a fix, so the
+last tests here go red when step 6 lets either one start fix rounds, end a held run as not
+converged, or send a LOW or MEDIUM run on to a merge.
 """
 
 from __future__ import annotations
@@ -140,3 +145,71 @@ def test_held_state_line_allows_the_review_reason_on_a_hold() -> None:
     assert re.search(hold + r"[^\]]*\]", held[0]), held[0]
     # step 6's unreadable-findings stop is reachable on a hold too, so it has a slot in both forms
     assert held[0].count("review findings unreadable: <where they are>") == 2, held[0]
+
+
+# --- a head whose bot verdict names no finding (#471) -----------------------
+
+BOT_KINDS = ("routing verdict", "no verdict", "verdict unread")
+
+
+def _no_finding() -> str:
+    step6 = _step6()
+    i = step6.index("**A head whose bot verdict names no finding.**")
+    return step6[i : step6.index("\nA **round** is", i)]
+
+
+def test_a_verdict_that_names_no_finding_gets_an_own_review_and_no_fixes() -> None:
+    rule = _no_finding()
+    assert "no fix commit is pushed against them" in rule, rule
+    for kind in BOT_KINDS:
+        assert f"- **{kind.capitalize()}**: " in rule, f"{kind!r} is not defined: {rule}"
+    assert re.search(r"as in a repo with no review bot[^\n]*`/code-review`", rule), rule
+    assert "items 3 to 5 read the repo as one without a bot" in rule, rule
+
+
+def test_a_verdict_that_names_no_finding_is_told_from_its_neighbours() -> None:
+    """A green verdict, a review still running and a blocking verdict each keep their own path."""
+    rule = _no_finding()
+    assert "A green verdict is never one of them" in rule, rule
+    assert re.search(
+        r"still queued or running[^\n]*is waited for first[^\n]*`timeout-minutes`", rule
+    ), rule
+    assert re.search(
+        r"red names no finding for any other reason[^\n]*evidence is missing, expired, invalid",
+        rule,
+    ), rule
+    assert (
+        "known to be blocking whose findings cannot be read is the stop above, never this" in rule
+    ), rule
+
+
+def test_such_a_head_is_held_at_every_tier_and_never_reads_as_not_converged() -> None:
+    stop = _item(_step6(), "Stop")
+    ends = [s for s in _sentences(stop) if s.startswith("On a head with a `Bot:` line")]
+    assert len(ends) == 1, stop
+    assert "step 8 at every tier, never step 7" in ends[0] and "`held_for_human`" in ends[0], ends[
+        0
+    ]
+    assert "never by the not-converged reason" in ends[0], ends[0]
+    unread = re.search(r"Any other end with no further round[^→]*→", stop)
+    assert unread and re.search(r"not green \([^)]*`Bot:` line is not that\)", unread.group(0)), (
+        stop
+    )
+
+
+def test_the_owner_sees_what_the_bot_left_open() -> None:
+    kinds = "<" + " | ".join(BOT_KINDS) + ">"
+    assert f"`Bot: {kinds} — <why>`" in _no_finding()
+    text = _text()
+    held = re.search(r"^STATE: held_for_human .*$", text, re.MULTILINE)
+    assert held and held.group(0).count("<bot>") == 2, (
+        "alone at LOW or MEDIUM, after the reason at HIGH"
+    )
+    assert f"`<bot>` is `bot: {kinds}`" in text
+    # A verdict that lands late lifts the hold, not the findings of the run's own rounds.
+    assert re.search(
+        r"takes the `Bot:` line away[^\n]*own rounds, which stay open until answered", _no_finding()
+    )
+    # An approval must not merge a PR whose verdict nobody read.
+    arm = re.search(r"cases skip that call: [^\n]*", _step5())
+    assert arm and "a head with a `Bot:` line" in arm.group(0), arm

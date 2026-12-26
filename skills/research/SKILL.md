@@ -67,7 +67,7 @@ names) before the first connector or paper-index call, when a call fails or an e
 missing.
 
 **A verbatim quote comes only from the page's own text** — a full-text fetch, a direct-quote
-extraction mode, or `curl -sL "<url>" | grep -F "<phrase>"`. What a model said about a page —
+extraction mode, or `python "${CLAUDE_SKILL_DIR}/page_text.py" "<url>" --find "<phrase>"`. What a model said about a page —
 the built-in `WebFetch` answer, a connector's summary, a search snippet — is not the page.
 A claim resting on that alone is labelled `snippet`.
 

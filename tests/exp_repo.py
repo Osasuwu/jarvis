@@ -102,11 +102,13 @@ AGENT_VAR = "CLAUDECODE"
 
 
 def clean_env() -> dict[str, str]:
-    """The test process's environment without anything that would steer git, the wrapper or a store."""
+    """The test process's environment without anything that would steer git, the wrapper or a store,
+    or do the wrapper's work for it: a cloud session sets PYTHONUNBUFFERED itself."""
     return {
         k: v
         for k, v in os.environ.items()
-        if not k.startswith(("EXP_", "GIT_", "GITLEAKS", *STORE_VARS)) and k != AGENT_VAR
+        if not k.startswith(("EXP_", "GIT_", "GITLEAKS", *STORE_VARS))
+        and k not in (AGENT_VAR, "PYTHONUNBUFFERED")
     }
 
 

@@ -24,7 +24,8 @@ spawned agents' work itself or returning as if they had run.
 In the plugin's source repo, `tests/test_nested_subagents.py` walks its `agents/` and `skills/`: every agent whose
 `tools` list `Agent`, or that has no `tools` (it then inherits every tool), and every skill whose
 files mention subagents, needs a row here, and
-no such skill may fork. Add the row in the same PR as the spawn.
+no such skill may fork. Add the row in the same PR as the spawn. The table is that repo's, so it also
+names skills that a published copy of the plugin does not have.
 
 ## Agents that hold the Agent tool
 
@@ -32,7 +33,7 @@ no such skill may fork. Add the row in the same PR as the spawn.
 |---|---|---|---|
 | `jarvis:planner` | `jarvis:critic-goal-fit`, `jarvis:critic-state-fit`, `jarvis:critic-tiebreak` | always: `/implement` step 2a spawns it | No panel. It returns `panel: not_run: no Agent tool`, and step 2a's caller runs the panel |
 
-The other agents (`critic-*`, `grill-subagent`, `research-gatherer`) hold no `Agent` tool and
+The other agents (`critic-*`, `research-gatherer`) hold no `Agent` tool and
 spawn nothing: they are leaves wherever they run.
 
 ## Skills that dispatch subagents
@@ -46,7 +47,7 @@ works; dispatched into a subagent, the spawn does not happen there.
 | `/implement` | the planner (step 2a), the local-pass reviewer (step 5), breakers (step 5), the step 6 reviewer, which runs `/code-review` | step 2a's planner always; the rest only when `/implement` itself runs in a subagent | Top level: works, with the caller-run panel. `/code-review` called from the step 6 subagent ran as a forked run on 2026-12-21 and returned findings at `high`, naming only Bash as used, so it likely started no reviewers of its own; whether it can at `max` is not checked. Run inside a subagent: every one of these spawns fails, so step 1 ends the run `blocked — no Agent tool` before the claim |
 | `/orchestrate` | worker sessions through `start_session`, not subagents | never: each worker is a session of its own | Not available: it needs the desktop app's session tools |
 | `/research` | `jarvis:research-gatherer` per sub-question, one auditor | only when `/research` runs in a subagent | Top level: works. In a subagent: no gatherers, and with no auditor the report is not saved (its own rule) |
-| `/grill` | `jarvis:grill-subagent` critics, grounding pass, triage | only when `/grill` runs in a subagent | Top level: works |
+| `/grill` | `jarvis:critic` | only when `/grill` runs in a subagent | Top level: works. In a subagent: no critic, so the grill locks nothing and hands its questions back |
 | `/retro` | one `general-purpose` reader per project, workaround classifiers | only when `/retro` runs in a subagent | Top level: works. `/weekly-retro` runs it in its own session, not in a subagent |
 | `/decision-retro` | one process judge per entry | only when it runs in a subagent | Top level: works |
 | `/archived-tails` | `general-purpose` readers | only when it runs in a subagent | Top level: works |

@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: Run a PM session over your issues, one /implement worker per issue; checks every claim against GitHub, merges what the repo's rules allow, saves the real decisions for one packet. Needs the desktop app. Start with a mandate: repos, issues or a query, when you're back, what's frozen.
+description: "Run a PM session over your issues, one /implement worker per issue; checks every claim against GitHub, merges what the repo's rules allow, saves the real decisions for one packet. Needs the desktop app. Start with a mandate: repos, issues or a query, when you're back, what's frozen."
 disable-model-invocation: true
 shell: bash
 allowed-tools:

@@ -9,7 +9,12 @@ quotes transcript content into a synced file, is refused rather than written.
     python gaps.py append --transcript PATH --project OWNER/REPO|- --key KEY --sentence TEXT
                           [--store DIR] [--date YYYY-MM-DD] [--device NAME]
     python gaps.py digest <transcript.jsonl> <out.txt>
+    python gaps.py clean <folder>
     python gaps.py check [--store DIR]
+
+`clean` deletes the digests of one sweep: the `<number>.txt` files in the folder, then the folder. It
+deletes nothing when the folder holds anything else (the unattended guard refuses `rm -r`, and
+the digests stayed on disk).
 
 `check` reads every entry, whoever wrote it, a session's own `gap` line included:
 the kind and field count, the date, the source, a session id that is one
@@ -30,6 +35,8 @@ Output, tab-separated:
     refused <field>: <reason>            append, exit 2: nothing written
     malformed <line number> <field>: <reason>   check, one per malformed entry
     ledger checked <path> <n> entries <m> malformed   check, exit 0, or 2 when m > 0
+    digest                               prints nothing; lines it cannot parse are counted on stderr, and a
+                                         transcript with no user or assistant content is exit 1, no file
     ledger absent <path>                 exit 3: nothing written, the file is not created
     ledger unreadable <path> <error>     exit 3: nothing written
 
@@ -338,23 +345,25 @@ def items(record: dict) -> list[str]:
     return out
 
 
-def digest(path: Path) -> str:
-    """User text, assistant text, tool calls and clipped results, secrets redacted.
+def digest(path: Path) -> tuple[str, int]:
+    """(user text, assistant text, tool calls and clipped results, secrets redacted; the number of
+    lines that are not a JSON object).
 
     `isSidechain` records are kept: they are all a subagent transcript holds.
     """
-    lines = []
+    lines, torn = [], 0
     with open(path, encoding="utf-8", errors="replace") as f:
         for raw in f:
+            if not raw.strip():
+                continue
             try:
                 r = json.loads(raw)
             except ValueError:
+                r = None
+            if not isinstance(r, dict):
+                torn += 1
                 continue
-            if (
-                not isinstance(r, dict)
-                or r.get("type") not in ("user", "assistant")
-                or r.get("isMeta")
-            ):
+            if r.get("type") not in ("user", "assistant") or r.get("isMeta"):
                 continue
             lines += items(r)
     text = redact("\n".join(lines))
@@ -363,7 +372,30 @@ def digest(path: Path) -> str:
         text = (
             text[:half] + f"\n[… {len(text) - CAP} chars of the middle omitted …]\n" + text[-half:]
         )
-    return text
+    return text, torn
+
+
+def clean(folder: Path) -> int:
+    """Delete a folder of digests; 1, and nothing deleted, when it holds anything else."""
+    if folder.is_symlink() or not folder.is_dir():
+        sys.stderr.write(f"clean: no folder {folder}\n")
+        return 1
+    found = list(folder.iterdir())
+    other = [
+        p.name
+        for p in found
+        if p.is_symlink() or not p.is_file() or not re.fullmatch(r"\d+\.txt", p.name)
+    ]
+    if other:
+        sys.stderr.write(
+            f"clean: nothing deleted, {folder} holds what is no digest: {', '.join(sorted(other)[:5])}\n"
+        )
+        return 1
+    for path in found:
+        path.unlink()
+    folder.rmdir()
+    print(f"cleaned\t{folder}\t{len(found)} digests")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -381,13 +413,27 @@ def main(argv: list[str] | None = None) -> int:
     p_append.add_argument("--device", default=None)
     p_check = sub.add_parser("check")
     p_check.add_argument("--store", type=Path, default=None)
+    p_clean = sub.add_parser("clean")
+    p_clean.add_argument("folder", type=Path)
     p_digest = sub.add_parser("digest")
     p_digest.add_argument("transcript", type=Path)
     p_digest.add_argument("out", type=Path)
     args = parser.parse_args(argv)
     out = sys.stdout
+    if args.cmd == "clean":
+        return clean(args.folder)
     if args.cmd == "digest":
-        args.out.write_text(digest(args.transcript), encoding="utf-8")
+        text, torn = digest(args.transcript)
+        if torn:
+            sys.stderr.write(
+                f"digest: {torn} lines are not JSON records and were left out: {args.transcript}\n"
+            )
+        if not text:
+            sys.stderr.write(
+                f"digest: no user or assistant content found, nothing written: {args.transcript}\n"
+            )
+            return 1
+        args.out.write_text(text, encoding="utf-8")
         return 0
     store = args.store or default_store()
     try:

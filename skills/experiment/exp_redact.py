@@ -125,11 +125,7 @@ def load(settings: rec.Settings) -> Redaction:
     )
     if not isinstance(data, dict):
         raise rec.ExpError(f"{WHERE}: redaction must be a table")
-    unknown = set(data) - {"personal_store", "personal", "allow"}
-    if unknown:
-        raise rec.ExpError(
-            f"{WHERE}: unknown key {sorted(unknown)[0]!r} (keys: personal_store, personal, allow)"
-        )
+    rec.known_keys(data, ("personal_store", "personal", "allow"), WHERE)
     store = data.get("personal_store")
     if store is not None and store not in settings.storage.stores:
         raise rec.ExpError(f"{WHERE}: personal_store {store!r} is not a store in [storage.stores]")
@@ -145,11 +141,14 @@ def load(settings: rec.Settings) -> Redaction:
 
 
 def find_scanner() -> tuple[str | None, str]:
-    """The gitleaks executable, or None and why there is none."""
+    """The gitleaks executable, or None and why there is none: the why goes into the record, so it
+    does not repeat the path the variable holds."""
     named = os.environ.get(SCANNER_ENV)
     if named:
         return (
-            (named, "") if Path(named).is_file() else (None, f"{SCANNER_ENV}={named} is not a file")
+            (named, "")
+            if Path(named).is_file()
+            else (None, f"{SCANNER_ENV} names no file on this device")
         )
     found = shutil.which("gitleaks")
     return (found, "") if found else (None, f"gitleaks is not on PATH and {SCANNER_ENV} is not set")
@@ -179,8 +178,13 @@ def preflight(settings: rec.Settings) -> None:
     scanner, why = find_scanner()
     why = too_old(scanner_version(scanner)) if scanner else f"no secret scanner ({why})"
     if why:
+        at = (
+            f" ({SCANNER_ENV}={os.environ[SCANNER_ENV]})"
+            if not scanner and os.environ.get(SCANNER_ENV)
+            else ""
+        )
         rec.stderr_print(
-            f"exp run: warning: {why}. Channels bound for git or a store will be "
+            f"exp run: warning: {why}{at}. Channels bound for git or a store will be "
             f"kept out of git in the run folder's {exp_store.UNPLACED_DIR}/"
         )
 
@@ -486,11 +490,22 @@ def drop(source: Path, origin: str, reason: str, host: str, exc: OSError) -> dic
             f"exp run: warning: {origin} {STRAY_SAYS[reason]} and could not be kept out of git: "
             f"{exc}; deleting it failed too: {again}"
         )
-        return {"from": origin, "error": f"{exc}; delete: {again}", "reason": reason, "host": host}
+        return {
+            "from": origin,
+            "error": f"{rec.error_text(exc)}; delete: {rec.error_text(again)}",
+            "reason": reason,
+            "host": host,
+        }
     rec.stderr_print(
         f"exp run: warning: {origin} {STRAY_SAYS[reason]} and could not be moved ({exc}); deleted it"
     )
-    return {"from": origin, "removed": True, "error": str(exc), "reason": reason, "host": host}
+    return {
+        "from": origin,
+        "removed": True,
+        "error": rec.error_text(exc),
+        "reason": reason,
+        "host": host,
+    }
 
 
 def remove_empty(folder: Path, protected: set[Path]) -> None:
@@ -584,8 +599,9 @@ def redact_channels(
                 else:
                     cleared[item.name] = rec.sha256_file(item)
     except (ScanError, OSError) as exc:
+        rec.stderr_print(f"exp run: the secret scan did not run: {exc}")
         for item, _, target in outgoing:
-            keep[item.name] = (target, f"not scanned: {exc}")
+            keep[item.name] = (target, f"not scanned: {rec.error_text(exc)}")
         return keep, {}, {}, route
     if logs:
         version = scanner_version(scanner)

@@ -8,7 +8,7 @@ lives in `GLOSSARY.md`; this file is the *rules* leg. Short on purpose. If somet
 
 Jarvis — single-principal AI agent for software work. Repo `Osasuwu/jarvis`. Every operator hosts their own instance, so
 provider/model/repo/queue literals belong in operator config, never hardcoded on a shared code path. Files listed in
-`PUBLISHED.json` are built elsewhere: never edit them here, open an issue. Nothing about the author's other projects, devices or people goes into this repo.
+`PUBLISHED.json` are built elsewhere: never edit them here, open an issue (an outside contributor's PR is welcome; its change is made at the source). Nothing about the author's other projects, devices or people goes into this repo.
 
 ## Two invariants
 
@@ -27,7 +27,7 @@ provider/model/repo/queue literals belong in operator config, never hardcoded on
   or user-visible-behavior change → open an issue first ([`docs/reference/dev-process-details.md`](docs/reference/dev-process-details.md)).
 - Milestone naming/closing rules: [`docs/reference/milestone-hygiene.md`](docs/reference/milestone-hygiene.md).
 - Before merging, read `code-gate`; a blocked `code-gate` lists what blocked in its check-run summary (readable from cloud sessions through `gh api .../check-runs`), and the full reply lives in the Code Review run's `review-evidence-<attempt>` artifacts (one per run attempt), which a cloud session cannot download (#2321).
-- The plan-review modules `agents/{__init__,critic_verdict,implement_plan_gate,path_policy,plan_assumptions,plan_classifier,plan_lock,plan_review_config}.py`, `config/plan_review.yaml`, `config/protected-paths.json` and `tests/plan_review/**` are vendored into the jarvis plugin: after changing one, re-run `scripts/sync_plan_stage.py` in jarvis-private ([`agents/README.md`](agents/README.md)).
+- The plan-review modules `agents/{__init__,critic_verdict,implement_plan_gate,path_policy,plan_assumptions,plan_classifier,plan_lock,plan_review_config}.py`, `config/plan_review.yaml`, `config/protected-paths.json` and `tests/plan_review/**` are vendored into the jarvis plugin: after changing one, re-run `scripts/sync_plan_stage.py` in jarvis-private ([`docs/reference/plan-review-modules.md`](docs/reference/plan-review-modules.md)).
 
 ## Merge rules
 
@@ -87,12 +87,6 @@ merges. The self-improve loop (#2276) acts only from its whitelist in [`agent-bo
 Complex reasoning / architecture / multi-file → stronger model. Simple edits/searches → lighter.
 Subagents deliver end-to-end (tests + error handling included); if a subagent can't complete,
 it documents what's left rather than reporting "done".
-
-## Related projects
-
-`SergazyNarynov/redrobot` — industrial robot control, has collaborators who read and may
-contribute. Treat it as a shared codebase: decisions legible from the repo alone, no personal
-literals.
 
 ## Key files
 

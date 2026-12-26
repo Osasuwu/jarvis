@@ -266,8 +266,9 @@ def main(
     if problem:
         print(f"{NAME}: {problem}", file=sys.stderr)
         return 2
-    if not args.dry_run and not reader.on_routine_host(root):
-        print(reader.HOST_REFUSAL, file=sys.stderr)
+    refusal = None if args.dry_run else reader.host_refusal(root)
+    if refusal:
+        print(refusal, file=sys.stderr)
         return 1
     state_dir = args.state_dir or reader.DEFAULT_STATE_DIR
 

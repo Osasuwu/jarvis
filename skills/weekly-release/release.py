@@ -10,6 +10,8 @@ file only wires files and exit codes around it. Run it from the jarvis checkout'
         Step 2. One JSON line per repo: {repo, release_worthy, bump (null when not worthy),
         first_version (repos.conf `first=`, or null), mode ("auto" | "draft"), latest_tag (the newest published release's tag, or null),
         pending_draft (the tag of an unpublished draft, or null)}. prior_releases is newest first.
+        A repo the gather could not read whole gets no line: its errors go to stderr and the exit
+        code is 2, with the other repos' lines printed all the same.
     lint      --gather FILE --repo O/R --notes FILE [--remaining FILE]
         Step 3. Lint the notes against the repo's window_refs, the remaining section against
         window_refs | remaining_refs. Print one violation per line and exit 1, or print `ok`.
@@ -25,7 +27,7 @@ file only wires files and exit codes around it. Run it from the jarvis checkout'
 
 FILE for --gather is the JSON `scripts/weekly_release_gather.py` prints (Step 1).
 Exit 1 is only ever a refusal. Exit 2: bad arguments, an unreadable or non-UTF-8 file, a repo missing
-from the gather result, or any other failure (an unwritable --out, a crash).
+from the gather result or not gathered whole, or any other failure (an unwritable --out, a crash).
 """
 
 from __future__ import annotations
@@ -79,6 +81,8 @@ def repo_result(gather_file: str, repo: str) -> dict:
         raise UsageError(f"{gather_file} is not gather JSON: {exc}") from None
     for entry in data.get("repos", []):
         if entry.get("repo") == repo:
+            if entry.get("errors"):
+                raise UsageError(f"{repo} was not gathered whole: {'; '.join(entry['errors'])}")
             return entry
     raise UsageError(f"{repo} is not in {gather_file}")
 
@@ -101,7 +105,12 @@ def cmd_decide(args) -> int:
         data = json.loads(_read(args.gather))
     except ValueError as exc:
         raise UsageError(f"{args.gather} is not gather JSON: {exc}") from None
+    errors = data.get("errors", [])
+    for error in errors:
+        print(f"release.py: not gathered: {error}", file=sys.stderr)
     for result in data.get("repos", []):
+        if result.get("errors"):
+            continue
         entries = result.get("window_entries", [])
         prior = result.get("prior_releases", [])
         worthy = bool(eng.is_release_worthy(entries))
@@ -121,7 +130,7 @@ def cmd_decide(args) -> int:
                 ensure_ascii=False,
             )
         )
-    return 0
+    return 2 if errors else 0
 
 
 def cmd_lint(args) -> int:

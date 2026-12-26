@@ -89,7 +89,7 @@ reported twice.
 | Exit | Meaning |
 |---|---|
 | 0 | done (also when nothing was queued) |
-| 1 | a send or a read failed, or the nothing-written guard refused (`scheduled_ci_fixer: FAILED — …`), or the device is not the routine host (`refused: …`) |
+| 1 | a send or a read failed, or the nothing-written guard refused (`scheduled_ci_fixer: FAILED — …`), or the device is not the routine host or its `config/device.json` cannot be read (`refused: …`, which says which) |
 | 2 | `report` arguments refused (`scheduled_ci_fixer: refused — …`, nothing sent, item kept), `--dry-run` without `--state-dir`, a bad `--since` |
 
 ## Dry run

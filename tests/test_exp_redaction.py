@@ -320,9 +320,12 @@ def test_without_a_scanner_no_channel_leaves_the_device_and_the_start_says_so(tm
 
     assert done.returncode == 0, done.stderr
     assert "exp run: warning: no secret scanner" in done.stderr.split(" in-flight ")[0]
+    assert f"EXP_GITLEAKS={missing}" in done.stderr, (
+        "the person at the device sees what the variable holds"
+    )
     run_dir, record, _, _ = only_run(repo)
     assert sorted(p.name for p in (run_dir / "channels").iterdir()) == ["stderr.none"]
-    reason = f"not scanned: no secret scanner (EXP_GITLEAKS={missing} is not a file)"
+    reason = "not scanned: no secret scanner (EXP_GITLEAKS names no file on this device)"
     for name in ("events", "stdout"):
         assert record["end"]["channels"][name]["unplaced"]["reason"] == reason, name
         assert (run_dir / record["end"]["channels"][name]["path"]).is_file()

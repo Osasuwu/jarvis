@@ -60,7 +60,8 @@ WATCH_CONF_RELPATH = "config/scheduled-ci.conf"
 DEVICE_CONF_RELPATH = "config/device.json"  # in the jarvis checkout: per device, gitignored
 CONF_ROOT = Path(__file__).resolve().parents[1]  # this repo: the watch list, when it has one
 DEFAULT_STATE_DIR = Path.home() / ".jarvis" / "scheduled-ci"
-PER_PAGE = 50
+PER_PAGE = 100
+MAX_PAGES = 10  # GitHub lists no more than 1000 runs of a filtered query
 TELEGRAM_LIMIT = 4096  # sendMessage refuses a longer text
 NOTE_ROOM = 100  # kept free for the "N earlier alerts left out" line
 
@@ -262,23 +263,33 @@ def summary_monday(today: date) -> date:
     return today - timedelta(days=today.weekday())
 
 
+def summary_week(today: date, last_summary_date: str | None) -> tuple[str, str] | None:
+    """[start, end) of the week the summary due today covers, or ``None`` when none is due."""
+    monday = summary_monday(today)
+    if last_summary_date is not None and last_summary_date >= monday.isoformat():
+        return None
+    return (monday - timedelta(days=7)).isoformat(), monday.isoformat()
+
+
 def weekly_summary(
     watches: list[Watch],
     runs_by_watch: Mapping[str, list[dict] | None],
     today: date,
     last_summary_date: str | None,
+    cut: frozenset[str] | set[str] = frozenset(),
 ) -> tuple[str, str] | None:
     """The Monday summary, or ``None`` when this week's has already gone out.
 
     Due when the most recent Monday is later than ``last_summary_date``, so a
     host that was off on Monday sends it the next morning. Counts the completed
     runs created in the 7 days before that Monday; ``None`` runs mean the read
-    failed. Returned also when every run is green: that is the point of it.
+    failed, and a watch in ``cut`` has older runs that were not read, so its counts
+    are a floor. Returned also when every run is green: that is the point of it.
     """
-    monday = summary_monday(today)
-    if last_summary_date is not None and last_summary_date >= monday.isoformat():
+    week_of = summary_week(today, last_summary_date)
+    if week_of is None:
         return None
-    start, end = (monday - timedelta(days=7)).isoformat(), monday.isoformat()
+    start, end = week_of
     lines = []
     for watch in watches:
         runs = runs_by_watch.get(watch.key)
@@ -291,8 +302,14 @@ def weekly_summary(
             if r.get("status") == "completed" and start <= r["created_at"][:10] < end
         ]
         red = sum(1 for r in week if r.get("conclusion") in RED)
+        if watch.key in cut and min(r["created_at"][:10] for r in runs) >= start:
+            lines.append(
+                f"{watch.label}: at least {len(week)} runs, {red} red "
+                f"(only the newest {len(runs)} were read)"
+            )
+            continue
         lines.append(f"{watch.label}: {len(week)} runs, {red} red")
-    last_day = (monday - timedelta(days=1)).isoformat()
+    last_day = (date.fromisoformat(end) - timedelta(days=1)).isoformat()
     return f"Scheduled CI weekly summary: {start}..{last_day}", "\n".join(lines)
 
 
@@ -312,15 +329,27 @@ def _gh_json(run_gh: RunGhFn, watch: Watch, path: str) -> dict:
     return data
 
 
-def fetch_runs(run_gh: RunGhFn, watch: Watch) -> list[dict]:
-    path = (
-        f"repos/{watch.repo}/actions/workflows/{watch.workflow}/runs"
-        f"?event={watch.event}&per_page={PER_PAGE}"
-    )
-    runs = _gh_json(run_gh, watch, path).get("workflow_runs")
-    if not isinstance(runs, list):
-        raise ReadError("unparsable gh reply: no workflow_runs")
-    return runs
+def fetch_runs(
+    run_gh: RunGhFn, watch: Watch, back_to: str | None = None, cursor_id: int | None = None
+) -> tuple[list[dict], bool]:
+    """The newest runs, page by page until one is older than ``back_to`` (``YYYY-MM-DD``) and one is
+    not newer than run ``cursor_id``, and whether the pages got that far."""
+    runs: dict[int, dict] = {}  # by id: a run that starts between two pages repeats a row
+    for page in range(1, MAX_PAGES + 1):
+        path = (
+            f"repos/{watch.repo}/actions/workflows/{watch.workflow}/runs"
+            f"?event={watch.event}&per_page={PER_PAGE}&page={page}"
+        )
+        got = _gh_json(run_gh, watch, path).get("workflow_runs")
+        if not isinstance(got, list):
+            raise ReadError("unparsable gh reply: no workflow_runs")
+        runs.update((r["id"], r) for r in got)
+        if len(got) < PER_PAGE or (
+            (back_to is None or min(r["created_at"][:10] for r in got) < back_to)
+            and (cursor_id is None or min(r["id"] for r in got) <= cursor_id)
+        ):
+            return list(runs.values()), True
+    return list(runs.values()), False
 
 
 def fetch_failing_jobs(run_gh: RunGhFn, watch: Watch, run: dict) -> list[str]:
@@ -456,10 +485,14 @@ def run(
             saved = copy.deepcopy(state)
 
     runs_by_watch: dict[str, list[dict] | None] = {}
+    cut: set[str] = set()
+    week = summary_week(today, state["last_summary"])
+    back_to = min(filter(None, (since, week and week[0])), default=None)
     for watch in watches:
         wstate = state["workflows"].get(watch.key)
+        cursor = (wstate or {}).get("cursor") if since is None else None
         try:
-            runs = fetch_runs(run_gh, watch)
+            runs, whole = fetch_runs(run_gh, watch, back_to, cursor and cursor["id"])
             decision = decide(
                 watch, runs, wstate, lambda r, w=watch: fetch_failing_jobs(run_gh, w, r), since
             )
@@ -469,25 +502,32 @@ def run(
             code = 1
             continue
         runs_by_watch[watch.key] = runs
-        cursor = (wstate or {}).get("cursor")
-        if since is None and cursor and len(runs) >= PER_PAGE:
-            if cursor["id"] < min(r["id"] for r in runs):
-                print(
-                    f"{NAME}: GAP — {watch.label}: the last handled run is older than the "
-                    f"{PER_PAGE} runs read; runs in between were not read"
-                )
+        if not whole:
+            cut.add(watch.key)
+        gap = ""
+        if not whole and cursor and cursor["id"] < min(r["id"] for r in runs):
+            gap = (
+                f"the last handled run is older than the {len(runs)} runs read; "
+                "runs in between were not read"
+            )
+            print(f"{NAME}: GAP — {watch.label}: {gap}")
+        message = None
+        if decision.alerts:
+            room = (outcome_room if defer else 0) + (len(gap) + 4 if gap else 0)
+            subject, body = alert_message(watch, decision.alerts, room)
+            message = subject, f"{body}\n\n({gap})" if gap else body
+        elif gap:
+            message = f"Scheduled CI not read whole: {watch.label}", gap
         if decision.alerts and defer:
-            _queue(state_dir, watch, decision, alert_message(watch, decision.alerts, outcome_room))
+            _queue(state_dir, watch, decision, message)
             continue  # state not committed: the fixer commits it with the item's message
-        if decision.alerts and not deliver(
-            "alert", watch.key, alert_message(watch, decision.alerts)
-        ):
+        if message and not deliver("alert", watch.key, message):
             code = 1
-            continue  # state not committed: the alert is retried on the next run
+            continue  # state not committed: the message is retried on the next run
         state["workflows"][watch.key] = decision.state
         commit()
 
-    summary = weekly_summary(watches, runs_by_watch, today, state["last_summary"])
+    summary = weekly_summary(watches, runs_by_watch, today, state["last_summary"], cut)
     if summary is not None:
         if deliver("summary", "all", summary):
             state["last_summary"] = summary_monday(today).isoformat()
@@ -523,14 +563,19 @@ def since_problem(since: str | None, dry_run: bool) -> str | None:
     return None
 
 
-def on_routine_host(root: Path) -> bool:
-    """Same gate as /weekly-release Step 0: one device is the routine host, every
-    other one refuses a live run, so two devices never report the same run."""
+def host_refusal(root: Path) -> str | None:
+    """Why a live run is refused here, or ``None`` on the routine host. Same gate as /weekly-release
+    Step 0: one device is the host, every other one refuses, so two devices never report the same
+    run. A config that cannot be read is said as such: on the host it stops the morning read, and
+    "routines are host-only" would send its owner looking in the wrong place."""
     try:
         device = json.loads((root / DEVICE_CONF_RELPATH).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return isinstance(device, dict) and is_routine_host(device)
+    except (OSError, ValueError) as exc:
+        return (
+            f"refused: cannot tell whether this device is the routine host: {DEVICE_CONF_RELPATH}: "
+            f"{exc}; use --dry-run to read without sending."
+        )
+    return None if isinstance(device, dict) and is_routine_host(device) else HOST_REFUSAL
 
 
 def main(
@@ -559,8 +604,9 @@ def main(
     if problem:
         print(f"{NAME}: {problem}", file=sys.stderr)
         return 2
-    if not args.dry_run and not on_routine_host(root):
-        print(HOST_REFUSAL, file=sys.stderr)
+    refusal = None if args.dry_run else host_refusal(root)
+    if refusal:
+        print(refusal, file=sys.stderr)
         return 1
 
     try:

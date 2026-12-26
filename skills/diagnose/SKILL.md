@@ -1,6 +1,6 @@
 ---
 name: diagnose
-description: Disciplined diagnosis loop: reproduce → minimise → hypothesise → instrument → fix → regression-test. Triggers: "diagnose this"/"debug this", a reported bug, "broken/throwing/failing", or a performance regression.
+description: "Disciplined diagnosis loop: reproduce → minimise → hypothesise → instrument → fix → regression-test. Triggers: 'diagnose this'/'debug this', a reported bug, 'broken/throwing/failing', or a performance regression."
 model: fable
 effort: xhigh
 context: fork

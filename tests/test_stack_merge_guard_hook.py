@@ -356,24 +356,37 @@ def test_cross_repository_pr_passes_without_listing_children(tmp_path):
 # --- fail-open on the lookup itself (the AC's one sanctioned allow-on-error) ---------------
 
 
-@pytest.mark.parametrize("mode", ["fail", "garbage"])
-def test_lookup_error_allows_with_a_stderr_note(tmp_path, mode):
-    gh = Gh(tmp_path, {**SCENARIO, "mode": mode})
-    result = run_hook(gh, "gh pr merge 5 -d")
+def unchecked(result: subprocess.CompletedProcess) -> str:
+    """The note of a merge let through: to the user and the agent, and with no permission decision, so the
+    permission rules still judge the call."""
     assert result.returncode == 0
-    assert result.stderr.decode().startswith("stack-merge-guard: lookup failed")
+    out = json.loads(result.stdout)
+    note = out["systemMessage"]
+    assert out == {
+        "systemMessage": note,
+        "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": note},
+    }
+    return note
+
+
+@pytest.mark.parametrize("mode", ["fail", "garbage"])
+def test_lookup_error_allows_and_says_it_went_unchecked(tmp_path, mode):
+    gh = Gh(tmp_path, {**SCENARIO, "mode": mode})
+    assert unchecked(run_hook(gh, "gh pr merge 5 -d")).startswith(
+        "stack-merge-guard: lookup failed, allowing the merge unchecked (gh pr view "
+    )
     assert gh.calls != []
 
 
-def test_gh_missing_from_path_allows_with_a_stderr_note(gh, tmp_path):
+def test_gh_missing_from_path_allows_and_says_it_went_unchecked(gh, tmp_path):
     empty = tmp_path / "empty"
     empty.mkdir()
     env = {**gh.env(), "PATH": str(empty)}
     if os.name == "nt":
         env["PATH"] += os.pathsep + os.environ.get("SystemRoot", r"C:\Windows") + r"\System32"
-    result = run_hook(gh, "gh pr merge 5 -d", env=env)
-    assert result.returncode == 0
-    assert result.stderr.decode().startswith("stack-merge-guard: lookup failed")
+    assert unchecked(run_hook(gh, "gh pr merge 5 -d", env=env)) == (
+        "stack-merge-guard: lookup failed, allowing the merge unchecked (gh not found on PATH)"
+    )
 
 
 def test_unreadable_hook_input_is_denied_not_allowed(gh):

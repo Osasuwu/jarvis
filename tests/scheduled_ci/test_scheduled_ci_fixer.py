@@ -644,6 +644,10 @@ def test_live_command_is_refused_off_the_routine_host(tmp_path, capsys, routine_
     runs, jobs = two_red_workflows()
     gh, tg = FixGh(runs, jobs), Telegram()
     assert fx(tmp_path, ["start"], gh, tg, routine_host=routine_host) == 1
-    assert "refused: routines are host-only" in capsys.readouterr().err
+    said = {
+        False: "refused: routines are host-only",
+        None: "refused: cannot tell whether this device is",
+    }
+    assert capsys.readouterr().err.startswith(said[routine_host])
     assert gh.args == [] and tg.texts == []
     assert not (tmp_path / "st").exists()

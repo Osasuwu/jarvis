@@ -286,11 +286,40 @@ def test_digest_reads_a_subagent_transcript_and_redacts_secrets(tmp_path):
         {"type": "assistant", "isMeta": True, "message": {"content": "meta"}},
     ]
     path.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
-    text = gp.digest(path)
+    text, _ = gp.digest(path)
     assert text.splitlines() == [
         "U: Find the folder sizes.",
         'T: Bash {"command": "echo [REDACTED-GH-TOKEN]"}',
     ]
+
+
+def test_digest_counts_torn_lines_and_still_writes_the_rest(tmp_path, capsys):
+    path, out = tmp_path / "s.jsonl", tmp_path / "1.txt"
+    path.write_text(
+        json.dumps({"type": "user", "message": {"content": "Go."}}) + '\n{"type": "assi\n[1]\n\n',
+        encoding="utf-8",
+    )
+    assert gp.main(["digest", str(path), str(out)]) == 0
+    assert out.read_text(encoding="utf-8") == "U: Go."
+    assert (
+        capsys.readouterr().err
+        == f"digest: 2 lines are not JSON records and were left out: {path}\n"
+    )
+
+
+def test_digest_of_an_unrecognised_transcript_fails_instead_of_reading_as_no_workaround(
+    tmp_path, capsys
+):
+    path, out = tmp_path / "s.jsonl", tmp_path / "1.txt"
+    path.write_text(
+        json.dumps({"kind": "human", "body": "a renamed schema"}) + "\n", encoding="utf-8"
+    )
+    assert gp.main(["digest", str(path), str(out)]) == 1
+    assert not out.exists()
+    assert (
+        capsys.readouterr().err
+        == f"digest: no user or assistant content found, nothing written: {path}\n"
+    )
 
 
 # --- skill text: what only the text can carry -------------------------------------------------
@@ -315,3 +344,19 @@ def test_sweep_appends_through_gaps_py_before_the_cursor_moves():
     append = text.index('"${CLAUDE_SKILL_DIR}/gaps.py" append')
     advance = text.index('"${CLAUDE_SKILL_DIR}/sessions.py" --advance <timestamp>')
     assert append < advance
+
+
+def test_clean_deletes_a_folder_of_digests_and_nothing_when_it_holds_anything_else(
+    tmp_path, capsys
+):
+    folder = tmp_path / "digests"
+    folder.mkdir()
+    for n in (1, 2):
+        (folder / f"{n}.txt").write_text("x", encoding="utf-8")
+    (folder / "notes.md").write_text("mine", encoding="utf-8")
+    assert gp.main(["clean", str(folder)]) == 1
+    assert "notes.md" in capsys.readouterr().err and len(list(folder.iterdir())) == 3
+    (folder / "notes.md").unlink()
+    assert gp.main(["clean", str(folder)]) == 0
+    assert not folder.exists()
+    assert gp.main(["clean", str(folder)]) == 1

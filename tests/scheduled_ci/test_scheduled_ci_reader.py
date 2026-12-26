@@ -59,6 +59,9 @@ class FakeGh:
                 return {"stdout": "", "stderr": self.fail[workflow], "returncode": 1}
             # GitHub lists newest first.
             newest_first = sorted(self.runs.get(workflow, []), key=lambda r: -r["id"])
+            query = dict(p.split("=") for p in path.split("?")[1].split("&"))
+            size, page = int(query["per_page"]), int(query["page"])
+            newest_first = newest_first[size * (page - 1) : size * page]
             return {
                 "stdout": json.dumps({"workflow_runs": newest_first}),
                 "stderr": "",
@@ -348,22 +351,53 @@ def test_rerun_of_the_last_handled_run_is_read_again(tmp_path):
     assert [t.splitlines()[2] for t in tg.texts[1:]] == ["2026-11-17 — new red run"]
 
 
-def test_cursor_older_than_the_page_prints_a_gap_line(tmp_path, capsys):
-    seed(
-        tmp_path / "st",
-        workflows={"o/r nightly.yml schedule": {"cursor": {"id": 5, "attempt": 1}, "red": None}},
-    )
-    page = [row(100 + n, "2026-11-10", "success") for n in range(50)]
-    go(tmp_path, FakeGh({"nightly.yml": page}), Telegram())
-    assert "scheduled_ci_reader: GAP — o/r nightly.yml" in capsys.readouterr().out
+FAR_CURSOR = {"o/r nightly.yml schedule": {"cursor": {"id": 5, "attempt": 1}, "red": None}}
+GAP = "the last handled run is older than the 1000 runs read; runs in between were not read"
 
-    # a short page holds the whole history: nothing can be missing.
-    seed(
-        tmp_path / "st",
-        workflows={"o/r nightly.yml schedule": {"cursor": {"id": 5, "attempt": 1}, "red": None}},
-    )
-    go(tmp_path, FakeGh({"nightly.yml": page[:10]}), Telegram())
+
+def test_a_busy_workflow_is_read_page_by_page_back_to_the_last_handled_run(tmp_path, capsys):
+    seed(tmp_path / "st", workflows=FAR_CURSOR)
+    runs = [row(5, "2026-11-01", "success"), row(6, "2026-11-02", "failure")]
+    runs += [row(100 + n, "2026-11-10", "success") for n in range(250)]
+    gh, tg = FakeGh({"nightly.yml": runs}, {6: [("unit", "failure")]}), Telegram()
+    assert go(tmp_path, gh, tg) == 0
+    assert [t.splitlines()[2] for t in tg.texts] == ["2026-11-02 — new red run"]
     assert "GAP" not in capsys.readouterr().out
+    assert len([c for c in gh.calls if "/workflows/" in c]) == 3
+
+
+@pytest.mark.parametrize("newest", ["success", "failure"])
+def test_runs_past_the_last_page_are_said_in_the_message(tmp_path, capsys, newest):
+    seed(tmp_path / "st", workflows=FAR_CURSOR)
+    runs = [row(5, "2026-11-01", "success"), row(6, "2026-11-02", "failure")]
+    runs += [row(100 + n, "2026-11-10", "success") for n in range(999)]
+    runs.append(row(5000, "2026-11-16", newest))
+    gh, tg = FakeGh({"nightly.yml": runs}, {5000: [("unit", "failure")]}), Telegram()
+    assert go(tmp_path, gh, tg) == 0
+    red = "2026-11-16 — new red run\nFailing jobs: unit\nhttps://github.com/o/r/actions/runs/5000"
+    message = {
+        "success": f"Scheduled CI not read whole: o/r nightly.yml\n\n{GAP}",
+        "failure": f"Scheduled CI red: o/r nightly.yml\n\n{red}\n\n({GAP})",
+    }
+    assert tg.texts == [message[newest]]
+    assert f"scheduled_ci_reader: GAP — o/r nightly.yml: {GAP}" in capsys.readouterr().out
+
+
+def test_a_run_that_starts_between_two_pages_is_counted_once(tmp_path):
+    seed(tmp_path / "st", last_summary="2026-11-09")
+    runs = [row(n, "2026-11-10", "success") for n in range(1, 151)]
+
+    class Growing(FakeGh):
+        def __call__(self, repo, args):
+            reply = super().__call__(repo, args)
+            runs.append(
+                row(1000 + len(runs), "2026-11-16", "success")
+            )  # shifts the next page by one
+            return reply
+
+    tg = Telegram()
+    assert go(tmp_path, Growing({"nightly.yml": runs}), tg, today=date(2026, 11, 16)) == 0
+    assert tg.texts[0].splitlines()[-1] == "o/r nightly.yml: 150 runs, 0 red"
 
 
 # -- AC4: the Monday summary ---------------------------------------------------
@@ -386,6 +420,22 @@ def test_monday_summary_is_sent_when_everything_is_green(tmp_path):
         "o/r nightly.yml: 3 runs, 0 red\n"
         "o/r weekly.yml: 1 runs, 0 red"
     ]
+
+
+@pytest.mark.parametrize(
+    ("count", "line"),
+    [
+        (130, "o/r nightly.yml: 130 runs, 1 red"),
+        (1001, "o/r nightly.yml: at least 1000 runs, 0 red (only the newest 1000 were read)"),
+    ],
+)
+def test_summary_counts_a_week_longer_than_one_page_or_says_it_is_cut(tmp_path, count, line):
+    seed(tmp_path / "st", last_summary="2026-11-09")
+    runs = [row(1, "2026-11-09", "failure")]
+    runs += [row(n, "2026-11-12", "success") for n in range(2, count + 1)]
+    gh, tg = FakeGh({"nightly.yml": [row(0, "2026-11-08", "success"), *runs]}), Telegram()
+    assert go(tmp_path, gh, tg, today=date(2026, 11, 16)) == 0
+    assert tg.texts == [f"Scheduled CI weekly summary: 2026-11-09..2026-11-15\n\n{line}"]
 
 
 def test_summary_missed_on_monday_goes_out_once_on_the_next_run(tmp_path):
@@ -612,7 +662,12 @@ def test_since_in_another_date_form_is_refused(tmp_path, capsys):
 def test_live_run_is_refused_off_the_routine_host(tmp_path, capsys, routine_host):
     gh, tg = FakeGh({"nightly.yml": [row(2, "2026-11-16", "failure")]}), Telegram()
     assert run_main(tmp_path, [], gh, tg, routine_host=routine_host) == 1
-    assert "refused: routines are host-only" in capsys.readouterr().err
+    # A missing config is not "not the host": on the host itself that would misname the cause.
+    said = {
+        False: "refused: routines are host-only (config/device.json routine_host != true)",
+        None: "refused: cannot tell whether this device is the routine host: config/device.json: [Errno 2]",
+    }[routine_host]
+    assert capsys.readouterr().err.startswith(said)
     assert gh.calls == []
     assert tg.texts == []
 

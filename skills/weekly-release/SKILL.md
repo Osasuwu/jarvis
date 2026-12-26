@@ -13,7 +13,7 @@ Produces one GitHub release per repo of `config/repos.conf` ([example](../../con
 
 **Identity — the named exception to "Never under the operator's identity".** Releases go out under the operator's `gh` login. An operator whose rules forbid that names this skill there as the one sanctioned exception (here: `CONDUCT.md`), so a run started by `/weekly-release` or by the registered scheduled task creates and publishes without refusing on identity grounds. No other start is covered: the skill is model-invocable only so the scheduled task can reach it (Step 6), and its description forbids starting it on your own initiative. The exception covers the release and the Step 5 notice, nothing else.
 
-**Running the code.** Every step runs from the jarvis checkout's root, where this device's `config/device.json` and `.env` are, a script per call; never a multi-line `python -c`, which `stdin-code-guard` denies. The engine calls go through [`release.py`](release.py) beside this file, which imports this plugin's `scripts/weekly_release_engine.py` and owns only files and exit codes; its docstring lists each subcommand. Exit 1 is always a refusal the step below names; exit 2 from any subcommand means the run itself broke (a missing or non-UTF-8 file, an unwritable `--out`, a crash): stop that repo and report the stderr line, never rewrite the notes over it. Write the gather result and every authored section to files in the session's scratch folder (`<scratch>` below), not in the checkout.
+**Running the code.** Every step runs from the jarvis checkout's root, where this device's `config/device.json` and `.env` are, a script per call; never a multi-line `python -c`, which `stdin-code-guard` denies. The engine calls go through [`release.py`](release.py) beside this file, which imports this plugin's `scripts/weekly_release_engine.py` and owns only files and exit codes; its docstring lists each subcommand. Exit 1 is always a refusal the step below names; exit 2 from any subcommand means the run itself broke, or, from `decide`, that a repo was not gathered whole (Step 2) (a missing or non-UTF-8 file, an unwritable `--out`, a crash): stop that repo and report the stderr line, never rewrite the notes over it. Write the gather result and every authored section to files in the session's scratch folder (`<scratch>` below), not in the checkout.
 
 Detail: [BASIS.md](BASIS.md) § Weekly Release; read it before Step 4.
 
@@ -41,7 +41,7 @@ Read `<scratch>/gather.json`.
 
 Detail: [BASIS.md](BASIS.md) § Step 1; read it before Step 2.
 
-If `result.errors` is non-empty, surface it and stop for that repo — a failed gather must never fall through to an authored-from-nothing release.
+If `result.errors` is non-empty, surface it and stop for that repo — a failed gather must never fall through to an authored-from-nothing release. Each entry opens with the repo and the source gh could not read (a failed call, or a search that filled its 1000 rows); the repo's own `errors` holds the same, and `decide`, `lint` and `assemble` refuse such a repo with exit 2.
 
 ## Step 2 — Per repo, decide
 
@@ -49,7 +49,7 @@ If `result.errors` is non-empty, surface it and stop for that repo — a failed 
 python -X utf8 "${CLAUDE_SKILL_DIR}/release.py" decide --gather <scratch>/gather.json
 ```
 
-It prints one JSON line per repo of the gather result, from the engine's own functions: `release_worthy` (`is_release_worthy(window_entries)`), `bump` (`classify_bump(window_entries)`, `null` when not worthy), `first_version` (repos.conf `first=`, or `null`), `mode` (`trust_ramp_state(prior_releases)`), `latest_tag` (the newest *published* release's tag, so a pending draft is never the base) and `pending_draft` (the tag of an unpublished draft, or `null`). For each repo:
+It prints one JSON line per repo of the gather result, from the engine's own functions: `release_worthy` (`is_release_worthy(window_entries)`), `bump` (`classify_bump(window_entries)`, `null` when not worthy), `first_version` (repos.conf `first=`, or `null`), `mode` (`trust_ramp_state(prior_releases)`), `latest_tag` (the newest *published* release's tag, so a pending draft is never the base) and `pending_draft` (the tag of an unpublished draft, or `null`). A repo with gather errors has no JSON line: `decide` names it on stderr and exits 2; report that line, never "no release", and go on with the repos that have a line. For each repo:
 
 1. **Readiness** — `release_worthy: false` (dep-bumps/CI-fixes-only week, or empty window) → skip this repo, no release, no draft touched. State this explicitly in your final report ("o/r: no release — window was dep-bump/CI only").
 2. **Semver bump** — `bump` is `"patch"` or `"minor"`, never `"major"` (no breaking-change signal exists in any form; trust ramp is the only human gate — do not escalate on a `!` marker or `BREAKING CHANGE:` body yourself).
@@ -99,9 +99,13 @@ Then, via `gh` (write step — the one thing this skill does that the gather mod
 
 Never flip a `"draft"`-mode release to published yourself (`gh release edit --draft=false`) — that stays the owner's call until the ramp says `"auto"`. Report the release URL(s) and their `status` back to the owner. Do not send anything as the owner beyond the release itself.
 
+## Step 4a — Public copy
+
+No `${CLAUDE_SKILL_DIR}/../../publish/README.md` → skip, unmentioned. Else follow its *A release* after Step 4, on a routine run too.
+
 ## Step 5 — Notify (routine invocations only, #1658 AC2/AC3, #1761)
 
-Manual invocation skips this step — the URL(s) reported in Step 4's chat output are the notification when the owner is present. Routine invocations have no one watching chat, so this step is what actually reaches the owner.
+Manual invocation skips this step — the URL(s) reported in Step 4's chat output are the notification when the owner is present. On a routine run this step is what reaches the owner.
 
 Run it for each repo Step 4 released or drafted, with the `status` Step 4 set (`"published"` or `"draft"`). A repo skipped in Step 2.1 (no release this week) has no version and gets no `subject` call and no notice; never pass `"draft"`/`"published"` for it, or `release.py subject` would announce a release that doesn't exist. (`"none"` is accepted and prints an empty subject.)
 

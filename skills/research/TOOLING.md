@@ -17,12 +17,14 @@ connector" below). No connector is needed to finish a run.
 
 - **`WebFetch` answers through a model.** It returns what a small model says about the page
   under your `prompt`, not the page. A sentence it returns is not a verbatim quote until it has
-  been found in the page's own text. For quotes, fetch the text itself:
-  `curl -sL "<url>" | grep -F "<distinctive phrase>"`, or ask `WebFetch` for the exact passage
-  and then confirm it with `curl`.
+  been found in the page's own text. For a page's own words, and to look for a quote in them, run
+  `python "<this directory>/page_text.py" "<url>" [--find "<quote>"]`. It reads web pages, PDFs,
+  Word files, GitHub files and threads, and files on disk, and looks for a quote the way the
+  audit's check does. Exit 3 names why a source gave no text. Write no script and no `curl | sed`
+  for this: 12 sessions each wrote their own.
 - **`WebFetch` cannot read PDFs** (runs of 2026-07-28 and 2026-07-30: three failures). For
   arXiv use `https://arxiv.org/abs/<id>` for the abstract and `https://arxiv.org/html/<id>v<n>`
-  for the body; otherwise download and convert (`pdftotext`, if installed).
+  for the body, or give `page_text.py` the PDF's address.
 - Give `WebFetch` a narrow `prompt` — the question you need answered from that page, not
   "summarise".
 - **Oversized tool results land in a file**, `…/tool-results/*.txt`, not in context. Slice it:
@@ -100,14 +102,14 @@ against the page text.
   `abstract: none`, and stage-1 screening judges the title or reads the abs page.
 - **Missing reference lists**: a hop can return few or no references for a paper whose list
   the index does not hold, and some references come back unresolved (no paperId); those are
-  dropped and counted as `unresolved` on the hop record. How often: unmeasured.
+  dropped and counted as `unresolved` on the hop line. How often: unmeasured.
 - **Atom XML**: the arXiv answer is XML, not JSON; `papers.py` parses it with `xml.etree`.
 - **An arXiv error feed**: a bad query answers 200 with an entry whose `<id>` is under
   `http://arxiv.org/api/errors#` and whose title is `Error`. `papers.py` emits only entries
   whose `<id>` is an `arxiv.org/abs/` URL; a feed holding only error entries is a failed call
   with `body_error`.
 - **A Semantic Scholar list response with no `data`** (key missing or `null`): zero results,
-  not an error.
+  not an error; a hop's line then says `returned 0 (no data)`.
 - **A connection dropped mid-body** (`http.client.IncompleteRead` and the other
   `HTTPException`s): a network error, like a refused connection.
 - **3-second arXiv spacing**: `papers.py` reads when the last arXiv call in the same papers

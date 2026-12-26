@@ -22,10 +22,12 @@ directory is unknown, so there a delete-branch merge that names no repo (`--repo
 blocked instead of looked up from the session's directory, which may be another repo.
 
 Fail-open trade-off, on the lookup only: if `gh` is missing, fails, times out or answers
-something unparseable, the merge is allowed with a note on stderr. A merge blocked by a network
-outage is worse than the rare stacked case slipping through. Nothing else fails open: hook input
-that cannot be read is blocked, and the settings.json command blocks a delete-branch merge when
-this script is not installed.
+something unparseable, the merge is allowed, and the user and the agent are told it went unchecked
+(JSON on stdout, with no permission decision; stderr at exit 0 reaches only the debug log). A merge
+blocked by a network outage is worse than the rare stacked case slipping through. Nothing else fails
+open: hook input that cannot be read is blocked, a command is blocked when a script beside this one
+cannot be loaded, and the settings.json command blocks a delete-branch merge when this script is not
+installed.
 """
 
 from __future__ import annotations
@@ -38,8 +40,16 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import gh_cloud  # noqa: E402
-import shell_read  # noqa: E402
+try:
+    import gh_cloud  # noqa: E402
+    import shell_read  # noqa: E402
+except Exception as exc:  # an unhandled exit 1 lets the call through
+    print(
+        f"BLOCKED (stack-merge-guard): a script beside it cannot be loaded ({type(exc).__name__}: {exc}), so "
+        "the command cannot be read. Repair the plugin's hooks folder.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
 LOOKUP_TIMEOUT = 20  # seconds per gh call
 
@@ -278,6 +288,7 @@ def main() -> int:
             )
             return 2
         return 0
+    unchecked = []
     for selector, repo in merges:
         if not known and repo is None and not _names_its_repo(selector):
             print(
@@ -290,9 +301,8 @@ def main() -> int:
         try:
             pr, pr_repo, children = stack_children(selector, repo, cwd)
         except LookupError_ as exc:
-            print(
-                f"stack-merge-guard: lookup failed, allowing the merge unchecked ({exc})",
-                file=sys.stderr,
+            unchecked.append(
+                f"stack-merge-guard: lookup failed, allowing the merge unchecked ({exc})"
             )
             continue
         if children:
@@ -301,6 +311,19 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 2
+    if unchecked:
+        note = "\n".join(unchecked)
+        print(
+            json.dumps(
+                {
+                    "systemMessage": note,
+                    "hookSpecificOutput": {
+                        "hookEventName": "PreToolUse",
+                        "additionalContext": note,
+                    },
+                }
+            )
+        )
     return 0
 
 

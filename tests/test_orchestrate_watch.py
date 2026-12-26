@@ -19,7 +19,7 @@ FAKE_GH = Path(__file__).resolve().parent / "fake_gh.py"
 
 
 def run_watch(
-    tmp: Path, prs: dict, *args: str, reports: int = 0, mode: str = "ok"
+    tmp: Path, prs: dict, *args: str, reports: int = 0, mode: str = "ok", gh: bool = True
 ) -> subprocess.CompletedProcess:
     run = tmp / "run"
     (run / "reports").mkdir(parents=True)
@@ -38,11 +38,8 @@ def run_watch(
     state.write_text(
         json.dumps({"prs": prs, "mode": mode, "log": str(tmp / "gh.jsonl")}), encoding="utf-8"
     )
-    env = {
-        **os.environ,
-        "PATH": str(bin_) + os.pathsep + os.environ.get("PATH", ""),
-        "FAKE_GH_STATE": str(state),
-    }
+    path = str(bin_) + os.pathsep + os.environ.get("PATH", "") if gh else str(tmp / "empty")
+    env = {**os.environ, "PATH": path, "FAKE_GH_STATE": str(state)}
     return subprocess.run(
         [
             sys.executable,
@@ -140,4 +137,26 @@ def test_two_failing_gh_checks_do_not_end_the_watch_early(tmp_path: Path) -> Non
 def test_gh_failing_three_checks_running_ends_the_watch_saying_so(tmp_path: Path) -> None:
     r = run_watch(tmp_path, {}, "--reports", "0", "--cap", "5", "--pr", "o/r#5", mode="fail")
     assert r.returncode == 0, r.stderr
-    assert r.stdout.strip() == "gh: failing for 3 checks running, PR watch is off"
+    assert r.stdout.strip() == "gh: failing for 3 checks running: o/r#5"
+
+
+def test_one_pr_that_cannot_be_read_ends_the_watch_though_the_others_answer(tmp_path: Path) -> None:
+    r = run_watch(
+        tmp_path,
+        {"5": {"state": "OPEN"}},
+        "--reports",
+        "0",
+        "--cap",
+        "5",
+        "--pr",
+        "o/r#5",
+        "--pr",
+        "o/r#404",
+    )
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.strip() == "gh: failing for 3 checks running: o/r#404"
+
+
+def test_a_missing_gh_ends_a_pr_watch_at_once(tmp_path: Path) -> None:
+    r = run_watch(tmp_path, {}, "--reports", "0", "--cap", "5", "--pr", "o/r#5", gh=False)
+    assert (r.returncode, r.stdout.strip()) == (0, "gh: not found on PATH, PR watch is off")

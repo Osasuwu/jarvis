@@ -132,7 +132,11 @@ def check_idle(store: Path) -> None:
 
 
 def commit_local(store: Path) -> None:
-    git(store, "add", "--all", "--", MEMORY)
+    r = git(store, "add", "--all", "--", MEMORY)
+    if (
+        r.returncode != 0 and (store / MEMORY).is_dir()
+    ):  # a store with no memory/ yet has nothing to add
+        raise SyncError(f"git add failed in {store}: {tail(r)}")
     if git(store, "diff", "--cached", "--quiet", "--", MEMORY).returncode == 0:
         return
     r = git(store, "commit", "-q", "-m", f"memory: sync from {socket.gethostname()}", "--", MEMORY)
@@ -186,7 +190,16 @@ def push(store: Path) -> None:
 
 def pull(store: Path) -> None:
     check_idle(store)
-    commit_local(store)
+    try:
+        commit_local(store)
+    except (
+        SyncError
+    ) as failed:  # one file git cannot add must not cost this session the other devices' memory
+        try:
+            merge_origin(store)
+        except SyncError as also:
+            raise SyncError(f"{failed} Then: {also}") from also
+        raise
     merge_origin(store)
 
 
@@ -221,13 +234,16 @@ def unlock(fd: int) -> None:
 
 
 def newest_decisions() -> str:
-    """The project's newest decisions as the store now holds them; '' on any error."""
+    """The project's newest decisions as the store now holds them, or one line that they could not be read."""
     try:
         import journal_news
 
         return journal_news.notice(Path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()))
-    except Exception:
-        return ""
+    except Exception as e:
+        return (
+            f"The newest decisions could not be read ({type(e).__name__}: {e}); to see them, run "
+            f"`python {Path(__file__).with_name('journal_news.py').as_posix()} --repo-dir <repo>`."
+        )
 
 
 def emit(mode: str, text: str) -> None:

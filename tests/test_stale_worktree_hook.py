@@ -293,3 +293,21 @@ def test_registered_command_delivers_the_warning(repos):
     )
 
     assert "git show origin/master:AGENTS.md" in context(result)
+
+
+def test_a_count_git_cannot_give_is_said_not_read_as_zero(repos):
+    repos.git(repos.checkout, "checkout", "-q", "--orphan", "fresh")  # HEAD names no commit yet
+    assert context(repos.run_hook()) == (
+        "Could not count how far this checkout is behind origin/master: code and docs read here may be out of date."
+    )
+
+
+def test_a_rules_diff_git_cannot_give_is_said(repos):
+    repos.git(repos.checkout, "checkout", "-q", "--orphan", "fresh")
+    repos.commit(repos.checkout, "a.py", "1\n")  # no merge base with origin/master
+    text = context(repos.run_hook())
+    assert "2 commit(s) behind origin/master" in text
+    assert (
+        "Whether its rules files (AGENTS.md, CLAUDE.md, .claude/CLAUDE.md) changed there could not be read."
+        in text
+    )

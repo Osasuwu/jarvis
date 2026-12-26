@@ -27,7 +27,7 @@ Work from whatever is already in the conversation context. If the user passes an
 
 ### 2. Explore the codebase (optional)
 
-If you have not already explored the codebase, do so to understand the current state of the code. Issue titles and descriptions should use the vocabulary of the project's domain glossary (`GLOSSARY.md`, else legacy `CONTEXT.md`), and respect ADRs in the area you're touching.
+If you have not already explored the codebase, do so to understand the current state of the code. Issue titles and descriptions should use the vocabulary of the project's domain glossary (`GLOSSARY.md`), and respect ADRs in the area you're touching.
 
 ### 3. Draft vertical slices
 
@@ -59,12 +59,13 @@ For each slice, run the static Q1 classification first, then Q2-Q4 by LLM judgem
 
 Every outcome but Q4 is recorded, Class 1 included, as a label where the repo has it, else the `AFK class:` body line. An issue with neither is unclassified (Osasuwu/jarvis `docs/decisions/2026-Q4.md` → D6) until `/triage` §1a classifies it, and never runs unattended: `/orchestrate`'s selection gate refuses it, `/triage` frontier mode keeps it off the frontier. Its writers: §5 *Writer discipline*.
 
-**Q1 — protected-zone intersection (static)**: call `classify_static_paths(declared_files, repo, config)` from [`scripts/to_tickets_afk_fit.py`](https://github.com/Osasuwu/jarvis/blob/main/scripts/to_tickets_afk_fit.py) against the target repo's own `config/protected-paths.json` when its default branch has one, else jarvis's legacy [`config/protected-paths.json`](https://github.com/Osasuwu/jarvis/blob/main/config/protected-paths.json), whose entries are keyed by `owner/repo`. It returns a `ClassVerdict`:
+**Q1 — protected-zone intersection (static)**: call `classify_static_paths(declared_files, repo, config)` from [`scripts/to_tickets_afk_fit.py`](https://github.com/Osasuwu/jarvis/blob/main/scripts/to_tickets_afk_fit.py) against the target repo's own `config/protected-paths.json`, read from its default branch and keyed by `owner/repo`. It returns a `ClassVerdict`:
 
 - **`hitl` bucket hit** → `verdict.cls == 3`: a categorical security boundary (identity/security config) — apply `afk:3-human`, Q2-4 are moot.
 - **`guarded` bucket hit** → `verdict.cls == 2` → a shared surface with off-repo consumers, recoverable via a locked plan — apply `afk:2-plan`, Q2-4 are moot (`/implement` step 2a, which runs the planner when the issue carries `afk:2-plan`, plan stage opted in or not (`/implement`'s `PLAN-STAGE.md`), has the plugin's planner and critic panel approve a plan and publishes it as the `## Plan` lock (the plugin's `plan_stage/run.py plan_lock publish`) before the first edit).
 - **No match, known repo** → `verdict.cls is None`, `verdict.reason` mentions "fall through" → proceed to Q2-Q4.
 - **Unknown repo** → `verdict.cls is None`, `verdict.reason == "unknown repo, judge manually"` → proceed to Q2-Q4 by LLM judgement and copy `verdict.reason` verbatim into the slice notes.
+- **No such file** (`gh` answers HTTP 404) → there is nothing to look up and no other repo's file stands in: the same outcome as an unknown repo, Q2-Q4 by LLM judgement, with `no protected-paths.json: judged by hand` in the slice notes. Any other failed read (403, network) is not an answer: fix it and read again, since a `hitl` path missed here reaches an unattended worker.
 
 **Q2 — prior-context dependency (LLM)**: does implementing the slice need memory or prior conversation context beyond what the issue AC literally carries (e.g. "we already decided X in last week's grill")? **yes** if a fresh coding session reading only the AC would diverge from intent.
 
@@ -74,9 +75,9 @@ A Q2 or Q3 "yes" applies `afk:2-plan`, as a `guarded` hit does: a locked plan ca
 
 **Q4 — cross-cutting / multi-repo / external-state (LLM)**: does the slice touch multiple repos, external services needing credentials the automation sandbox image lacks, or side effects (Telegram send, prod DB write, Stripe charge) that need owner confirmation? **yes** → AFK-no: apply the project's HITL/attention marker (e.g. assign the issue to the repo owner), no class label.
 
-Why: [RATIONALE.md](RATIONALE.md) (the asymmetry, Q4, Q1's URLs, the queue label); read it before explaining a class in the §4 quiz.
+Why: [RATIONALE.md](RATIONALE.md) (the asymmetry, Q4, Q1's URL, the queue label); read it before explaining a class in the §4 quiz.
 
-**Hard constraint** (#642): a **new** repo gets its own `config/protected-paths.json`, or, for a repo of jarvis's owner, one `owner/repo`-keyed entry in jarvis's legacy one — never an edit to this SKILL.md or `scripts/to_tickets_afk_fit.py`.
+**Hard constraint** (#642): a **new** repo gets its own `config/protected-paths.json` — never an edit to this SKILL.md or `scripts/to_tickets_afk_fit.py`.
 
 Record per slice its outcome and the one question or bucket that produced it, so the §4 quiz can show the owner *why*.
 
@@ -93,7 +94,8 @@ Detail: [EXPAND-CONTRACT.md](EXPAND-CONTRACT.md) — the three moves, the `block
 A slice that adds a **gate** (a check, hook, guard, required status or review step that can block work) or a **discipline** (a rule, checklist, skill step or habit agents or people are expected to follow) carries one more acceptance criterion, the **adoption AC**, naming:
 
 - a **usage signal**: something countable a reader sees in the repo, the tracker, a log or the decision journal without asking the author ("the hook's deny count in `<log>` is above zero"; not "used when relevant" or "monitor adoption");
-- a **check date**: the calendar date the signal is read by, and who or what reads it (a scheduled task, `/triage`, a named person).
+- a **check date**: the calendar date the signal is read by, and who or what reads it (a scheduled task, `/triage`, a named person);
+- a **producer and a reader that exist**: what writes the signal and what reads it, each already running or built by this slice. A signal that nobody reads comes due with no value.
 
 A gate that fires on every PR still gets one: its signal is that it ran, and what it did with the PRs it saw. A slice that adds a gate or a discipline without an adoption AC is not ready to publish: add the AC, or put it to the user in the §4 quiz as one for which no signal can exist, and why. The implementer makes the signal readable (log line, label, counter); the reader the AC names reads it on the check date.
 

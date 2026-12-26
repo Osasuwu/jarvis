@@ -640,7 +640,7 @@ def test_report_prints_every_query_and_hop_line_grouped_by_sub_question(papers, 
         "**Q1** — papers-Q1.jsonl\n"
         "\n"
         f'- query · s2 · "query expansion" · {t} · status 200 · 2 results · attempt 1\n'
-        "- hop · s2seed · references · limit 15 · returned 5 · cut 0 · new 4 · seen 0\n"
+        "- hop · s2seed · references · limit 15 · returned 5 · unresolved 1 · cut 0 · new 4 · seen 0\n"
         "\n"
         "**Q2** — papers-Q2.jsonl\n"
         "\n"
@@ -740,13 +740,21 @@ def test_hop_with_null_data_logs_zero_results_and_a_seed_call_counts_one(papers,
     log = tmp_path / "papers-Q1.jsonl"
     _seed(papers, log)
     net = FakeNet((S2 + "paper/s2seed/references?", 200, b'{"offset": 0, "data": null}'))
-    code, out, _ = run(papers, net, "refs", "s2seed", "--log", str(log))
+    code, out, err = run(papers, net, "refs", "s2seed", "--log", str(log))
     assert code == 0
     assert out == ""
-    seed_call, hop_call = records(log, "call")
+    assert "returned 0 (no data), per-hop limit 15, unresolved 0, cut 0, new 0, seen 0\n" in err
+    assert (
+        "· returned 0 (no data) · unresolved 0 · cut 0 ·"
+        in run(papers, FakeNet(), "report", str(log))[1]
+    )
+    # An empty list is an answer, and carries no such mark.
+    net = FakeNet((S2 + "paper/s2seed/citations?", 200, b'{"offset": 0, "data": []}'))
+    assert "returned 0, per-hop limit" in run(papers, net, "cites", "s2seed", "--log", str(log))[2]
+    seed_call, hop_call, _ = records(log, "call")
     assert seed_call["count"] == 1  # the single-paper endpoint returns one record
     assert hop_call["count"] == 0
-    (hop,) = records(log, "hop")
+    hop, _ = records(log, "hop")
     assert (hop["returned"], hop["new"]) == (0, 0)
 
 

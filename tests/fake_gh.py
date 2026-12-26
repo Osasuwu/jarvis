@@ -13,6 +13,7 @@ Scenario keys:
 - aliases: alias name -> expansion, answered by `gh alias list`
 - api: endpoint (query string included) -> stdout for any other `gh api` call, already filtered
   the way its --jq would; an endpoint in neither table fails like a 404
+- api_errors: endpoint -> the stderr of a call that fails some other way
 """
 
 import json
@@ -96,6 +97,9 @@ def main() -> int:
         if full in state.get("api", {}):
             sys.stdout.write(state["api"][full])
             return 0
+        if full in state.get("api_errors", {}):
+            print(state["api_errors"][full], file=sys.stderr)
+            return 1
         endpoint = full.split("?")[0]
         parts = endpoint.split("/")  # repos/<owner>/<repo>/pulls/<n>/files
         if len(parts) != 6 or parts[3] != "pulls":

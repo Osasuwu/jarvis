@@ -173,14 +173,13 @@ def classify_task_row(config: PlanReviewConfig, row: dict[str, Any]) -> int:
     directly. Callers never
     re-derive the threshold conditions themselves; they read a task row and
     call this function.
-    Missing fields default to the least-alarming values rather than
-    raising, matching the ``row.get(...)`` convention used elsewhere in
-    ``agents/``.
+    A row without one of the four fields raises ``KeyError``: a default would
+    classify the change as smaller than anyone measured it.
     """
     change = ChangeSet(
-        paths=tuple(row.get("scope_files") or ()),
-        churn_lines=int(row.get("churn_lines") or 0),
-        prod_areas=int(row.get("prod_areas") or 0),
-        mechanical_criteria=tuple(row.get("mechanical_criteria") or ()),
+        paths=tuple(row["scope_files"]),
+        churn_lines=int(row["churn_lines"]),
+        prod_areas=int(row["prod_areas"]),
+        mechanical_criteria=tuple(row["mechanical_criteria"]),
     )
     return classify(config, change)

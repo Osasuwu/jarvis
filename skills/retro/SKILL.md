@@ -25,7 +25,7 @@ A **retrospective** suggests improvements to the coding agent's **environment** 
 
    Done when every session to read is named, per project in unattended mode.
 
-3. **Look for candidates** in the categories below. Unattended, dispatch one `general-purpose` subagent per project, in parallel. Give each the path of this file, so it reads this step's categories, and that project's `session` lines. It returns candidates, each with its category, severity, and the session id plus a quote as evidence, and names every listed session it did not read, with the reason.
+3. **Look for candidates** in the categories below. Unattended, dispatch one `general-purpose` subagent per project, in parallel. Give each the path of this file, so it reads this step's categories, that project's `session` lines, and the project's settled candidates (`grep -h "^- \[x\]" <its report's folder>/*.md`): one of a class already `taken` or `dropped` there comes back only when it says what changed since, with how often it happened in this window. It returns candidates, each with its category, severity, and the session id plus a quote as evidence, and names every listed session it did not read, with the reason.
 
 - **Navigation**: how easy was it for the agent to find the right files? Are there hidden dependencies between files? Would a **navigation pointer** make it easier? _Use when_ the session took a long time to find a piece of information.
 - **Automated checks**: are there automated checks that could catch errors the agent made? Linting, typing, tests, filesystem linters? Read the repo's own check command first (its `package.json`/build-tool `lint`/`check` scripts, its CI workflow), so a check that already exists but sits unwired or silently broken is the finding, not a reinvention. A repo with no **guardrail** (no pre-commit hook and no CI job running its lint/typecheck/test command) is itself a finding: an un-linted repo is a standing missed opportunity, not a neutral default. _Use when_ the agent made a mistake an automated check could have caught, or the repo has no guardrail at all.
@@ -39,10 +39,10 @@ A **retrospective** suggests improvements to the coding agent's **environment** 
 3a. **Sweep the workarounds**. Every session step 2 listed is read, `no-repo` and `subagent` ones included; attended, the session the user named. The ledger is `<store>/memory/gaps.md`, store-wide; its header fixes the `gap` line format, and every line goes in through `gaps.py`, which refuses a field that breaks the format or quotes content.
 
    1. Run `python -X utf8 "${CLAUDE_SKILL_DIR}/gaps.py" status`. It prints a `ledger` line, then one `key` line per capability key already in the ledger. A `ledger absent` or `ledger unreadable` line (exit 3) is the ledger's state for the report: sweep anyway, and keep every find under `## Not recorded`. Attended with an absent ledger, the finds also go to the user in step 4, each with its sentence, since nothing else keeps them; the docstring of `gaps.py` says how to start a ledger in a store.
-   2. Condense each listed transcript: `python -X utf8 "${CLAUDE_SKILL_DIR}/gaps.py" digest <transcript> <tmp>/<n>.txt`, `<tmp>` a fresh temporary folder, `<n>` a running number. A digest keeps user and assistant text, tool calls and clipped results, redacts secret-shaped strings, and keeps the head and tail of a long transcript.
+   2. Condense each listed transcript: `python -X utf8 "${CLAUDE_SKILL_DIR}/gaps.py" digest <transcript> <tmp>/<n>.txt`, `<tmp>` a fresh temporary folder, `<n>` a running number. A digest keeps user and assistant text, tool calls and clipped results, redacts secret-shaped strings, and keeps the head and tail of a long transcript. Exit 1 means nothing in it was recognised as user or assistant content (stderr says so): name it under `## Unread` with that reason and give it to no subagent. A stderr count of lines left out goes there too, though the digest is still read.
    3. Dispatch `general-purpose` subagents on Sonnet, at most 10 at a time, each with up to 4 digests: the prompt is [WORKAROUND.md](WORKAROUND.md) verbatim, then one `<n> <digest path>` line per digest. Nothing else from this session goes into it. Each returns one JSON line per digest.
    4. For each find, choose its key: an existing key from step 1 when it names the same capability, else a new one. Append it: `python -X utf8 "${CLAUDE_SKILL_DIR}/gaps.py" append --transcript <transcript path> --project <owner/repo from its project line, or -> --key <key> --sentence "<sentence>"`. `appended` and `duplicate` (a sweep line for that key and session is already there) are done. A `refused` line names the field: rewrite that field once in your own words and retry; refused again, or exit 3, puts the find under `## Not recorded` as `<key> · <session id8> · <reason>`, without its sentence.
-   5. Delete `<tmp>`. Write the sweep report to `<store>/memory/gap-sweep/<device>/<run date>.md`, `<device>` the host name (without a store: the path under *The store* above):
+   5. Delete `<tmp>`: `python -X utf8 "${CLAUDE_SKILL_DIR}/gaps.py" clean <tmp>`. Write the sweep report to `<store>/memory/gap-sweep/<device>/<run date>.md`, `<device>` the host name (without a store: the path under *The store* above):
 
    ```
    # Gap sweep <device>, <window start> .. <window stop>
@@ -51,7 +51,7 @@ A **retrospective** suggests improvements to the coding agent's **environment** 
    Ledger: <ok|absent|unreadable> — <path>[ — <error>]
 
    ## Appended
-   - <each appended line, verbatim; or none>
+   - <key> · <session id8>, one per appended line (the line itself is in the ledger); or none
 
    ## Duplicates
    - <key> · <session id8>; or none
@@ -60,7 +60,7 @@ A **retrospective** suggests improvements to the coding agent's **environment** 
    - <key> · <session id8> · <reason>; or none
 
    ## Unread
-   - <transcript path> — <reason>; or none
+   - <n> transcripts — <reason> — <the first 5 paths>, one line per reason; or none
    ```
 
    The date field of a `gap` line is the run's date. The ledger is read whole, never by a date window, so a line whose sync lands after a weekly run is read at the next one.

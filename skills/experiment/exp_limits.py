@@ -51,6 +51,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import exp_record as rec
+import exp_store
 
 AGENT_VAR = "CLAUDECODE"
 USES = ("paid-api", "cluster")
@@ -80,6 +81,7 @@ def load(root: Path) -> Limits:
         data = tomllib.loads(path.read_text(encoding="utf-8")).get("limits", {})
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise rec.ExpError(f"{rec.SETTINGS_FILE}: {exc}") from exc
+    rec.known_keys(data, (*DEFAULTS, "approvals_dir"), f"{rec.SETTINGS_FILE} [limits]")
     values = {}
     for name, default in DEFAULTS.items():
         value = data.get(name, default)
@@ -358,6 +360,7 @@ def cmd_approve(args: argparse.Namespace, env=os.environ, now=None) -> int:
         "note": args.note,
     }
     path = limits.approvals_dir / f"{approval_id}.json"
+    exp_store.require_ignored(rec.load_settings(root), path)
     rec.write_json(path, approval)
     print(
         f"exp approve: {approval_id}: {', '.join(approval['uses'])} for {args.key} until {approval['expires']} "

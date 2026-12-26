@@ -49,52 +49,67 @@ def resolve_root(store: rec.Store) -> tuple[Path | None, str]:
 
 
 def verify_store(store: rec.Store) -> tuple[Path | None, str]:
-    """The store's root when it is the intended store, mounted and synced; else None and why (D6)."""
+    """The store's root when it is the intended store, mounted and synced; else None and why (D6).
+
+    The reason goes into the record (`unplaced.reason`), which is in git where the repo keeps its
+    summaries there, so it names the root as the settings write it (`${OneDrive}/...`): resolved, it
+    holds the user's home folder."""
     root, why = resolve_root(store)
     if root is None:
         return None, why
     if not root.is_dir():
-        return None, f"{root.as_posix()} does not exist (not mounted?)"
+        return None, f"{store.root} does not exist (not mounted?)"
     marker = root / MARKER
     try:
         found = marker.read_text(encoding="utf-8").strip()
     except OSError:
         return (
             None,
-            f"{root.as_posix()} has no {MARKER} marker (not mounted, not synced, or not this store)",
+            f"{store.root} has no {MARKER} marker (not mounted, not synced, or not this store)",
         )
     if found != store.id:
-        return None, f"{marker.as_posix()} names store {found!r}, not {store.id!r}"
+        return None, f"{store.root}/{MARKER} names store {found!r}, not {store.id!r}"
     return root, ""
 
 
 def check_summary_placement(settings: rec.Settings) -> None:
     """With summary_in_git off, the run and index folders must be git-ignored: refuse before any write."""
+    for folder in (settings.runs_dir, settings.index_dir):
+        require_ignored(settings, folder / "probe", folder)
+
+
+def require_ignored(settings: rec.Settings, path: Path, named: Path | None = None) -> None:
+    """With summary_in_git off, refuse to write `path` unless git ignores it. Every command that writes
+    a file of its own into the checkout asks this first: the run, the key registry, an approval."""
     if settings.storage.summary_in_git:
         return
-    for folder in (settings.runs_dir, settings.index_dir):
-        try:
-            folder.resolve().relative_to(settings.root.resolve())
-        except ValueError:
-            continue  # outside the checkout: git cannot track it
-        probe = rec.rel(folder / "probe", settings.root)
-        done = subprocess.run(
-            ["git", "check-ignore", "-q", probe], cwd=settings.root, capture_output=True
+    try:
+        path.resolve().relative_to(settings.root.resolve())
+    except ValueError:
+        return  # outside the checkout: git cannot track it
+    probe = rec.rel(path, settings.root)
+    done = subprocess.run(
+        ["git", "check-ignore", "-q", probe], cwd=settings.root, capture_output=True
+    )
+    if done.returncode != 0:
+        raise rec.ExpError(
+            f"{rec.SETTINGS_FILE} keeps experiments out of git (summary_in_git = false), but "
+            f"{rec.rel(named or path, settings.root)} is not git-ignored: nothing written"
         )
-        if done.returncode != 0:
-            raise rec.ExpError(
-                f"{rec.SETTINGS_FILE} keeps experiments out of git (summary_in_git = false), but "
-                f"{rec.rel(folder, settings.root)} is not git-ignored: nothing written"
-            )
 
 
 def warn_unavailable_stores(settings: rec.Settings) -> None:
     """At run start: name each store that would not take a channel now. The run goes ahead (D4)."""
     for name in settings.storage.used_stores():
-        root, why = verify_store(settings.storage.stores[name])
+        store = settings.storage.stores[name]
+        root, why = verify_store(store)
         if root is None:
+            here = resolve_root(store)[0]
+            at = (
+                f" (here: {here})" if here else ""
+            )  # for the person at this device, never for the record
             rec.stderr_print(
-                f"exp run: warning: store {name} is unavailable: {why}. Channels routed to it will "
+                f"exp run: warning: store {name} is unavailable: {why}{at}. Channels routed to it will "
                 f"be kept out of git in the run folder's {UNPLACED_DIR}/ unless it is back when the run ends"
             )
 
@@ -191,8 +206,16 @@ def to_store(item: Path, run_id: str, store: rec.Store, run_dir: Path) -> dict:
             raise OSError("the copy's hash differs from the channel's")
         os.replace(tmp, target)
     except OSError as exc:
-        tmp.unlink(missing_ok=True)
-        return unplace(item, run_dir, store.name, f"write failed: {exc}")
+        rec.stderr_print(
+            f"exp run: store {store.name}: {exc}"
+        )  # the paths, for the person at this device
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError as left:
+            rec.stderr_print(
+                f"exp run: warning: a partial copy may be left in store {store.name}: {left}"
+            )
+        return unplace(item, run_dir, store.name, f"write failed: {rec.error_text(exc)}")
     size = item.stat().st_size
     item.unlink()
     return {
@@ -256,7 +279,8 @@ def place_channels(
                 else place_one(item, name, run_id, cls, settings, run_dir)
             )
         except OSError as exc:
-            reason = f"placement failed: {exc}"
+            rec.stderr_print(f"exp run: channel {item.name}: {exc}")
+            reason = f"placement failed: {rec.error_text(exc)}"
             try:
                 out[key] = unplace(item, run_dir, "-", reason)
             except OSError:

@@ -14,8 +14,8 @@ Read-only: this role never edits code, never writes to GitHub, never records dec
 returns a verdict, nothing else. The planner passes `model` from the repo's
 `config/plan_review.yaml` `models.critic` (the plugin's vendored copy in a repo without one).
 
-Its structure comes from the grill skill's `CRITIC.md` (isolation, severity/disposition
-discipline) — a separate template set, not the same mechanism.
+It is not the `jarvis:critic` agent: that one takes a decision before it is locked, this one a
+written plan, with a fixed verdict schema.
 
 The schema and rules named below are in the plugin's
 `${CLAUDE_PLUGIN_ROOT}/skills/implement/plan_stage/agents/` (`critic_verdict.py`,
