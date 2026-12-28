@@ -46,15 +46,15 @@ in full. The skills that lean on them say what to do without them.
 [`agents/*.md`](../agents/critic.md) are subagents. Each starts without the conversation, which is the
 point: a critic that has heard you argue for a plan tends to agree with it. [`critic`](../agents/critic.md) and
 [`research-gatherer`](../agents/research-gatherer.md) also start without your rules files (`omitClaudeMd: true`).
-A skill calls them; you rarely do.
+A skill calls them, and the agent calls the critic itself before a decision that is costly to undo.
 
 ### 4. Outside the model
 
 | What | Runs when | What it can do |
 |---|---|---|
-| [`hooks/hooks.json`](../hooks/hooks.json) and its scripts | Before or after a tool call, at session start, when Claude stops | Refuse the call, or tell the agent something |
+| [`hooks/hooks.json`](../hooks/hooks.json) and its scripts | Before or after a tool call, at session start, when you send a prompt, when Claude stops | Refuse the call, or tell the agent something |
 | `~/.claude/settings.json` | Every tool call | Allow, ask or deny by pattern. A plugin cannot carry it, so it stays yours. A hook of your own goes here too, or into a plugin of your own |
-| CI checks and branch protection | A pull request | Block the merge, whoever wrote the code |
+| CI checks and branch protection | A pull request | Block the merge until the checks pass |
 
 ### 5. Your own values
 
@@ -66,19 +66,22 @@ and its `memory/` holds the memory your devices share. Without `operator.json`, 
 
 ## One run through all of it
 
-You type `/implement #42`:
+You, or an agent that hands out work, start `/implement #42`:
 
 1. **Already there:** your rules, the repo's `AGENTS.md`, `MEMORY.md`, and one line saying what `/implement` is for.
 2. **The skill loads:** [`skills/implement/SKILL.md`](../skills/implement/SKILL.md). A hook notes that a run is open and, until
    it closes, refuses work left in the background.
 3. **It looks back:** decisions and lessons recorded about the files this issue will touch.
 4. **It plans, where the repo asks for it** ([how](../skills/implement/PLAN-STAGE.md)): the [`planner`](../agents/planner.md)
-   subagent writes the plan, and two critics that have not seen the conversation review it.
+   subagent writes the plan, and two critics that have not seen the conversation review it. The agreed plan is
+   written into the issue with a hash, so a later edit shows. If an objection stays open, the run stops and leaves it on the issue for a person.
 5. **It builds:** before the first test it opens [`reference/test-quality.md`](../reference/test-quality.md). If it
    tries `git add -A` on the way, a hook refuses.
-6. **It gets reviewed:** by a subagent with a fresh context, under the repo's own rules (here [`REVIEW.md`](../REVIEW.md)).
-7. **It merges or waits:** on a protected branch it merges low and medium risk when the checks pass, unless the repo's
-   `AGENTS.md` leaves that to a person. High risk always waits. A hook refuses `--admin`.
+6. **It gets reviewed** twice, under the repo's own rules (here [`REVIEW.md`](../REVIEW.md)): by a subagent with a fresh context before the
+   pull request is ready, and on the pull request by the review in CI, or by a fresh one where the repo has none.
+7. **It merges or waits:** where the branch is protected or the repo's rules allow it, it merges low and medium risk when the checks
+   pass, unless the repo's `AGENTS.md` leaves that to a person. High risk it never merges by itself. A hook refuses
+   `--admin`, and refuses an approval by the agent.
 8. **It leaves something behind:** the decision and its reason, where step 3 of the next run finds them.
 
 ## Where a new rule goes

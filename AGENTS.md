@@ -1,5 +1,7 @@
 # AGENTS.md — Jarvis
 
+Here to take parts into another setup? Read [`CATALOG.md`](CATALOG.md); the rules below are for work on this repo only.
+
 Process rules for agents working in this repo. Identity lives in `config/SOUL.md`; domain model
 lives in `GLOSSARY.md`; this file is the *rules* leg. Short on purpose. If something you need isn't here, it's either in `GLOSSARY.md`, in a
 `docs/reference/*.md` file, or genuinely missing — flag it rather than guessing.

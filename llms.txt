@@ -3,11 +3,12 @@
 > Auto-discovered by external LLM tools via llms.txt convention.
 > Pointers only — see the target files for authoritative content.
 
+- [CATALOG.md](CATALOG.md): Start here to take something into another setup: every part by the problem it solves, its files and dependencies
 - [docs/VISION.md](docs/VISION.md): Project frame — what is fixed, decided, experimental or open
 - [AGENTS.md](AGENTS.md): Process rules — development workflow, merge gates, engineering posture, delegation
 - [config/SOUL.md](config/SOUL.md): Agent identity, personality, judgment calibration
 - [GLOSSARY.md](GLOSSARY.md): Domain glossary, invariants, architectural model
-- [README.md](README.md): Project overview, install, what each skill does
+- [README.md](README.md): Project overview, install, how the work goes
 - [docs/file-hierarchy.md](docs/file-hierarchy.md): Which file does what, who reads it and when
 - [Decisions](docs/decisions/): Dated decision journal
 - [Research](docs/research/): Dated research reports
